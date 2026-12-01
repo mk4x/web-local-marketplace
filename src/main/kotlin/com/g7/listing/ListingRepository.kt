@@ -33,6 +33,7 @@ data class NewListing(
     val currency: String = "dkk",
     val description: String = "",
     val tags: List<String> = emptyList(),
+    val imageUrls: List<String> = emptyList(),
     val kind: ListingKind = ListingKind.sale,
     val condition: ListingCondition? = null,
     val negotiable: Boolean = false,
@@ -80,6 +81,7 @@ data class Listing(
     val description: String,
     val category: CategoryPath,
     val tags: List<String>,
+    val imageUrls: List<String>,
     val kind: ListingKind,
     val status: ListingStatus,
     val condition: ListingCondition?,
@@ -134,6 +136,7 @@ with r as (
         description text,
         category category_path,
         tags text[],
+        image_urls text[],
         kind listing_kind,
         condition listing_condition,
         price numeric,
@@ -160,6 +163,7 @@ with r as (
         description,
         category,
         tags,
+        image_urls,
         kind,
         status,
         condition,
@@ -180,6 +184,7 @@ with r as (
         r.category,
         cast(r.tags as tag_list),
         r.kind,
+        r.image_urls,
         'active',
         r.condition,
         case when r.price is null
@@ -364,6 +369,7 @@ select
     l.description,
     cast(l.category as text) as category,
     cast(l.tags as text[]) as tags,
+    cast(l.image_urls as text[]) as image_urls,
     cast(l.kind as text) as kind,
     cast(l.status as text) as status,
     cast(l.condition as text) as condition,
@@ -445,6 +451,7 @@ private val PRICE = column("price_amount", BigDecimal::class.java)
 private val CURRENCY = column("price_currency", String::class.java)
 private val STATUS = column("status", String::class.java)
 private val THUMBNAIL = column("thumbnail", String::class.java)
+private val IMAGE_URLS = column("image_urls", Array<String>::class.java)
 private val DISTANCE_M = column("distance_m", Double::class.javaObjectType)
 private val LON = column("lon", Double::class.javaObjectType)
 private val LAT = column("lat", Double::class.javaObjectType)
@@ -461,6 +468,7 @@ private fun NewListing.toRow() =
         LISTING_VERSIONS.PRICE_NEGOTIABLE.arg(negotiable),
         LISTING_VERSIONS.QUANTITY.arg(quantity),
         "tags" to tags,
+        "image_urls" to imageUrls,
         "delivery" to delivery.map { it.literal },
         "price" to price,
         "currency" to currency,
@@ -511,19 +519,20 @@ private fun Record.toListing() =
         description = read(LISTINGS_CURRENT.DESCRIPTION),
         category = CategoryPath.parse(read(CATEGORY)),
         tags = read(TAGS).toList(),
+        imageUrls = read(IMAGE_URLS).toList(),
         kind = enumEntries<ListingKind>().first { it.literal == read(KIND) },
         status =
-            enumEntries<ListingStatus>().first {
-                it.literal ==
-                    read(
-                        STATUS,
-                    )
-            },
+        enumEntries<ListingStatus>().first {
+            it.literal ==
+            read(
+                STATUS,
+            )
+        },
         condition =
-            enumEntries<ListingCondition>().firstOrNull {
-                it.literal ==
-                    read(CONDITION)
-            },
+        enumEntries<ListingCondition>().firstOrNull {
+            it.literal ==
+            read(CONDITION)
+        },
         price = read(PRICE),
         currency = read(CURRENCY),
         negotiable = read(LISTINGS_CURRENT.PRICE_NEGOTIABLE),
