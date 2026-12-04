@@ -10,7 +10,7 @@ export async function getListing(id: string) {
     `query ($id: ID!) {
     listing(id: $id) {
       id sellerId sellerName version title description
-      category kind status price
+      category kind status price imageUrls
     }
   }`,
     { id },
@@ -44,6 +44,7 @@ export type ListingDetail = {
   kind: string
   status: string
   price: string | null
+  imageUrls: string[]
 }
 
 export type NewListing = {

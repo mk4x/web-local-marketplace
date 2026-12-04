@@ -17,6 +17,7 @@ type Listing {
   description: String!
   category: String!
   tags: [String!]!
+  imageUrls: [String!]!
   kind: ListingKind!
   status: ListingStatus!
   condition: ListingCondition
