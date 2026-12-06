@@ -90,6 +90,7 @@ jooq {
                 inputSchema = "public"
                 isIncludeDomains = false
                 isIncludeRoutines = false
+                excludes = "regexp_matches|regexp_split_to_table"
             }
 
             generate {
