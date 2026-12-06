@@ -10,6 +10,8 @@ import com.g7.graphql.graphQl
 import com.g7.user.findUsers
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import com.g7.image.FileSystemImageStore
+import com.g7.image.ImageStore
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -34,6 +36,7 @@ import io.ktor.server.sessions.sessions
 import io.ktor.server.sessions.set
 import org.flywaydb.core.Flyway
 import org.jooq.DSLContext
+import java.nio.file.Path
 
 private const val DEFAULT_PORT = 8080
 private val json = JsonMapper()
@@ -41,6 +44,7 @@ private val json = JsonMapper()
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: DEFAULT_PORT
     val database = Database()
+    val imageStore: ImageStore = FileSystemImageStore(Path.of("./images"))
 
     Flyway
         .configure()
@@ -49,9 +53,12 @@ fun main() {
         .migrate()
 
     embeddedServer(Netty, port = port, host = "0.0.0.0") {
+        install(ContentNegotiation) {
+            jackson()
+        }
         configureSessions()
         configureAuthentication(port)
-        configureRouting(database.dsl)
+        configureRouting(database.dsl, imageStore)
     }.start(wait = true)
 }
 
@@ -96,8 +103,9 @@ private fun Application.configureAuthentication(port: Int) {
     }
 }
 
-private fun Application.configureRouting(db: DSLContext) {
+private fun Application.configureRouting(db: DSLContext, imageStore: ImageStore) {
     routing {
+        images(imageStore)
         get("/api/me") {
             val principal = call.appPrincipal
             if (principal == null) {
