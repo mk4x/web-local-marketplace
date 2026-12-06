@@ -11,10 +11,6 @@ import com.g7.database.jooq.enums.DeliveryOption;
 import com.g7.database.jooq.enums.ListingCondition;
 import com.g7.database.jooq.enums.ListingKind;
 import com.g7.database.jooq.enums.ListingStatus;
-import com.g7.database.jooq.tables.Categories.CategoriesPath;
-import com.g7.database.jooq.tables.ListingVersions.ListingVersionsPath;
-import com.g7.database.jooq.tables.Listings.ListingsPath;
-import com.g7.database.jooq.tables.Users.UsersPath;
 import com.g7.database.jooq.tables.records.ListingsCurrentRecord;
 
 import java.time.OffsetDateTime;
@@ -27,13 +23,10 @@ import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
 import org.jooq.Index;
-import org.jooq.InverseForeignKey;
 import org.jooq.JSONB;
 import org.jooq.Name;
-import org.jooq.Path;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
-import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
 import org.jooq.Stringly;
@@ -278,39 +271,6 @@ public class ListingsCurrent extends TableImpl<ListingsCurrentRecord> {
         this(DSL.name("listings_current"), null);
     }
 
-    public <O extends Record> ListingsCurrent(Table<O> path, ForeignKey<O, ListingsCurrentRecord> childPath, InverseForeignKey<O, ListingsCurrentRecord> parentPath) {
-        super(path, childPath, parentPath, LISTINGS_CURRENT);
-    }
-
-    /**
-     * A subtype implementing {@link Path} for simplified path-based joins.
-     */
-    public static class ListingsCurrentPath extends ListingsCurrent implements Path<ListingsCurrentRecord> {
-
-        private static final long serialVersionUID = 1L;
-        public <O extends Record> ListingsCurrentPath(Table<O> path, ForeignKey<O, ListingsCurrentRecord> childPath, InverseForeignKey<O, ListingsCurrentRecord> parentPath) {
-            super(path, childPath, parentPath);
-        }
-        private ListingsCurrentPath(Name alias, Table<ListingsCurrentRecord> aliased) {
-            super(alias, aliased);
-        }
-
-        @Override
-        public ListingsCurrentPath as(String alias) {
-            return new ListingsCurrentPath(DSL.name(alias), this);
-        }
-
-        @Override
-        public ListingsCurrentPath as(Name alias) {
-            return new ListingsCurrentPath(alias, this);
-        }
-
-        @Override
-        public ListingsCurrentPath as(Table<?> alias) {
-            return new ListingsCurrentPath(alias.getQualifiedName(), this);
-        }
-    }
-
     @Override
     public Schema getSchema() {
         return aliased() ? null : Public.PUBLIC;
@@ -329,55 +289,6 @@ public class ListingsCurrent extends TableImpl<ListingsCurrentRecord> {
     @Override
     public List<ForeignKey<ListingsCurrentRecord, ?>> getReferences() {
         return Arrays.asList(Keys.LISTINGS_CURRENT__LISTINGS_CURRENT_CATEGORY_FKEY, Keys.LISTINGS_CURRENT__LISTINGS_CURRENT_LISTING_ID_FKEY, Keys.LISTINGS_CURRENT__LISTINGS_CURRENT_LISTING_ID_VERSION_FKEY, Keys.LISTINGS_CURRENT__LISTINGS_CURRENT_SELLER_ID_FKEY);
-    }
-
-    private transient CategoriesPath _categories;
-
-    /**
-     * Get the implicit join path to the <code>public.categories</code> table.
-     */
-    public CategoriesPath categories() {
-        if (_categories == null)
-            _categories = new CategoriesPath(this, Keys.LISTINGS_CURRENT__LISTINGS_CURRENT_CATEGORY_FKEY, null);
-
-        return _categories;
-    }
-
-    private transient ListingsPath _listings;
-
-    /**
-     * Get the implicit join path to the <code>public.listings</code> table.
-     */
-    public ListingsPath listings() {
-        if (_listings == null)
-            _listings = new ListingsPath(this, Keys.LISTINGS_CURRENT__LISTINGS_CURRENT_LISTING_ID_FKEY, null);
-
-        return _listings;
-    }
-
-    private transient ListingVersionsPath _listingVersions;
-
-    /**
-     * Get the implicit join path to the <code>public.listing_versions</code>
-     * table.
-     */
-    public ListingVersionsPath listingVersions() {
-        if (_listingVersions == null)
-            _listingVersions = new ListingVersionsPath(this, Keys.LISTINGS_CURRENT__LISTINGS_CURRENT_LISTING_ID_VERSION_FKEY, null);
-
-        return _listingVersions;
-    }
-
-    private transient UsersPath _users;
-
-    /**
-     * Get the implicit join path to the <code>public.users</code> table.
-     */
-    public UsersPath users() {
-        if (_users == null)
-            _users = new UsersPath(this, Keys.LISTINGS_CURRENT__LISTINGS_CURRENT_SELLER_ID_FKEY, null);
-
-        return _users;
     }
 
     @Override

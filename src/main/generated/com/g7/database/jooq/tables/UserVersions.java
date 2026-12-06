@@ -6,7 +6,6 @@ package com.g7.database.jooq.tables;
 
 import com.g7.database.jooq.Keys;
 import com.g7.database.jooq.Public;
-import com.g7.database.jooq.tables.Users.UsersPath;
 import com.g7.database.jooq.tables.records.UserVersionsRecord;
 
 import java.time.OffsetDateTime;
@@ -19,12 +18,9 @@ import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
-import org.jooq.InverseForeignKey;
 import org.jooq.Name;
-import org.jooq.Path;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
-import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
 import org.jooq.Stringly;
@@ -167,39 +163,6 @@ public class UserVersions extends TableImpl<UserVersionsRecord> {
         this(DSL.name("user_versions"), null);
     }
 
-    public <O extends Record> UserVersions(Table<O> path, ForeignKey<O, UserVersionsRecord> childPath, InverseForeignKey<O, UserVersionsRecord> parentPath) {
-        super(path, childPath, parentPath, USER_VERSIONS);
-    }
-
-    /**
-     * A subtype implementing {@link Path} for simplified path-based joins.
-     */
-    public static class UserVersionsPath extends UserVersions implements Path<UserVersionsRecord> {
-
-        private static final long serialVersionUID = 1L;
-        public <O extends Record> UserVersionsPath(Table<O> path, ForeignKey<O, UserVersionsRecord> childPath, InverseForeignKey<O, UserVersionsRecord> parentPath) {
-            super(path, childPath, parentPath);
-        }
-        private UserVersionsPath(Name alias, Table<UserVersionsRecord> aliased) {
-            super(alias, aliased);
-        }
-
-        @Override
-        public UserVersionsPath as(String alias) {
-            return new UserVersionsPath(DSL.name(alias), this);
-        }
-
-        @Override
-        public UserVersionsPath as(Name alias) {
-            return new UserVersionsPath(alias, this);
-        }
-
-        @Override
-        public UserVersionsPath as(Table<?> alias) {
-            return new UserVersionsPath(alias.getQualifiedName(), this);
-        }
-    }
-
     @Override
     public Schema getSchema() {
         return aliased() ? null : Public.PUBLIC;
@@ -218,57 +181,6 @@ public class UserVersions extends TableImpl<UserVersionsRecord> {
     @Override
     public List<ForeignKey<UserVersionsRecord, ?>> getReferences() {
         return Arrays.asList(Keys.USER_VERSIONS__USER_VERSIONS_CREATED_BY_FKEY, Keys.USER_VERSIONS__USER_VERSIONS_USER_ID_FKEY, Keys.USER_VERSIONS__USER_VERSIONS_USER_ID_PREV_VERSION_FKEY);
-    }
-
-    private transient UsersPath _userVersionsCreatedByFkey;
-
-    /**
-     * Get the implicit join path to the <code>public.users</code> table, via
-     * the <code>user_versions_created_by_fkey</code> key.
-     */
-    public UsersPath userVersionsCreatedByFkey() {
-        if (_userVersionsCreatedByFkey == null)
-            _userVersionsCreatedByFkey = new UsersPath(this, Keys.USER_VERSIONS__USER_VERSIONS_CREATED_BY_FKEY, null);
-
-        return _userVersionsCreatedByFkey;
-    }
-
-    private transient UsersPath _userVersionsUserIdFkey;
-
-    /**
-     * Get the implicit join path to the <code>public.users</code> table, via
-     * the <code>user_versions_user_id_fkey</code> key.
-     */
-    public UsersPath userVersionsUserIdFkey() {
-        if (_userVersionsUserIdFkey == null)
-            _userVersionsUserIdFkey = new UsersPath(this, Keys.USER_VERSIONS__USER_VERSIONS_USER_ID_FKEY, null);
-
-        return _userVersionsUserIdFkey;
-    }
-
-    private transient UserVersionsPath _userVersions;
-
-    /**
-     * Get the implicit join path to the <code>public.user_versions</code>
-     * table.
-     */
-    public UserVersionsPath userVersions() {
-        if (_userVersions == null)
-            _userVersions = new UserVersionsPath(this, Keys.USER_VERSIONS__USER_VERSIONS_USER_ID_PREV_VERSION_FKEY, null);
-
-        return _userVersions;
-    }
-
-    private transient UsersPath _users;
-
-    /**
-     * Get the implicit to-many join path to the <code>public.users</code> table
-     */
-    public UsersPath users() {
-        if (_users == null)
-            _users = new UsersPath(this, null, Keys.USERS__USERS_ID_CURRENT_VERSION_CURRENT_EMAIL_CURRENT_IS_DELETED_FKEY.getInverseKey());
-
-        return _users;
     }
 
     @Override

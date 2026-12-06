@@ -7,8 +7,6 @@ package com.g7.database.jooq.tables;
 import com.g7.database.jooq.Indexes;
 import com.g7.database.jooq.Keys;
 import com.g7.database.jooq.Public;
-import com.g7.database.jooq.tables.ListingVersions.ListingVersionsPath;
-import com.g7.database.jooq.tables.ListingsCurrent.ListingsCurrentPath;
 import com.g7.database.jooq.tables.records.CategoriesRecord;
 
 import java.util.Arrays;
@@ -19,12 +17,9 @@ import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
 import org.jooq.Index;
-import org.jooq.InverseForeignKey;
 import org.jooq.Name;
-import org.jooq.Path;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
-import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
 import org.jooq.Stringly;
@@ -117,39 +112,6 @@ public class Categories extends TableImpl<CategoriesRecord> {
         this(DSL.name("categories"), null);
     }
 
-    public <O extends Record> Categories(Table<O> path, ForeignKey<O, CategoriesRecord> childPath, InverseForeignKey<O, CategoriesRecord> parentPath) {
-        super(path, childPath, parentPath, CATEGORIES);
-    }
-
-    /**
-     * A subtype implementing {@link Path} for simplified path-based joins.
-     */
-    public static class CategoriesPath extends Categories implements Path<CategoriesRecord> {
-
-        private static final long serialVersionUID = 1L;
-        public <O extends Record> CategoriesPath(Table<O> path, ForeignKey<O, CategoriesRecord> childPath, InverseForeignKey<O, CategoriesRecord> parentPath) {
-            super(path, childPath, parentPath);
-        }
-        private CategoriesPath(Name alias, Table<CategoriesRecord> aliased) {
-            super(alias, aliased);
-        }
-
-        @Override
-        public CategoriesPath as(String alias) {
-            return new CategoriesPath(DSL.name(alias), this);
-        }
-
-        @Override
-        public CategoriesPath as(Name alias) {
-            return new CategoriesPath(alias, this);
-        }
-
-        @Override
-        public CategoriesPath as(Table<?> alias) {
-            return new CategoriesPath(alias.getQualifiedName(), this);
-        }
-    }
-
     @Override
     public Schema getSchema() {
         return aliased() ? null : Public.PUBLIC;
@@ -168,44 +130,6 @@ public class Categories extends TableImpl<CategoriesRecord> {
     @Override
     public List<ForeignKey<CategoriesRecord, ?>> getReferences() {
         return Arrays.asList(Keys.CATEGORIES__CATEGORIES_PARENT_FKEY);
-    }
-
-    private transient CategoriesPath _categories;
-
-    /**
-     * Get the implicit join path to the <code>public.categories</code> table.
-     */
-    public CategoriesPath categories() {
-        if (_categories == null)
-            _categories = new CategoriesPath(this, Keys.CATEGORIES__CATEGORIES_PARENT_FKEY, null);
-
-        return _categories;
-    }
-
-    private transient ListingVersionsPath _listingVersions;
-
-    /**
-     * Get the implicit to-many join path to the
-     * <code>public.listing_versions</code> table
-     */
-    public ListingVersionsPath listingVersions() {
-        if (_listingVersions == null)
-            _listingVersions = new ListingVersionsPath(this, null, Keys.LISTING_VERSIONS__LISTING_VERSIONS_CATEGORY_FKEY.getInverseKey());
-
-        return _listingVersions;
-    }
-
-    private transient ListingsCurrentPath _listingsCurrent;
-
-    /**
-     * Get the implicit to-many join path to the
-     * <code>public.listings_current</code> table
-     */
-    public ListingsCurrentPath listingsCurrent() {
-        if (_listingsCurrent == null)
-            _listingsCurrent = new ListingsCurrentPath(this, null, Keys.LISTINGS_CURRENT__LISTINGS_CURRENT_CATEGORY_FKEY.getInverseKey());
-
-        return _listingsCurrent;
     }
 
     @Override
