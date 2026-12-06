@@ -97,6 +97,9 @@ jooq {
                 isDaos = false
                 isRecords = true
                 isImmutablePojos = true
+                isImplicitJoinPathsToOne = false
+                isImplicitJoinPathsToMany = false
+                isImplicitJoinPathsManyToMany = false
             }
 
             target {
