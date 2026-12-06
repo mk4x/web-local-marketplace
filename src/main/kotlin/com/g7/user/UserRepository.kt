@@ -173,7 +173,7 @@ private val LAT = column("lat", Double::class.javaObjectType)
 private fun NewUser.toRow() =
     mapOf(
         USERS.ID.arg(id),
-        USER_VERSIONS.EMAIL.arg(email),
+        EMAIL.arg(email),
         USER_VERSIONS.DISPLAY_NAME.arg(displayName),
         USER_VERSIONS.PHONE.arg(phone),
         USER_VERSIONS.LOCALE.arg(locale),
