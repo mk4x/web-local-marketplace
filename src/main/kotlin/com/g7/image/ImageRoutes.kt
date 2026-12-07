@@ -14,16 +14,27 @@ import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.ktor.server.response.respondText
 
 private const val MAX_IMAGE_BYTES = 12L * 1024 * 1024 // 12 MB
 private const val MAX_FILES_PER_REQUEST = 5
+
+private val json = jacksonObjectMapper()
 
 fun Routing.images(store: ImageStore) {
     post("/images/{folder}") {
         val folder = call.parameters["folder"].orEmpty()
         when (val result = withContext(Dispatchers.IO) { call.receiveImages(store, folder) }) {
-            is UploadResult.Ok -> call.respond(mapOf("paths" to result.paths))
-            is UploadResult.Bad -> call.respond(result.status, mapOf("error" to result.message))
+            is UploadResult.Ok -> call.respondText(
+                json.writeValueAsString(mapOf("paths" to result.paths)),
+                ContentType.Application.Json,
+            )
+            is UploadResult.Bad -> call.respondText(
+                json.writeValueAsString(mapOf("error" to result.message)),
+                ContentType.Application.Json,
+                result.status,
+            )
         }
     }
 
