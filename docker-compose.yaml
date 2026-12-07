@@ -4,6 +4,7 @@ services:
     ports:
       - "8080:8080"
     environment:
+      APP_ENV: ${APP_ENV:-development}
       PORT: 8080
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
       DB_USER: ${POSTGRES_USER:-app}
