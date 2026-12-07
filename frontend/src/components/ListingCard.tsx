@@ -8,7 +8,13 @@ type Props = {
   thumbnail: string | null
 }
 
-export default function ListingCard({ id, title, price, distanceM, thumbnail}: Props) {
+export default function ListingCard({
+  id,
+  title,
+  price,
+  distanceM,
+  thumbnail,
+}: Props) {
   return (
     <Link
       to={`/listings/${id}`}
@@ -19,7 +25,11 @@ export default function ListingCard({ id, title, price, distanceM, thumbnail}: P
       <p className="text-sm text-gray-600">
         {(distanceM / 1000).toFixed(1)} km away
       </p>
-      <img src={'/images/' + thumbnail} alt="" className="h-32 w-full rounded object-cover" />
+      <img
+        src={'/images/' + thumbnail}
+        alt=""
+        className="h-32 w-full rounded object-cover"
+      />
     </Link>
   )
 }

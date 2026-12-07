@@ -104,7 +104,10 @@ export async function createListing(input: NewListing, sellerId: string) {
   return data.createListing.id
 }
 
-export async function uploadImages(folder: string, files: File[]): Promise<string[]> {
+export async function uploadImages(
+  folder: string,
+  files: File[],
+): Promise<string[]> {
   const body = new FormData()
   files.forEach((file) => body.append('file', file))
 
