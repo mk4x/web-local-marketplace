@@ -532,17 +532,17 @@ private fun Record.toListing() =
         imageUrls = read(IMAGE_URLS).toList(),
         kind = enumEntries<ListingKind>().first { it.literal == read(KIND) },
         status =
-        enumEntries<ListingStatus>().first {
-            it.literal ==
-            read(
-                STATUS,
-            )
-        },
+            enumEntries<ListingStatus>().first {
+                it.literal ==
+                    read(
+                        STATUS,
+                    )
+            },
         condition =
-        enumEntries<ListingCondition>().firstOrNull {
-            it.literal ==
-            read(CONDITION)
-        },
+            enumEntries<ListingCondition>().firstOrNull {
+                it.literal ==
+                    read(CONDITION)
+            },
         price = read(PRICE),
         currency = read(CURRENCY),
         negotiable = read(LISTINGS_CURRENT.PRICE_NEGOTIABLE),
