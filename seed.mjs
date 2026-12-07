@@ -33,14 +33,11 @@ const users = [
   { email: 'mads@test.dk', displayName: 'Mads Nielsen' },
 ]
 
-const userIds = []
-for (const user of users) {
-  const data = await gql(
-    'mutation ($input: NewUserInput!) { createUser(input: $input) { id } }',
-    { input: user },
-  )
-  userIds.push(data.createUser.id)
-}
+// users come from V3__seed_users.sql with fixed ids
+const userIds = [
+  '3fae4f21-dbba-4e69-8d2e-9d11eff632ac', // anna
+  '5abaa583-5aac-40ee-9fd7-0b9e0926a94b', // mads
+]
 
 // listings. seller 0 = anna, 1 = mads
 // first half all in odense centre, second half spread out (0.01 is about 1 km)
