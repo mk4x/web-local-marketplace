@@ -122,9 +122,9 @@ private fun DSLContext.createGoogleUser(user: GoogleUser): UUID {
 private fun DSLContext.updateGoogleLogin(user: GoogleUser) {
     execute(
         """
-        update oauth_identities
-        set last_login_at = now(), email_at_login = ?
-        where issuer = ? and subject = ?
+            update oauth_identities
+            set last_login_at = now(), email_at_login = ?
+            where issuer = ? and subject = ?
         """.trimIndent(),
         user.email,
         GOOGLE_ISSUER,
