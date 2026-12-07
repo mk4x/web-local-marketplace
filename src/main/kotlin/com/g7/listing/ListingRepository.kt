@@ -22,6 +22,14 @@ import java.time.OffsetDateTime
 import java.util.UUID
 import kotlin.enums.enumEntries
 
+private val IMAGE_PATH = Regex("[a-z0-9_]{1,32}/[A-Za-z0-9._-]{1,128}")
+
+private fun requireValidImagePaths(urls: List<String>) {
+    urls.forEach { url ->
+        require(url.matches(IMAGE_PATH)) { "Invalid image path: $url" }
+    }
+}
+
 data class NewListing(
     val sellerId: UUID,
     val title: String,
@@ -478,7 +486,9 @@ private fun NewListing.toRow() =
         "postal_code" to postalCode,
         "country" to country,
         "visible_days" to visibleDays,
-    )
+    ).also {
+        requireValidImagePaths(imageUrls)
+    }
 
 private fun SearchFilter.toRow() =
     mapOf(
