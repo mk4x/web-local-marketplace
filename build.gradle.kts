@@ -90,6 +90,7 @@ jooq {
                 inputSchema = "public"
                 isIncludeDomains = false
                 isIncludeRoutines = false
+                excludes = "regexp_matches|regexp_split_to_table"
             }
 
             generate {
@@ -97,6 +98,9 @@ jooq {
                 isDaos = false
                 isRecords = true
                 isImmutablePojos = true
+                isImplicitJoinPathsToOne = false
+                isImplicitJoinPathsToMany = false
+                isImplicitJoinPathsManyToMany = false
             }
 
             target {

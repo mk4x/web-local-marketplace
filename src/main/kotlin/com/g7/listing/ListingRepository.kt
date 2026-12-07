@@ -450,7 +450,7 @@ private fun NewListing.toRow() =
         LISTINGS.SELLER_ID.arg(sellerId),
         LISTING_VERSIONS.TITLE.arg(title),
         LISTING_VERSIONS.DESCRIPTION.arg(description),
-        LISTING_VERSIONS.CATEGORY.arg(category),
+        CATEGORY.arg(category),
         LISTING_VERSIONS.KIND.arg(kind),
         LISTING_VERSIONS.CONDITION.arg(condition),
         LISTING_VERSIONS.PRICE_NEGOTIABLE.arg(negotiable),

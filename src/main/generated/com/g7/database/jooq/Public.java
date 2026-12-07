@@ -17,8 +17,6 @@ import com.g7.database.jooq.tables.PostgisSrs;
 import com.g7.database.jooq.tables.PostgisSrsAll;
 import com.g7.database.jooq.tables.PostgisSrsCodes;
 import com.g7.database.jooq.tables.PostgisSrsSearch;
-import com.g7.database.jooq.tables.RegexpMatches;
-import com.g7.database.jooq.tables.RegexpSplitToTable;
 import com.g7.database.jooq.tables.SpatialRefSys;
 import com.g7.database.jooq.tables.StDump;
 import com.g7.database.jooq.tables.StDumppoints;
@@ -34,8 +32,6 @@ import com.g7.database.jooq.tables.records.PostgisSrsAllRecord;
 import com.g7.database.jooq.tables.records.PostgisSrsCodesRecord;
 import com.g7.database.jooq.tables.records.PostgisSrsRecord;
 import com.g7.database.jooq.tables.records.PostgisSrsSearchRecord;
-import com.g7.database.jooq.tables.records.RegexpMatchesRecord;
-import com.g7.database.jooq.tables.records.RegexpSplitToTableRecord;
 import com.g7.database.jooq.tables.records.StFromflatgeobufRecord;
 import com.g7.database.jooq.tables.records.StHexagongridRecord;
 import com.g7.database.jooq.tables.records.StSquaregridRecord;
@@ -269,132 +265,6 @@ public class Public extends SchemaImpl {
         return com.g7.database.jooq.tables.PostgisSrsSearch.POSTGIS_SRS_SEARCH.call(
             bounds,
             authname
-        );
-    }
-
-    /**
-     * The table <code>public.regexp_matches</code>.
-     */
-    public final RegexpMatches REGEXP_MATCHES = RegexpMatches.REGEXP_MATCHES;
-
-    /**
-     * @deprecated Unknown data type. Parameter type or return type is unknown.
-     * If this is a qualified, user-defined type, it may have been excluded from
-     * code generation. If this is a built-in type, you can define an explicit
-     * {@link org.jooq.Binding} to specify how this type should be handled.
-     * Deprecation can be turned off using {@literal
-     * <deprecationOnUnknownTypes/>} in your code generator configuration.
-     */
-    @Deprecated
-    public static Result<RegexpMatchesRecord> REGEXP_MATCHES(
-          Configuration configuration
-        , Object __1
-        , Object __2
-    ) {
-        return configuration.dsl().selectFrom(com.g7.database.jooq.tables.RegexpMatches.REGEXP_MATCHES.call(
-              __1
-            , __2
-        )).fetch();
-    }
-
-    /**
-     * @deprecated Unknown data type. Parameter type or return type is unknown.
-     * If this is a qualified, user-defined type, it may have been excluded from
-     * code generation. If this is a built-in type, you can define an explicit
-     * {@link org.jooq.Binding} to specify how this type should be handled.
-     * Deprecation can be turned off using {@literal
-     * <deprecationOnUnknownTypes/>} in your code generator configuration.
-     */
-    @Deprecated
-    public static RegexpMatches REGEXP_MATCHES(
-          Object __1
-        , Object __2
-    ) {
-        return com.g7.database.jooq.tables.RegexpMatches.REGEXP_MATCHES.call(
-            __1,
-            __2
-        );
-    }
-
-    /**
-     * @deprecated Unknown data type. Parameter type or return type is unknown.
-     * If this is a qualified, user-defined type, it may have been excluded from
-     * code generation. If this is a built-in type, you can define an explicit
-     * {@link org.jooq.Binding} to specify how this type should be handled.
-     * Deprecation can be turned off using {@literal
-     * <deprecationOnUnknownTypes/>} in your code generator configuration.
-     */
-    @Deprecated
-    public static RegexpMatches REGEXP_MATCHES(
-          Field<Object> __1
-        , Field<Object> __2
-    ) {
-        return com.g7.database.jooq.tables.RegexpMatches.REGEXP_MATCHES.call(
-            __1,
-            __2
-        );
-    }
-
-    /**
-     * The table <code>public.regexp_split_to_table</code>.
-     */
-    public final RegexpSplitToTable REGEXP_SPLIT_TO_TABLE = RegexpSplitToTable.REGEXP_SPLIT_TO_TABLE;
-
-    /**
-     * @deprecated Unknown data type. Parameter type or return type is unknown.
-     * If this is a qualified, user-defined type, it may have been excluded from
-     * code generation. If this is a built-in type, you can define an explicit
-     * {@link org.jooq.Binding} to specify how this type should be handled.
-     * Deprecation can be turned off using {@literal
-     * <deprecationOnUnknownTypes/>} in your code generator configuration.
-     */
-    @Deprecated
-    public static Result<RegexpSplitToTableRecord> REGEXP_SPLIT_TO_TABLE(
-          Configuration configuration
-        , Object __1
-        , Object __2
-    ) {
-        return configuration.dsl().selectFrom(com.g7.database.jooq.tables.RegexpSplitToTable.REGEXP_SPLIT_TO_TABLE.call(
-              __1
-            , __2
-        )).fetch();
-    }
-
-    /**
-     * @deprecated Unknown data type. Parameter type or return type is unknown.
-     * If this is a qualified, user-defined type, it may have been excluded from
-     * code generation. If this is a built-in type, you can define an explicit
-     * {@link org.jooq.Binding} to specify how this type should be handled.
-     * Deprecation can be turned off using {@literal
-     * <deprecationOnUnknownTypes/>} in your code generator configuration.
-     */
-    @Deprecated
-    public static RegexpSplitToTable REGEXP_SPLIT_TO_TABLE(
-          Object __1
-        , Object __2
-    ) {
-        return com.g7.database.jooq.tables.RegexpSplitToTable.REGEXP_SPLIT_TO_TABLE.call(
-            __1,
-            __2
-        );
-    }
-
-    /**
-     * @deprecated Unknown data type. Parameter type or return type is unknown.
-     * If this is a qualified, user-defined type, it may have been excluded from
-     * code generation. If this is a built-in type, you can define an explicit
-     * {@link org.jooq.Binding} to specify how this type should be handled.
-     * Deprecation can be turned off using {@literal
-     * <deprecationOnUnknownTypes/>} in your code generator configuration.
-     */
-    @Deprecated
-    public static RegexpSplitToTable REGEXP_SPLIT_TO_TABLE(
-          Field<Object> __1
-        , Field<Object> __2
-    ) {
-        return com.g7.database.jooq.tables.RegexpSplitToTable.REGEXP_SPLIT_TO_TABLE.call(
-            __1,
-            __2
         );
     }
 
@@ -802,8 +672,6 @@ public class Public extends SchemaImpl {
             PostgisSrsAll.POSTGIS_SRS_ALL,
             PostgisSrsCodes.POSTGIS_SRS_CODES,
             PostgisSrsSearch.POSTGIS_SRS_SEARCH,
-            RegexpMatches.REGEXP_MATCHES,
-            RegexpSplitToTable.REGEXP_SPLIT_TO_TABLE,
             SpatialRefSys.SPATIAL_REF_SYS,
             StDump.ST_DUMP,
             StDumppoints.ST_DUMPPOINTS,
