@@ -57,6 +57,19 @@ const items = [
   { seller: 1, title: 'Car, 2012 hatchback', category: 'vehicles', price: '45000', kind: 'sale', lon: 10.50, lat: 55.45 },
 ]
 
+// gets a random photo from picsum and uploads it through our own endpoint
+async function randomImage(seed) {
+  // gets a random image from a seed, we just use our item title as seed
+  const photo = await fetch(`https://picsum.photos/seed/${seed}/800/600.jpg`)
+  const blob = new Blob([await photo.arrayBuffer()], { type: 'image/jpeg' })
+  const body = new FormData()
+  body.append('images', blob, `${seed}.jpg`)
+  const res = await fetch('http://localhost:8080/images/listings', { method: 'POST', body })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.error)
+  return data.paths[0]
+}
+
 for (const item of items) {
   await gql(
     'mutation ($input: NewListingInput!) { createListing(input: $input) { id } }',
@@ -70,6 +83,7 @@ for (const item of items) {
         lon: item.lon,
         lat: item.lat,
         city: 'Odense',
+        imageUrls: [await randomImage(item.title.replace(/\W/g, ''))],
       },
     },
   )
