@@ -29,6 +29,7 @@ export type Listing = {
   title: string
   price: string | null
   distanceM: number
+  thumbnail: string | null
 }
 
 // used when going into a listing
@@ -64,7 +65,7 @@ export async function searchListings(text: string, filters: Filters) {
   const data = await request<{ searchListings: Listing[] }>(
     url,
     `query ($filter: SearchFilterInput!) {
-      searchListings(filter: $filter) { id title price distanceM }
+      searchListings(filter: $filter) { id title price distanceM thumbnail }
     }`,
     {
       filter: {

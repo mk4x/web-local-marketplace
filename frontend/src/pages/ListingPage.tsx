@@ -20,7 +20,11 @@ export default function ListingPage() {
         Back
       </Link>
 
-      {/* todo images*/}
+      {data.imageUrls.length > 0 ? (
+        <img src={'/images/' + data.imageUrls[0]} alt={data.title} className="h-64 w-full rounded object-cover" />
+      ) : (
+        <div className="h-64 rounded bg-gray-200" />
+      )}
       <div className="h-64 rounded bg-gray-200" />
 
       <h1 className="text-2xl font-bold">{data.title}</h1>

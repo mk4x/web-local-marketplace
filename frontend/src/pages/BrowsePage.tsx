@@ -79,6 +79,7 @@ export default function BrowsePage({ search }: Props) {
                   title={listing.title}
                   price={listing.price}
                   distanceM={listing.distanceM}
+                  thumbnail={listing.thumbnail}
                 />
               ))}
             </div>
