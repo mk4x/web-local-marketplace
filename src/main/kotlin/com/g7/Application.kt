@@ -44,8 +44,7 @@ private val json = JsonMapper()
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: DEFAULT_PORT
     val database = Database()
-    val imageStore: ImageStore = FileSystemImageStore(Path.of("./images"))
-
+    val imageStore: ImageStore = FileSystemImageStore(Path.of("images").toAbsolutePath().normalize())
     Flyway
         .configure()
         .dataSource(database.dataSource)
