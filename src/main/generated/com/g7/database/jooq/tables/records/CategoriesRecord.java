@@ -5,6 +5,7 @@ package com.g7.database.jooq.tables.records;
 
 
 import com.g7.database.jooq.tables.Categories;
+import com.g7.db.types.CategoryPath;
 
 import org.jooq.Record1;
 import org.jooq.impl.UpdatableRecordImpl;
@@ -19,55 +20,31 @@ public class CategoriesRecord extends UpdatableRecordImpl<CategoriesRecord> {
     private static final long serialVersionUID = 1L;
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Setter for <code>public.categories.path</code>.
      */
-    @Deprecated
-    public void setPath(Object value) {
+    public void setPath(CategoryPath value) {
         set(0, value);
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.categories.path</code>.
      */
-    @Deprecated
-    public Object getPath() {
-        return get(0);
+    public CategoryPath getPath() {
+        return (CategoryPath) get(0);
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Setter for <code>public.categories.parent</code>.
      */
-    @Deprecated
-    public void setParent(Object value) {
+    public void setParent(CategoryPath value) {
         set(1, value);
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.categories.parent</code>.
      */
-    @Deprecated
-    public Object getParent() {
-        return get(1);
+    public CategoryPath getParent() {
+        return (CategoryPath) get(1);
     }
 
     /**
@@ -89,7 +66,7 @@ public class CategoriesRecord extends UpdatableRecordImpl<CategoriesRecord> {
     // -------------------------------------------------------------------------
 
     @Override
-    public Record1<Object> key() {
+    public Record1<CategoryPath> key() {
         return (Record1) super.key();
     }
 
@@ -107,7 +84,7 @@ public class CategoriesRecord extends UpdatableRecordImpl<CategoriesRecord> {
     /**
      * Create a detached, initialised CategoriesRecord
      */
-    public CategoriesRecord(Object path, Object parent, String label) {
+    public CategoriesRecord(CategoryPath path, CategoryPath parent, String label) {
         super(Categories.CATEGORIES);
 
         setPath(path);

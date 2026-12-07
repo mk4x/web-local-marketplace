@@ -6,7 +6,6 @@ package com.g7.database.jooq.udt.records;
 
 import com.g7.database.jooq.udt.SimpleDetail;
 
-import org.jooq.Geometry;
 import org.jooq.impl.UDTRecordImpl;
 
 
@@ -33,17 +32,29 @@ public class SimpleDetailRecord extends UDTRecordImpl<SimpleDetailRecord> {
     }
 
     /**
-     * Setter for <code>public.simple_detail.location</code>.
+     * @deprecated Unknown data type. If this is a qualified, user-defined type,
+     * it may have been excluded from code generation. If this is a built-in
+     * type, you can define an explicit {@link org.jooq.Binding} to specify how
+     * this type should be handled. Deprecation can be turned off using
+     * {@literal <deprecationOnUnknownTypes/>} in your code generator
+     * configuration.
      */
-    public void setLocation(Geometry value) {
+    @Deprecated
+    public void setLocation(Object value) {
         set(1, value);
     }
 
     /**
-     * Getter for <code>public.simple_detail.location</code>.
+     * @deprecated Unknown data type. If this is a qualified, user-defined type,
+     * it may have been excluded from code generation. If this is a built-in
+     * type, you can define an explicit {@link org.jooq.Binding} to specify how
+     * this type should be handled. Deprecation can be turned off using
+     * {@literal <deprecationOnUnknownTypes/>} in your code generator
+     * configuration.
      */
-    public Geometry getLocation() {
-        return (Geometry) get(1);
+    @Deprecated
+    public Object getLocation() {
+        return get(1);
     }
 
     // -------------------------------------------------------------------------
@@ -60,7 +71,7 @@ public class SimpleDetailRecord extends UDTRecordImpl<SimpleDetailRecord> {
     /**
      * Create a detached, initialised SimpleDetailRecord
      */
-    public SimpleDetailRecord(Boolean simple, Geometry location) {
+    public SimpleDetailRecord(Boolean simple, Object location) {
         super(SimpleDetail.SIMPLE_DETAIL);
 
         setSimple(simple);

@@ -11,7 +11,6 @@ import org.jooq.Field;
 import org.jooq.Schema;
 import org.jooq.UDTField;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.SchemaImpl;
 import org.jooq.impl.UDTImpl;
@@ -73,7 +72,7 @@ public class BudgetT extends UDTImpl<BudgetTRecord> {
      * configuration.
      */
     @Deprecated
-    public static final UDTField<BudgetTRecord, Object> AMOUNT = createField(DSL.name("amount"), DefaultDataType.getDefaultDataType("\"public\".\"amount_range\""), BUDGET_T, "");
+    public static final UDTField<BudgetTRecord, Object> AMOUNT = createField(DSL.name("amount"), SQLDataType.OTHER, BUDGET_T, "");
 
     /**
      * The attribute <code>public.budget_t.currency</code>.

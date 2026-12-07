@@ -20,7 +20,6 @@ import com.g7.database.jooq.udt.records.ValidDetailRecord;
 import java.math.BigDecimal;
 
 import org.jooq.Field;
-import org.jooq.Geometry;
 
 
 /**
@@ -70,7 +69,7 @@ public class UDTs {
      */
     public static Field<GeometryDumpRecord> GEOMETRY_DUMP(
         Integer[] path,
-        Geometry geom
+        Object geom
     ) {
         return com.g7.database.jooq.udt.GeometryDump.GEOMETRY_DUMP.GEOMETRY_DUMP(
             path,
@@ -83,7 +82,7 @@ public class UDTs {
      */
     public static Field<GeometryDumpRecord> GEOMETRY_DUMP(
         Field<Integer[]> path,
-        Field<Geometry> geom
+        Field<Object> geom
     ) {
         return com.g7.database.jooq.udt.GeometryDump.GEOMETRY_DUMP.GEOMETRY_DUMP(
             path,
@@ -171,7 +170,7 @@ public class UDTs {
      */
     public static Field<SimpleDetailRecord> SIMPLE_DETAIL(
         Boolean simple,
-        Geometry location
+        Object location
     ) {
         return com.g7.database.jooq.udt.SimpleDetail.SIMPLE_DETAIL.SIMPLE_DETAIL(
             simple,
@@ -184,7 +183,7 @@ public class UDTs {
      */
     public static Field<SimpleDetailRecord> SIMPLE_DETAIL(
         Field<Boolean> simple,
-        Field<Geometry> location
+        Field<Object> location
     ) {
         return com.g7.database.jooq.udt.SimpleDetail.SIMPLE_DETAIL.SIMPLE_DETAIL(
             simple,
@@ -203,7 +202,7 @@ public class UDTs {
     public static Field<ValidDetailRecord> VALID_DETAIL(
         Boolean valid,
         String reason,
-        Geometry location
+        Object location
     ) {
         return com.g7.database.jooq.udt.ValidDetail.VALID_DETAIL.VALID_DETAIL(
             valid,
@@ -218,7 +217,7 @@ public class UDTs {
     public static Field<ValidDetailRecord> VALID_DETAIL(
         Field<Boolean> valid,
         Field<String> reason,
-        Field<Geometry> location
+        Field<Object> location
     ) {
         return com.g7.database.jooq.udt.ValidDetail.VALID_DETAIL.VALID_DETAIL(
             valid,

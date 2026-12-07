@@ -3,6 +3,8 @@ package com.g7
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.g7.TestDb
+import com.g7.db.types.CategoryPath
+import com.g7.db.types.EmailAddress
 import com.g7.graphql.graphQl
 import com.g7.listing.NewListing
 import com.g7.listing.createListings
@@ -240,14 +242,14 @@ class GraphQlTest : DbTest() {
         }
 
     private fun seedBicycles(count: Int): List<NewListing> {
-        val owner = NewUser("owner@example.com", "Owner")
+        val owner = NewUser(EmailAddress("owner@example.com"), "Owner")
         db.createUsers(listOf(owner))
         return (1..count)
             .map {
                 NewListing(
                     sellerId = owner.id,
                     title = "Bicycle number $it",
-                    category = "vehicles.bikes",
+                    category = CategoryPath(listOf("vehicles", "bikes")),
                     lon = 10.40,
                     lat = 55.39,
                     city = "Odense",

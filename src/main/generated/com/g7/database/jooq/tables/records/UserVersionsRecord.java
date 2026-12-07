@@ -5,6 +5,7 @@ package com.g7.database.jooq.tables.records;
 
 
 import com.g7.database.jooq.tables.UserVersions;
+import com.g7.db.types.EmailAddress;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -92,29 +93,17 @@ public class UserVersionsRecord extends UpdatableRecordImpl<UserVersionsRecord> 
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Setter for <code>public.user_versions.email</code>.
      */
-    @Deprecated
-    public void setEmail(Object value) {
+    public void setEmail(EmailAddress value) {
         set(5, value);
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.user_versions.email</code>.
      */
-    @Deprecated
-    public Object getEmail() {
-        return get(5);
+    public EmailAddress getEmail() {
+        return (EmailAddress) get(5);
     }
 
     /**
@@ -250,7 +239,7 @@ public class UserVersionsRecord extends UpdatableRecordImpl<UserVersionsRecord> 
     /**
      * Create a detached, initialised UserVersionsRecord
      */
-    public UserVersionsRecord(UUID userId, Long version, Long prevVersion, OffsetDateTime createdAt, UUID createdBy, Object email, String displayName, String phone, String bio, String avatarUrl, String locale, Object homeLocation, Boolean isDeleted) {
+    public UserVersionsRecord(UUID userId, Long version, Long prevVersion, OffsetDateTime createdAt, UUID createdBy, EmailAddress email, String displayName, String phone, String bio, String avatarUrl, String locale, Object homeLocation, Boolean isDeleted) {
         super(UserVersions.USER_VERSIONS);
 
         setUserId(userId);

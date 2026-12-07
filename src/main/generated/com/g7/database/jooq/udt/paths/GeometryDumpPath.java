@@ -10,7 +10,6 @@ import com.g7.database.jooq.udt.records.GeometryDumpRecord;
 import org.jooq.Binding;
 import org.jooq.Comment;
 import org.jooq.DataType;
-import org.jooq.Geometry;
 import org.jooq.Name;
 import org.jooq.Record;
 import org.jooq.RecordQualifier;
@@ -35,9 +34,15 @@ public class GeometryDumpPath<R extends Record, T> extends UDTPathTableFieldImpl
     public final UDTField<GeometryDumpRecord, Integer[]> PATH = Internal.createUDTPathField(DSL.name("path"), SQLDataType.INTEGER.array(), this, "", UDTField.class);
 
     /**
-     * The attribute <code>public.geometry_dump.geom</code>.
+     * @deprecated Unknown data type. If this is a qualified, user-defined type,
+     * it may have been excluded from code generation. If this is a built-in
+     * type, you can define an explicit {@link org.jooq.Binding} to specify how
+     * this type should be handled. Deprecation can be turned off using
+     * {@literal <deprecationOnUnknownTypes/>} in your code generator
+     * configuration.
      */
-    public final UDTField<GeometryDumpRecord, Geometry> GEOM = Internal.createUDTPathField(DSL.name("geom"), SQLDataType.GEOMETRY, this, "", UDTField.class);
+    @Deprecated
+    public final UDTField<GeometryDumpRecord, Object> GEOM = Internal.createUDTPathField(DSL.name("geom"), SQLDataType.OTHER, this, "", UDTField.class);
 
     public GeometryDumpPath(Name name, DataType<T> type, RecordQualifier<R> qualifier, Comment comment, Binding<?, T> binding) {
         super(name, type, qualifier, GeometryDump.GEOMETRY_DUMP, comment, binding);

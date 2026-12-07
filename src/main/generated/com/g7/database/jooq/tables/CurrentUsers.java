@@ -6,6 +6,8 @@ package com.g7.database.jooq.tables;
 
 import com.g7.database.jooq.Public;
 import com.g7.database.jooq.tables.records.CurrentUsersRecord;
+import com.g7.db.types.EmailAddress;
+import com.g7.db.types.EmailAddressConverter;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -24,7 +26,6 @@ import org.jooq.TableField;
 import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
@@ -67,15 +68,9 @@ public class CurrentUsers extends TableImpl<CurrentUsersRecord> {
     public final TableField<CurrentUsersRecord, OffsetDateTime> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "");
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * The column <code>public.current_users.email</code>.
      */
-    @Deprecated
-    public final TableField<CurrentUsersRecord, Object> EMAIL = createField(DSL.name("email"), DefaultDataType.getDefaultDataType("\"public\".\"email_address\""), this, "");
+    public final TableField<CurrentUsersRecord, EmailAddress> EMAIL = createField(DSL.name("email"), SQLDataType.VARCHAR, this, "", new EmailAddressConverter());
 
     /**
      * The column <code>public.current_users.display_name</code>.
@@ -95,7 +90,7 @@ public class CurrentUsers extends TableImpl<CurrentUsersRecord> {
     /**
      * The column <code>public.current_users.avatar_url</code>.
      */
-    public final TableField<CurrentUsersRecord, String> AVATAR_URL = createField(DSL.name("avatar_url"), SQLDataType.CLOB, this, "");
+    public final TableField<CurrentUsersRecord, String> AVATAR_URL = createField(DSL.name("avatar_url"), SQLDataType.VARCHAR, this, "");
 
     /**
      * The column <code>public.current_users.locale</code>.
@@ -111,7 +106,7 @@ public class CurrentUsers extends TableImpl<CurrentUsersRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<CurrentUsersRecord, Object> HOME_LOCATION = createField(DSL.name("home_location"), DefaultDataType.getDefaultDataType("\"public\".\"geography\""), this, "");
+    public final TableField<CurrentUsersRecord, Object> HOME_LOCATION = createField(DSL.name("home_location"), SQLDataType.OTHER, this, "");
 
     private CurrentUsers(Name alias, Table<CurrentUsersRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);

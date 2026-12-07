@@ -8,7 +8,6 @@ import com.g7.database.jooq.Public;
 import com.g7.database.jooq.udt.records.ValidDetailRecord;
 
 import org.jooq.Field;
-import org.jooq.Geometry;
 import org.jooq.Schema;
 import org.jooq.UDTField;
 import org.jooq.impl.DSL;
@@ -36,7 +35,7 @@ public class ValidDetail extends UDTImpl<ValidDetailRecord> {
     public static Field<ValidDetailRecord> VALID_DETAIL(
         Boolean valid,
         String reason,
-        Geometry location
+        Object location
     ) {
         return VALID_DETAIL.construct(
             DSL.val(valid),
@@ -51,7 +50,7 @@ public class ValidDetail extends UDTImpl<ValidDetailRecord> {
     public static Field<ValidDetailRecord> VALID_DETAIL(
         Field<Boolean> valid,
         Field<String> reason,
-        Field<Geometry> location
+        Field<Object> location
     ) {
         return VALID_DETAIL.construct(
             valid,
@@ -79,9 +78,15 @@ public class ValidDetail extends UDTImpl<ValidDetailRecord> {
     public static final UDTField<ValidDetailRecord, String> REASON = createField(DSL.name("reason"), SQLDataType.VARCHAR, VALID_DETAIL, "");
 
     /**
-     * The attribute <code>public.valid_detail.location</code>.
+     * @deprecated Unknown data type. If this is a qualified, user-defined type,
+     * it may have been excluded from code generation. If this is a built-in
+     * type, you can define an explicit {@link org.jooq.Binding} to specify how
+     * this type should be handled. Deprecation can be turned off using
+     * {@literal <deprecationOnUnknownTypes/>} in your code generator
+     * configuration.
      */
-    public static final UDTField<ValidDetailRecord, Geometry> LOCATION = createField(DSL.name("location"), SQLDataType.GEOMETRY, VALID_DETAIL, "");
+    @Deprecated
+    public static final UDTField<ValidDetailRecord, Object> LOCATION = createField(DSL.name("location"), SQLDataType.OTHER, VALID_DETAIL, "");
 
     /**
      * No further instances allowed

@@ -4,6 +4,8 @@
 package com.g7.database.jooq.tables.pojos;
 
 
+import com.g7.db.types.EmailAddress;
+
 import java.io.Serializable;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -20,7 +22,7 @@ public class CurrentUsers implements Serializable {
     private final UUID userId;
     private final Long version;
     private final OffsetDateTime updatedAt;
-    private final Object email;
+    private final EmailAddress email;
     private final String displayName;
     private final String phone;
     private final String bio;
@@ -45,7 +47,7 @@ public class CurrentUsers implements Serializable {
         UUID userId,
         Long version,
         OffsetDateTime updatedAt,
-        Object email,
+        EmailAddress email,
         String displayName,
         String phone,
         String bio,
@@ -87,15 +89,9 @@ public class CurrentUsers implements Serializable {
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.current_users.email</code>.
      */
-    @Deprecated
-    public Object getEmail() {
+    public EmailAddress getEmail() {
         return this.email;
     }
 

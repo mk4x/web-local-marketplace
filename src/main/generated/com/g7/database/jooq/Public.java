@@ -50,7 +50,6 @@ import java.util.List;
 import org.jooq.Catalog;
 import org.jooq.Configuration;
 import org.jooq.Field;
-import org.jooq.Geometry;
 import org.jooq.Result;
 import org.jooq.Table;
 import org.jooq.UDT;
@@ -229,11 +228,17 @@ public class Public extends SchemaImpl {
     public final PostgisSrsSearch POSTGIS_SRS_SEARCH = PostgisSrsSearch.POSTGIS_SRS_SEARCH;
 
     /**
-     * Call <code>public.postgis_srs_search</code>.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static Result<PostgisSrsSearchRecord> POSTGIS_SRS_SEARCH(
           Configuration configuration
-        , Geometry bounds
+        , Object bounds
         , String authname
     ) {
         return configuration.dsl().selectFrom(com.g7.database.jooq.tables.PostgisSrsSearch.POSTGIS_SRS_SEARCH.call(
@@ -243,10 +248,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.postgis_srs_search</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static PostgisSrsSearch POSTGIS_SRS_SEARCH(
-          Geometry bounds
+          Object bounds
         , String authname
     ) {
         return com.g7.database.jooq.tables.PostgisSrsSearch.POSTGIS_SRS_SEARCH.call(
@@ -256,10 +267,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.postgis_srs_search</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static PostgisSrsSearch POSTGIS_SRS_SEARCH(
-          Field<Geometry> bounds
+          Field<Object> bounds
         , Field<String> authname
     ) {
         return com.g7.database.jooq.tables.PostgisSrsSearch.POSTGIS_SRS_SEARCH.call(
@@ -279,11 +296,17 @@ public class Public extends SchemaImpl {
     public final StDump ST_DUMP = StDump.ST_DUMP;
 
     /**
-     * Call <code>public.st_dump</code>.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static Result<GeometryDumpRecord> ST_DUMP(
           Configuration configuration
-        , Geometry __1
+        , Object __1
     ) {
         return configuration.dsl().selectFrom(com.g7.database.jooq.tables.StDump.ST_DUMP.call(
               __1
@@ -291,10 +314,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_dump</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StDump ST_DUMP(
-          Geometry __1
+          Object __1
     ) {
         return com.g7.database.jooq.tables.StDump.ST_DUMP.call(
             __1
@@ -302,10 +331,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_dump</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StDump ST_DUMP(
-          Field<Geometry> __1
+          Field<Object> __1
     ) {
         return com.g7.database.jooq.tables.StDump.ST_DUMP.call(
             __1
@@ -318,11 +353,17 @@ public class Public extends SchemaImpl {
     public final StDumppoints ST_DUMPPOINTS = StDumppoints.ST_DUMPPOINTS;
 
     /**
-     * Call <code>public.st_dumppoints</code>.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static Result<GeometryDumpRecord> ST_DUMPPOINTS(
           Configuration configuration
-        , Geometry __1
+        , Object __1
     ) {
         return configuration.dsl().selectFrom(com.g7.database.jooq.tables.StDumppoints.ST_DUMPPOINTS.call(
               __1
@@ -330,10 +371,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_dumppoints</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StDumppoints ST_DUMPPOINTS(
-          Geometry __1
+          Object __1
     ) {
         return com.g7.database.jooq.tables.StDumppoints.ST_DUMPPOINTS.call(
             __1
@@ -341,10 +388,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_dumppoints</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StDumppoints ST_DUMPPOINTS(
-          Field<Geometry> __1
+          Field<Object> __1
     ) {
         return com.g7.database.jooq.tables.StDumppoints.ST_DUMPPOINTS.call(
             __1
@@ -357,11 +410,17 @@ public class Public extends SchemaImpl {
     public final StDumprings ST_DUMPRINGS = StDumprings.ST_DUMPRINGS;
 
     /**
-     * Call <code>public.st_dumprings</code>.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static Result<GeometryDumpRecord> ST_DUMPRINGS(
           Configuration configuration
-        , Geometry __1
+        , Object __1
     ) {
         return configuration.dsl().selectFrom(com.g7.database.jooq.tables.StDumprings.ST_DUMPRINGS.call(
               __1
@@ -369,10 +428,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_dumprings</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StDumprings ST_DUMPRINGS(
-          Geometry __1
+          Object __1
     ) {
         return com.g7.database.jooq.tables.StDumprings.ST_DUMPRINGS.call(
             __1
@@ -380,10 +445,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_dumprings</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StDumprings ST_DUMPRINGS(
-          Field<Geometry> __1
+          Field<Object> __1
     ) {
         return com.g7.database.jooq.tables.StDumprings.ST_DUMPRINGS.call(
             __1
@@ -396,11 +467,17 @@ public class Public extends SchemaImpl {
     public final StDumpsegments ST_DUMPSEGMENTS = StDumpsegments.ST_DUMPSEGMENTS;
 
     /**
-     * Call <code>public.st_dumpsegments</code>.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static Result<GeometryDumpRecord> ST_DUMPSEGMENTS(
           Configuration configuration
-        , Geometry __1
+        , Object __1
     ) {
         return configuration.dsl().selectFrom(com.g7.database.jooq.tables.StDumpsegments.ST_DUMPSEGMENTS.call(
               __1
@@ -408,10 +485,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_dumpsegments</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StDumpsegments ST_DUMPSEGMENTS(
-          Geometry __1
+          Object __1
     ) {
         return com.g7.database.jooq.tables.StDumpsegments.ST_DUMPSEGMENTS.call(
             __1
@@ -419,10 +502,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_dumpsegments</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StDumpsegments ST_DUMPSEGMENTS(
-          Field<Geometry> __1
+          Field<Object> __1
     ) {
         return com.g7.database.jooq.tables.StDumpsegments.ST_DUMPSEGMENTS.call(
             __1
@@ -498,12 +587,18 @@ public class Public extends SchemaImpl {
     public final StHexagongrid ST_HEXAGONGRID = StHexagongrid.ST_HEXAGONGRID;
 
     /**
-     * Call <code>public.st_hexagongrid</code>.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static Result<StHexagongridRecord> ST_HEXAGONGRID(
           Configuration configuration
         , Double size
-        , Geometry bounds
+        , Object bounds
     ) {
         return configuration.dsl().selectFrom(com.g7.database.jooq.tables.StHexagongrid.ST_HEXAGONGRID.call(
               size
@@ -512,11 +607,17 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_hexagongrid</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StHexagongrid ST_HEXAGONGRID(
           Double size
-        , Geometry bounds
+        , Object bounds
     ) {
         return com.g7.database.jooq.tables.StHexagongrid.ST_HEXAGONGRID.call(
             size,
@@ -525,11 +626,17 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_hexagongrid</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StHexagongrid ST_HEXAGONGRID(
           Field<Double> size
-        , Field<Geometry> bounds
+        , Field<Object> bounds
     ) {
         return com.g7.database.jooq.tables.StHexagongrid.ST_HEXAGONGRID.call(
             size,
@@ -543,12 +650,18 @@ public class Public extends SchemaImpl {
     public final StSquaregrid ST_SQUAREGRID = StSquaregrid.ST_SQUAREGRID;
 
     /**
-     * Call <code>public.st_squaregrid</code>.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static Result<StSquaregridRecord> ST_SQUAREGRID(
           Configuration configuration
         , Double size
-        , Geometry bounds
+        , Object bounds
     ) {
         return configuration.dsl().selectFrom(com.g7.database.jooq.tables.StSquaregrid.ST_SQUAREGRID.call(
               size
@@ -557,11 +670,17 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_squaregrid</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StSquaregrid ST_SQUAREGRID(
           Double size
-        , Geometry bounds
+        , Object bounds
     ) {
         return com.g7.database.jooq.tables.StSquaregrid.ST_SQUAREGRID.call(
             size,
@@ -570,11 +689,17 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_squaregrid</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StSquaregrid ST_SQUAREGRID(
           Field<Double> size
-        , Field<Geometry> bounds
+        , Field<Object> bounds
     ) {
         return com.g7.database.jooq.tables.StSquaregrid.ST_SQUAREGRID.call(
             size,
@@ -588,11 +713,17 @@ public class Public extends SchemaImpl {
     public final StSubdivide ST_SUBDIVIDE = StSubdivide.ST_SUBDIVIDE;
 
     /**
-     * Call <code>public.st_subdivide</code>.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static Result<StSubdivideRecord> ST_SUBDIVIDE(
           Configuration configuration
-        , Geometry geom
+        , Object geom
         , Integer maxvertices
         , Double gridsize
     ) {
@@ -604,10 +735,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_subdivide</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StSubdivide ST_SUBDIVIDE(
-          Geometry geom
+          Object geom
         , Integer maxvertices
         , Double gridsize
     ) {
@@ -619,10 +756,16 @@ public class Public extends SchemaImpl {
     }
 
     /**
-     * Get <code>public.st_subdivide</code> as a table.
+     * @deprecated Unknown data type. Parameter type or return type is unknown.
+     * If this is a qualified, user-defined type, it may have been excluded from
+     * code generation. If this is a built-in type, you can define an explicit
+     * {@link org.jooq.Binding} to specify how this type should be handled.
+     * Deprecation can be turned off using {@literal
+     * <deprecationOnUnknownTypes/>} in your code generator configuration.
      */
+    @Deprecated
     public static StSubdivide ST_SUBDIVIDE(
-          Field<Geometry> geom
+          Field<Object> geom
         , Field<Integer> maxvertices
         , Field<Double> gridsize
     ) {

@@ -9,14 +9,12 @@ import com.g7.database.jooq.tables.records.StSquaregridRecord;
 
 import org.jooq.Condition;
 import org.jooq.Field;
-import org.jooq.Geometry;
 import org.jooq.Name;
 import org.jooq.Schema;
 import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -51,7 +49,7 @@ public class StSquaregrid extends TableImpl<StSquaregridRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<StSquaregridRecord, Object> GEOM = createField(DSL.name("geom"), DefaultDataType.getDefaultDataType("\"public\".\"geometry\""), this, "");
+    public final TableField<StSquaregridRecord, Object> GEOM = createField(DSL.name("geom"), SQLDataType.OTHER, this, "");
 
     /**
      * The column <code>public.st_squaregrid.i</code>.
@@ -66,7 +64,7 @@ public class StSquaregrid extends TableImpl<StSquaregridRecord> {
     private StSquaregrid(Name alias, Table<StSquaregridRecord> aliased) {
         this(alias, aliased, new Field[] {
             DSL.val(null, SQLDataType.DOUBLE),
-            DSL.val(null, SQLDataType.GEOMETRY)
+            DSL.val(null, SQLDataType.OTHER)
         });
     }
 
@@ -148,11 +146,11 @@ public class StSquaregrid extends TableImpl<StSquaregridRecord> {
      */
     public StSquaregrid call(
           Double size
-        , Geometry bounds
+        , Object bounds
     ) {
         StSquaregrid result = new StSquaregrid(DSL.name("st_squaregrid"), null, new Field[] {
             DSL.val(size, SQLDataType.DOUBLE),
-            DSL.val(bounds, SQLDataType.GEOMETRY)
+            DSL.val(bounds, SQLDataType.OTHER)
         });
 
         return aliased() ? result.as(getUnqualifiedName()) : result;
@@ -163,7 +161,7 @@ public class StSquaregrid extends TableImpl<StSquaregridRecord> {
      */
     public StSquaregrid call(
           Field<Double> size
-        , Field<Geometry> bounds
+        , Field<Object> bounds
     ) {
         StSquaregrid result = new StSquaregrid(DSL.name("st_squaregrid"), null, new Field[] {
             size,

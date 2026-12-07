@@ -9,14 +9,12 @@ import com.g7.database.jooq.udt.records.GeometryDumpRecord;
 
 import org.jooq.Condition;
 import org.jooq.Field;
-import org.jooq.Geometry;
 import org.jooq.Name;
 import org.jooq.Schema;
 import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -56,11 +54,11 @@ public class StDumppoints extends TableImpl<GeometryDumpRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<GeometryDumpRecord, Object> GEOM = createField(DSL.name("geom"), DefaultDataType.getDefaultDataType("\"public\".\"geometry\""), this, "");
+    public final TableField<GeometryDumpRecord, Object> GEOM = createField(DSL.name("geom"), SQLDataType.OTHER, this, "");
 
     private StDumppoints(Name alias, Table<GeometryDumpRecord> aliased) {
         this(alias, aliased, new Field[] {
-            DSL.val(null, SQLDataType.GEOMETRY)
+            DSL.val(null, SQLDataType.OTHER)
         });
     }
 
@@ -141,10 +139,10 @@ public class StDumppoints extends TableImpl<GeometryDumpRecord> {
      * Call this table-valued function
      */
     public StDumppoints call(
-          Geometry __1
+          Object __1
     ) {
         StDumppoints result = new StDumppoints(DSL.name("st_dumppoints"), null, new Field[] {
-            DSL.val(__1, SQLDataType.GEOMETRY)
+            DSL.val(__1, SQLDataType.OTHER)
         });
 
         return aliased() ? result.as(getUnqualifiedName()) : result;
@@ -154,7 +152,7 @@ public class StDumppoints extends TableImpl<GeometryDumpRecord> {
      * Call this table-valued function
      */
     public StDumppoints call(
-          Field<Geometry> __1
+          Field<Object> __1
     ) {
         StDumppoints result = new StDumppoints(DSL.name("st_dumppoints"), null, new Field[] {
             __1

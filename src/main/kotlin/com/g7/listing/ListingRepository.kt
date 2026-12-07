@@ -13,17 +13,19 @@ import com.g7.db.arg
 import com.g7.db.column
 import com.g7.db.fetchRows
 import com.g7.db.read
+import com.g7.db.types.CategoryPath
 import com.g7.db.writeRows
 import org.jooq.DSLContext
 import org.jooq.Record
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.UUID
+import kotlin.enums.enumEntries
 
 data class NewListing(
     val sellerId: UUID,
     val title: String,
-    val category: String,
+    val category: CategoryPath,
     val lon: Double,
     val lat: Double,
     val city: String,
@@ -59,7 +61,7 @@ data class SearchFilter(
     val lon: Double,
     val lat: Double,
     val text: String? = null,
-    val category: String? = null,
+    val category: CategoryPath? = null,
     val kind: ListingKind? = null,
     val minPrice: BigDecimal? = null,
     val maxPrice: BigDecimal? = null,
@@ -76,7 +78,7 @@ data class Listing(
     val updatedAt: OffsetDateTime,
     val title: String,
     val description: String,
-    val category: String,
+    val category: CategoryPath,
     val tags: List<String>,
     val kind: ListingKind,
     val status: ListingStatus,
@@ -434,11 +436,14 @@ order by version desc
 """
 
 private val CATEGORY = column("category", String::class.java)
+private val KIND = column("kind", String::class.java)
+private val CONDITION = column("condition", String::class.java)
 private val TAGS = column("tags", Array<String>::class.java)
 private val DELIVERY = column("delivery", Array<String>::class.java)
 private val SELLER_NAME = column("seller_name", String::class.java)
 private val PRICE = column("price_amount", BigDecimal::class.java)
 private val CURRENCY = column("price_currency", String::class.java)
+private val STATUS = column("status", String::class.java)
 private val THUMBNAIL = column("thumbnail", String::class.java)
 private val DISTANCE_M = column("distance_m", Double::class.javaObjectType)
 private val LON = column("lon", Double::class.javaObjectType)
@@ -450,7 +455,7 @@ private fun NewListing.toRow() =
         LISTINGS.SELLER_ID.arg(sellerId),
         LISTING_VERSIONS.TITLE.arg(title),
         LISTING_VERSIONS.DESCRIPTION.arg(description),
-        CATEGORY.arg(category),
+        CATEGORY.arg(category.toString()),
         LISTING_VERSIONS.KIND.arg(kind),
         LISTING_VERSIONS.CONDITION.arg(condition),
         LISTING_VERSIONS.PRICE_NEGOTIABLE.arg(negotiable),
@@ -472,7 +477,7 @@ private fun SearchFilter.toRow() =
         "lon" to lon,
         "lat" to lat,
         "q" to text,
-        "category" to category,
+        "category" to category?.toString(),
         "kind" to kind?.literal,
         "min_price" to minPrice,
         "max_price" to maxPrice,
@@ -504,11 +509,21 @@ private fun Record.toListing() =
         updatedAt = read(LISTINGS_CURRENT.UPDATED_AT),
         title = read(LISTINGS_CURRENT.TITLE),
         description = read(LISTINGS_CURRENT.DESCRIPTION),
-        category = read(CATEGORY),
+        category = CategoryPath.parse(read(CATEGORY)),
         tags = read(TAGS).toList(),
-        kind = read(LISTINGS_CURRENT.KIND),
-        status = read(LISTINGS_CURRENT.STATUS),
-        condition = read(LISTINGS_CURRENT.CONDITION),
+        kind = enumEntries<ListingKind>().first { it.literal == read(KIND) },
+        status =
+            enumEntries<ListingStatus>().first {
+                it.literal ==
+                    read(
+                        STATUS,
+                    )
+            },
+        condition =
+            enumEntries<ListingCondition>().firstOrNull {
+                it.literal ==
+                    read(CONDITION)
+            },
         price = read(PRICE),
         currency = read(CURRENCY),
         negotiable = read(LISTINGS_CURRENT.PRICE_NEGOTIABLE),
@@ -533,7 +548,13 @@ private fun Record.toListingRevision() =
         version = read(LISTING_VERSIONS.VERSION),
         createdAt = read(LISTING_VERSIONS.CREATED_AT),
         reason = read(LISTING_VERSIONS.CHANGE_REASON),
-        status = read(LISTING_VERSIONS.STATUS),
+        status =
+            enumEntries<ListingStatus>().first {
+                it.literal ==
+                    read(
+                        STATUS,
+                    )
+            },
         title = read(LISTING_VERSIONS.TITLE),
         price = read(PRICE),
     )

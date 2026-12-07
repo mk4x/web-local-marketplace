@@ -7,13 +7,14 @@ import com.g7.db.arg
 import com.g7.db.column
 import com.g7.db.fetchRows
 import com.g7.db.read
+import com.g7.db.types.EmailAddress
 import com.g7.db.writeRows
 import org.jooq.DSLContext
 import org.jooq.Record
 import java.util.UUID
 
 data class NewUser(
-    val email: String,
+    val email: EmailAddress,
     val displayName: String,
     val phone: String? = null,
     val locale: String = "da-dk",
@@ -33,7 +34,7 @@ data class ProfileEdit(
 data class UserProfile(
     val id: UUID,
     val version: Long,
-    val email: String,
+    val email: EmailAddress,
     val displayName: String,
     val phone: String?,
     val bio: String?,
@@ -173,7 +174,7 @@ private val LAT = column("lat", Double::class.javaObjectType)
 private fun NewUser.toRow() =
     mapOf(
         USERS.ID.arg(id),
-        EMAIL.arg(email),
+        EMAIL.arg(email.address),
         USER_VERSIONS.DISPLAY_NAME.arg(displayName),
         USER_VERSIONS.PHONE.arg(phone),
         USER_VERSIONS.LOCALE.arg(locale),
@@ -194,7 +195,7 @@ private fun Record.toUserProfile() =
     UserProfile(
         id = read(CURRENT_USERS.USER_ID),
         version = read(CURRENT_USERS.VERSION),
-        email = read(EMAIL),
+        email = EmailAddress(read(EMAIL)),
         displayName = read(CURRENT_USERS.DISPLAY_NAME),
         phone = read(CURRENT_USERS.PHONE),
         bio = read(CURRENT_USERS.BIO),

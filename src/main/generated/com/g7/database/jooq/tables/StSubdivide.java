@@ -9,14 +9,12 @@ import com.g7.database.jooq.tables.records.StSubdivideRecord;
 
 import org.jooq.Condition;
 import org.jooq.Field;
-import org.jooq.Geometry;
 import org.jooq.Name;
 import org.jooq.Schema;
 import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -51,11 +49,11 @@ public class StSubdivide extends TableImpl<StSubdivideRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<StSubdivideRecord, Object> ST_SUBDIVIDE_ = createField(DSL.name("st_subdivide"), DefaultDataType.getDefaultDataType("\"geometry\""), this, "");
+    public final TableField<StSubdivideRecord, Object> ST_SUBDIVIDE_ = createField(DSL.name("st_subdivide"), SQLDataType.OTHER, this, "");
 
     private StSubdivide(Name alias, Table<StSubdivideRecord> aliased) {
         this(alias, aliased, new Field[] {
-            DSL.val(null, SQLDataType.GEOMETRY),
+            DSL.val(null, SQLDataType.OTHER),
             DSL.val(null, SQLDataType.INTEGER.defaultValue(DSL.field(DSL.raw("256"), SQLDataType.INTEGER))),
             DSL.val(null, SQLDataType.DOUBLE.defaultValue(DSL.field(DSL.raw("'-1.0'::numeric"), SQLDataType.DOUBLE)))
         });
@@ -138,12 +136,12 @@ public class StSubdivide extends TableImpl<StSubdivideRecord> {
      * Call this table-valued function
      */
     public StSubdivide call(
-          Geometry geom
+          Object geom
         , Integer maxvertices
         , Double gridsize
     ) {
         StSubdivide result = new StSubdivide(DSL.name("st_subdivide"), null, new Field[] {
-            DSL.val(geom, SQLDataType.GEOMETRY),
+            DSL.val(geom, SQLDataType.OTHER),
             DSL.val(maxvertices, SQLDataType.INTEGER.defaultValue(DSL.field(DSL.raw("256"), SQLDataType.INTEGER))),
             DSL.val(gridsize, SQLDataType.DOUBLE.defaultValue(DSL.field(DSL.raw("'-1.0'::numeric"), SQLDataType.DOUBLE)))
         });
@@ -155,7 +153,7 @@ public class StSubdivide extends TableImpl<StSubdivideRecord> {
      * Call this table-valued function
      */
     public StSubdivide call(
-          Field<Geometry> geom
+          Field<Object> geom
         , Field<Integer> maxvertices
         , Field<Double> gridsize
     ) {
