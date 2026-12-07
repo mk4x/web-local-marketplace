@@ -67,8 +67,8 @@ fun DSLContext.userForGoogle(user: GoogleUser): UserProfile {
 private fun DSLContext.findGoogleUser(user: GoogleUser): UUID? =
     fetchOptional(
         """
-        select user_id from oauth_identities
-        where issuer = ? and subject = ?
+            select user_id from oauth_identities
+            where issuer = ? and subject = ?
         """.trimIndent(),
         GOOGLE_ISSUER,
         user.sub,
@@ -78,18 +78,38 @@ private fun DSLContext.createGoogleUser(user: GoogleUser): UUID {
     val id = UUID.randomUUID()
     transaction { tx ->
         tx.dsl().execute(
-            "insert into users (id, current_version, current_email) values (?, 1, ?)",
+            """
+                insert into users (
+                    id,
+                    current_version,
+                    current_email
+                ) values (?, 1, ?)
+            """.trimIndent(),
             id,
             user.email,
         )
         tx.dsl().execute(
-            "insert into user_versions (user_id, version, email, display_name) values (?, 1, ?, ?)",
+            """
+                insert into user_versions (
+                    user_id,
+                    version,
+                    email,
+                    display_name
+                ) values (?, 1, ?, ?)
+            """.trimIndent(),
             id,
             user.email,
             user.name,
         )
         tx.dsl().execute(
-            "insert into oauth_identities (issuer, subject, user_id, email_at_login) values (?, ?, ?, ?)",
+            """
+                insert into oauth_identities (
+                    issuer,
+                    subject,
+                    user_id,
+                    email_at_login
+                ) values (?, ?, ?, ?)
+            """.trimIndent(),
             GOOGLE_ISSUER,
             user.sub,
             id,
