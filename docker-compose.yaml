@@ -20,6 +20,8 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    volumes:
+      - images:/app/images
 
   frontend:
     build: ./frontend
@@ -52,3 +54,4 @@ services:
 
 volumes:
   pgdata:
+  images:
