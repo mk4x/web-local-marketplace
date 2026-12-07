@@ -191,8 +191,8 @@ with r as (
         r.description,
         r.category,
         cast(r.tags as tag_list),
-        r.kind,
         r.image_urls,
+        r.kind,
         'active',
         r.condition,
         case when r.price is null
