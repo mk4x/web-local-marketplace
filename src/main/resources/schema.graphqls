@@ -112,6 +112,7 @@ input NewListingInput {
   postalCode: String
   country: String
   visibleDays: Int
+  imageUrls: [String!]
 }
 
 input ListingEditInput {
@@ -125,6 +126,7 @@ input ListingEditInput {
   quantity: Int
   negotiable: Boolean
   status: ListingStatus
+  imageUrls: [String!]
 }
 
 input SearchFilterInput {
