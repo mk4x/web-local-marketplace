@@ -3,17 +3,17 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("org.flywaydb:flyway-database-postgresql:13.11.1")
+        classpath("org.flywaydb:flyway-database-postgresql:13.13.0")
     }
 }
 
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
-    id("io.ktor.plugin") version "3.6.0"
-    id("org.jooq.jooq-codegen-gradle") version "3.21.9"
-    id("org.flywaydb.flyway") version "13.11.1"
+    id("io.ktor.plugin") version "3.6.2"
+    id("org.jooq.jooq-codegen-gradle") version "3.21.10"
+    id("org.flywaydb.flyway") version "13.13.0"
 }
 
 application {
@@ -31,21 +31,21 @@ repositories {
 dependencies {
     implementation("io.ktor:ktor-server-core")
     implementation("io.ktor:ktor-server-netty")
-    implementation("ch.qos.logback:logback-classic:1.5.37")
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.22.4")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.22.4")
-    implementation("com.graphql-java:graphql-java:26.1")
+    implementation("ch.qos.logback:logback-classic:1.6.8")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.0")
+    implementation("com.graphql-java:graphql-java:26.2")
 
     // Database and migrations
-    implementation("org.flywaydb:flyway-core:13.11.1")
-    implementation("org.flywaydb:flyway-database-postgresql:13.11.1")
-    implementation("org.postgresql:postgresql:42.7.14")
-    implementation("org.jooq:jooq:3.21.9")
-    implementation("org.postgresql:postgresql:42.7.14")
+    implementation("org.flywaydb:flyway-core:13.13.0")
+    implementation("org.flywaydb:flyway-database-postgresql:13.13.0")
+    implementation("org.postgresql:postgresql:42.7.15")
+    implementation("org.jooq:jooq:3.21.10")
+    implementation("org.postgresql:postgresql:42.7.15")
     implementation("com.zaxxer:HikariCP:7.1.0")
     runtimeOnly("org.postgresql:postgresql")
 
-    jooqCodegen("org.postgresql:postgresql:42.7.14")
+    jooqCodegen("org.postgresql:postgresql:42.7.15")
 
     testImplementation("io.ktor:ktor-server-test-host")
     testImplementation(kotlin("test-junit5"))
