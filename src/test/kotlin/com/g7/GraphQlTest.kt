@@ -3,6 +3,7 @@ package com.g7
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.g7.TestDb
+import com.g7.auth.Session
 import com.g7.db.types.CategoryPath
 import com.g7.db.types.EmailAddress
 import com.g7.graphql.graphQl
@@ -10,27 +11,33 @@ import com.g7.listing.NewListing
 import com.g7.listing.createListings
 import com.g7.user.NewUser
 import com.g7.user.createUsers
+import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.server.application.install
 import io.ktor.server.config.MapApplicationConfig
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import io.ktor.server.sessions.Sessions
+import io.ktor.server.sessions.cookie
+import io.ktor.server.sessions.sessions
+import io.ktor.server.sessions.set
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import org.jooq.DSLContext
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
-
-private const val CREATE_USER = $$"""
-mutation($input: NewUserInput!) {
-  createUser(input: $input) { id email displayName }
-}
-"""
 
 private const val CREATE_LISTING = $$"""
 mutation($input: NewListingInput!) {
@@ -73,6 +80,7 @@ query($filter: SearchFilterInput!) {
 
 class GraphQlTest : DbTest() {
     private val mapper = jacksonObjectMapper()
+    private var sessionCookie: String? = null
 
     @Suppress("MemberNameEqualsClassName")
     private fun graphQlTest(
@@ -80,7 +88,16 @@ class GraphQlTest : DbTest() {
         block: suspend ApplicationTestBuilder.() -> Unit,
     ) = testApplication {
         environment { config = MapApplicationConfig() }
-        application { graphQl(dsl) }
+        application {
+            install(Sessions) { cookie<Session>("APP_SESSION") }
+            routing {
+                get("/test-login/{id}") {
+                    call.sessions.set(Session(call.parameters["id"]!!))
+                    call.respond(HttpStatusCode.NoContent)
+                }
+            }
+            graphQl(dsl)
+        }
         block()
     }
 
@@ -91,6 +108,7 @@ class GraphQlTest : DbTest() {
         client
             .post("/graphql") {
                 contentType(ContentType.Application.Json)
+                sessionCookie?.let { header(HttpHeaders.Cookie, it) }
                 setBody(
                     mapper.writeValueAsString(
                         mapOf("query" to query, "variables" to variables),
@@ -106,15 +124,15 @@ class GraphQlTest : DbTest() {
     private fun strings(node: JsonNode) = node.map { it.asText() }
 
     private suspend fun ApplicationTestBuilder.seller(): String =
-        gql(
-            CREATE_USER,
-            mapOf("input" to newUser("s@example.com", "Sara")),
-        ).at("/data/createUser/id").asText()
-
-    private fun newUser(
-        email: String,
-        name: String,
-    ) = mapOf("email" to email, "displayName" to name)
+        NewUser(EmailAddress("s@example.com"), "Sara").let { user ->
+            db.createUsers(listOf(user))
+            sessionCookie =
+                client
+                    .get("/test-login/${user.id}")
+                    .headers["Set-Cookie"]
+                    ?.substringBefore(';')
+            user.id.toString()
+        }
 
     private fun search(vararg filter: Pair<String, Any?>) =
         mapOf("filter" to mapOf("lon" to 10.39, "lat" to 55.40) + filter)
@@ -207,10 +225,11 @@ class GraphQlTest : DbTest() {
     @Test
     fun `database errors never reach the client`() =
         graphQlTest {
-            val user = mapOf("input" to newUser("dup@example.com", "Dup"))
-            gql(CREATE_USER, user)
-
-            val body = raw(CREATE_USER, user)
+            val sellerId = seller()
+            val body =
+                raw(
+                    "query { listingHistory(id: \"${UUID.randomUUID()}\") { version } }",
+                )
 
             assertEquals(
                 "Internal error",

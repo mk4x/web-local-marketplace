@@ -13,6 +13,7 @@ import com.g7.database.jooq.tables.GeometryColumns;
 import com.g7.database.jooq.tables.ListingVersions;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
+import com.g7.database.jooq.tables.OauthIdentities;
 import com.g7.database.jooq.tables.PostgisSrs;
 import com.g7.database.jooq.tables.PostgisSrsAll;
 import com.g7.database.jooq.tables.PostgisSrsCodes;
@@ -93,6 +94,11 @@ public class Tables {
      * The table <code>public.listings_current</code>.
      */
     public static final ListingsCurrent LISTINGS_CURRENT = ListingsCurrent.LISTINGS_CURRENT;
+
+    /**
+     * The table <code>public.oauth_identities</code>.
+     */
+    public static final OauthIdentities OAUTH_IDENTITIES = OauthIdentities.OAUTH_IDENTITIES;
 
     /**
      * The table <code>public.postgis_srs</code>.
