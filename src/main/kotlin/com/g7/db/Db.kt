@@ -1,6 +1,8 @@
 package com.g7.db
 
 import com.fasterxml.jackson.databind.json.JsonMapper
+import com.g7.db.types.CategoryPath
+import com.g7.db.types.EmailAddress
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import org.jooq.DSLContext
@@ -20,14 +22,20 @@ class StaleVersionException(
 private val mapper = JsonMapper()
 
 fun <T> Field<T>.arg(value: T?): Pair<String, Any?> =
-    name to (if (value is EnumType) value.literal else value)
+    name to
+        when (value) {
+            is EnumType -> value.literal
+            is CategoryPath -> value.toString()
+            is EmailAddress -> value.address
+            else -> value
+        }
 
 fun <T> column(
     name: String,
     type: Class<T>,
 ): Field<T> = DSL.field(DSL.name(name), type)
 
-fun <T> Record.read(field: Field<T>): T = get(field.name, field.type)
+fun <T> Record.read(field: Field<T>): T = get(field)
 
 fun DSLContext.fetchRows(
     sql: String,

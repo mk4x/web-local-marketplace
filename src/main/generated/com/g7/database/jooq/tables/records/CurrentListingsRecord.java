@@ -9,6 +9,7 @@ import com.g7.database.jooq.enums.ListingCondition;
 import com.g7.database.jooq.enums.ListingKind;
 import com.g7.database.jooq.enums.ListingStatus;
 import com.g7.database.jooq.tables.CurrentListings;
+import com.g7.db.types.CategoryPath;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -111,29 +112,17 @@ public class CurrentListingsRecord extends TableRecordImpl<CurrentListingsRecord
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Setter for <code>public.current_listings.category</code>.
      */
-    @Deprecated
-    public void setCategory(Object value) {
+    public void setCategory(CategoryPath value) {
         set(6, value);
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.current_listings.category</code>.
      */
-    @Deprecated
-    public Object getCategory() {
-        return get(6);
+    public CategoryPath getCategory() {
+        return (CategoryPath) get(6);
     }
 
     /**
@@ -341,29 +330,17 @@ public class CurrentListingsRecord extends TableRecordImpl<CurrentListingsRecord
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Setter for <code>public.current_listings.pickup_address</code>.
      */
-    @Deprecated
-    public void setPickupAddress(Object value) {
+    public void setPickupAddress(String value) {
         set(19, value);
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.current_listings.pickup_address</code>.
      */
-    @Deprecated
-    public Object getPickupAddress() {
-        return get(19);
+    public String getPickupAddress() {
+        return (String) get(19);
     }
 
     /**
@@ -500,7 +477,7 @@ public class CurrentListingsRecord extends TableRecordImpl<CurrentListingsRecord
     /**
      * Create a detached, initialised CurrentListingsRecord
      */
-    public CurrentListingsRecord(UUID listingId, UUID sellerId, Long version, OffsetDateTime updatedAt, String title, String description, Object category, Object[] tags, JSONB attributes, Object[] imageUrls, ListingKind kind, ListingStatus status, ListingCondition condition, Object price, Object budget, Boolean priceNegotiable, Integer quantity, DeliveryOption[] delivery, Object location, Object pickupAddress, Integer pickupRadius, Object visibleDuring, Object pickupWindows, YearToSecond relistEvery, Boolean isDeleted, Object searchVector) {
+    public CurrentListingsRecord(UUID listingId, UUID sellerId, Long version, OffsetDateTime updatedAt, String title, String description, CategoryPath category, Object[] tags, JSONB attributes, Object[] imageUrls, ListingKind kind, ListingStatus status, ListingCondition condition, Object price, Object budget, Boolean priceNegotiable, Integer quantity, DeliveryOption[] delivery, Object location, String pickupAddress, Integer pickupRadius, Object visibleDuring, Object pickupWindows, YearToSecond relistEvery, Boolean isDeleted, Object searchVector) {
         super(CurrentListings.CURRENT_LISTINGS);
 
         setListingId(listingId);

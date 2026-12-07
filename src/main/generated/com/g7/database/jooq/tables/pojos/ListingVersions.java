@@ -8,6 +8,7 @@ import com.g7.database.jooq.enums.DeliveryOption;
 import com.g7.database.jooq.enums.ListingCondition;
 import com.g7.database.jooq.enums.ListingKind;
 import com.g7.database.jooq.enums.ListingStatus;
+import com.g7.db.types.CategoryPath;
 
 import java.io.Serializable;
 import java.time.OffsetDateTime;
@@ -35,7 +36,7 @@ public class ListingVersions implements Serializable {
     private final String changeReason;
     private final String title;
     private final String description;
-    private final Object category;
+    private final CategoryPath category;
     private final Object[] tags;
     private final JSONB attributes;
     private final Object[] imageUrls;
@@ -48,7 +49,7 @@ public class ListingVersions implements Serializable {
     private final Integer quantity;
     private final DeliveryOption[] delivery;
     private final Object location;
-    private final Object pickupAddress;
+    private final String pickupAddress;
     private final Integer pickupRadius;
     private final Object visibleDuring;
     private final Object pickupWindows;
@@ -96,7 +97,7 @@ public class ListingVersions implements Serializable {
         String changeReason,
         String title,
         String description,
-        Object category,
+        CategoryPath category,
         Object[] tags,
         JSONB attributes,
         Object[] imageUrls,
@@ -109,7 +110,7 @@ public class ListingVersions implements Serializable {
         Integer quantity,
         DeliveryOption[] delivery,
         Object location,
-        Object pickupAddress,
+        String pickupAddress,
         Integer pickupRadius,
         Object visibleDuring,
         Object pickupWindows,
@@ -216,15 +217,9 @@ public class ListingVersions implements Serializable {
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.listing_versions.category</code>.
      */
-    @Deprecated
-    public Object getCategory() {
+    public CategoryPath getCategory() {
         return this.category;
     }
 
@@ -331,15 +326,9 @@ public class ListingVersions implements Serializable {
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.listing_versions.pickup_address</code>.
      */
-    @Deprecated
-    public Object getPickupAddress() {
+    public String getPickupAddress() {
         return this.pickupAddress;
     }
 

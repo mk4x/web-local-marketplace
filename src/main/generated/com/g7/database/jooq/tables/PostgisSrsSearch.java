@@ -9,14 +9,12 @@ import com.g7.database.jooq.tables.records.PostgisSrsSearchRecord;
 
 import org.jooq.Condition;
 import org.jooq.Field;
-import org.jooq.Geometry;
 import org.jooq.Name;
 import org.jooq.Schema;
 import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -76,7 +74,7 @@ public class PostgisSrsSearch extends TableImpl<PostgisSrsSearchRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<PostgisSrsSearchRecord, Object> POINT_SW = createField(DSL.name("point_sw"), DefaultDataType.getDefaultDataType("\"public\".\"geometry\""), this, "");
+    public final TableField<PostgisSrsSearchRecord, Object> POINT_SW = createField(DSL.name("point_sw"), SQLDataType.OTHER, this, "");
 
     /**
      * @deprecated Unknown data type. If this is a qualified, user-defined type,
@@ -87,11 +85,11 @@ public class PostgisSrsSearch extends TableImpl<PostgisSrsSearchRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<PostgisSrsSearchRecord, Object> POINT_NE = createField(DSL.name("point_ne"), DefaultDataType.getDefaultDataType("\"public\".\"geometry\""), this, "");
+    public final TableField<PostgisSrsSearchRecord, Object> POINT_NE = createField(DSL.name("point_ne"), SQLDataType.OTHER, this, "");
 
     private PostgisSrsSearch(Name alias, Table<PostgisSrsSearchRecord> aliased) {
         this(alias, aliased, new Field[] {
-            DSL.val(null, SQLDataType.GEOMETRY),
+            DSL.val(null, SQLDataType.OTHER),
             DSL.val(null, SQLDataType.CLOB.defaultValue(DSL.field(DSL.raw("'EPSG'::text"), SQLDataType.CLOB)))
         });
     }
@@ -173,11 +171,11 @@ public class PostgisSrsSearch extends TableImpl<PostgisSrsSearchRecord> {
      * Call this table-valued function
      */
     public PostgisSrsSearch call(
-          Geometry bounds
+          Object bounds
         , String authname
     ) {
         PostgisSrsSearch result = new PostgisSrsSearch(DSL.name("postgis_srs_search"), null, new Field[] {
-            DSL.val(bounds, SQLDataType.GEOMETRY),
+            DSL.val(bounds, SQLDataType.OTHER),
             DSL.val(authname, SQLDataType.CLOB.defaultValue(DSL.field(DSL.raw("'EPSG'::text"), SQLDataType.CLOB)))
         });
 
@@ -188,7 +186,7 @@ public class PostgisSrsSearch extends TableImpl<PostgisSrsSearchRecord> {
      * Call this table-valued function
      */
     public PostgisSrsSearch call(
-          Field<Geometry> bounds
+          Field<Object> bounds
         , Field<String> authname
     ) {
         PostgisSrsSearch result = new PostgisSrsSearch(DSL.name("postgis_srs_search"), null, new Field[] {

@@ -4,6 +4,8 @@
 package com.g7.database.jooq.tables.pojos;
 
 
+import com.g7.db.types.CategoryPath;
+
 import java.io.Serializable;
 
 
@@ -15,8 +17,8 @@ public class Categories implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private final Object path;
-    private final Object parent;
+    private final CategoryPath path;
+    private final CategoryPath parent;
     private final String label;
 
     public Categories(Categories value) {
@@ -26,8 +28,8 @@ public class Categories implements Serializable {
     }
 
     public Categories(
-        Object path,
-        Object parent,
+        CategoryPath path,
+        CategoryPath parent,
         String label
     ) {
         this.path = path;
@@ -36,28 +38,16 @@ public class Categories implements Serializable {
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.categories.path</code>.
      */
-    @Deprecated
-    public Object getPath() {
+    public CategoryPath getPath() {
         return this.path;
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.categories.parent</code>.
      */
-    @Deprecated
-    public Object getParent() {
+    public CategoryPath getParent() {
         return this.parent;
     }
 

@@ -8,6 +8,8 @@ import com.g7.database.jooq.Indexes;
 import com.g7.database.jooq.Keys;
 import com.g7.database.jooq.Public;
 import com.g7.database.jooq.tables.records.CategoriesRecord;
+import com.g7.db.types.CategoryPath;
+import com.g7.db.types.CategoryPathConverter;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -29,7 +31,6 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
@@ -57,26 +58,14 @@ public class Categories extends TableImpl<CategoriesRecord> {
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * The column <code>public.categories.path</code>.
      */
-    @Deprecated
-    public final TableField<CategoriesRecord, Object> PATH = createField(DSL.name("path"), DefaultDataType.getDefaultDataType("\"public\".\"category_path\"").nullable(false), this, "");
+    public final TableField<CategoriesRecord, CategoryPath> PATH = createField(DSL.name("path"), SQLDataType.VARCHAR.nullable(false), this, "", new CategoryPathConverter());
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * The column <code>public.categories.parent</code>.
      */
-    @Deprecated
-    public final TableField<CategoriesRecord, Object> PARENT = createField(DSL.name("parent"), DefaultDataType.getDefaultDataType("\"public\".\"category_path\""), this, "");
+    public final TableField<CategoriesRecord, CategoryPath> PARENT = createField(DSL.name("parent"), SQLDataType.VARCHAR, this, "", new CategoryPathConverter());
 
     /**
      * The column <code>public.categories.label</code>.

@@ -8,7 +8,6 @@ import com.g7.database.jooq.Public;
 import com.g7.database.jooq.udt.records.GeometryDumpRecord;
 
 import org.jooq.Field;
-import org.jooq.Geometry;
 import org.jooq.Schema;
 import org.jooq.UDTField;
 import org.jooq.impl.DSL;
@@ -35,7 +34,7 @@ public class GeometryDump extends UDTImpl<GeometryDumpRecord> {
      */
     public static Field<GeometryDumpRecord> GEOMETRY_DUMP(
         Integer[] path,
-        Geometry geom
+        Object geom
     ) {
         return GEOMETRY_DUMP.construct(
             DSL.val(path),
@@ -48,7 +47,7 @@ public class GeometryDump extends UDTImpl<GeometryDumpRecord> {
      */
     public static Field<GeometryDumpRecord> GEOMETRY_DUMP(
         Field<Integer[]> path,
-        Field<Geometry> geom
+        Field<Object> geom
     ) {
         return GEOMETRY_DUMP.construct(
             path,
@@ -70,9 +69,15 @@ public class GeometryDump extends UDTImpl<GeometryDumpRecord> {
     public static final UDTField<GeometryDumpRecord, Integer[]> PATH = createField(DSL.name("path"), SQLDataType.INTEGER.array(), GEOMETRY_DUMP, "");
 
     /**
-     * The attribute <code>public.geometry_dump.geom</code>.
+     * @deprecated Unknown data type. If this is a qualified, user-defined type,
+     * it may have been excluded from code generation. If this is a built-in
+     * type, you can define an explicit {@link org.jooq.Binding} to specify how
+     * this type should be handled. Deprecation can be turned off using
+     * {@literal <deprecationOnUnknownTypes/>} in your code generator
+     * configuration.
      */
-    public static final UDTField<GeometryDumpRecord, Geometry> GEOM = createField(DSL.name("geom"), SQLDataType.GEOMETRY, GEOMETRY_DUMP, "");
+    @Deprecated
+    public static final UDTField<GeometryDumpRecord, Object> GEOM = createField(DSL.name("geom"), SQLDataType.OTHER, GEOMETRY_DUMP, "");
 
     /**
      * No further instances allowed

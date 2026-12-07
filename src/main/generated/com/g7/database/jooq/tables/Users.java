@@ -8,6 +8,8 @@ import com.g7.database.jooq.Indexes;
 import com.g7.database.jooq.Keys;
 import com.g7.database.jooq.Public;
 import com.g7.database.jooq.tables.records.UsersRecord;
+import com.g7.db.types.EmailAddress;
+import com.g7.db.types.EmailAddressConverter;
 
 import java.time.OffsetDateTime;
 import java.util.Arrays;
@@ -31,7 +33,6 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
@@ -74,15 +75,9 @@ public class Users extends TableImpl<UsersRecord> {
     public final TableField<UsersRecord, Long> CURRENT_VERSION = createField(DSL.name("current_version"), SQLDataType.BIGINT.nullable(false), this, "");
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * The column <code>public.users.current_email</code>.
      */
-    @Deprecated
-    public final TableField<UsersRecord, Object> CURRENT_EMAIL = createField(DSL.name("current_email"), DefaultDataType.getDefaultDataType("\"public\".\"email_address\"").nullable(false), this, "");
+    public final TableField<UsersRecord, EmailAddress> CURRENT_EMAIL = createField(DSL.name("current_email"), SQLDataType.VARCHAR.nullable(false), this, "", new EmailAddressConverter());
 
     /**
      * The column <code>public.users.current_is_deleted</code>.

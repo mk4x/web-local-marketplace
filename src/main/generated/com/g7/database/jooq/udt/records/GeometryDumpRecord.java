@@ -6,7 +6,6 @@ package com.g7.database.jooq.udt.records;
 
 import com.g7.database.jooq.udt.GeometryDump;
 
-import org.jooq.Geometry;
 import org.jooq.impl.UDTRecordImpl;
 
 
@@ -33,17 +32,29 @@ public class GeometryDumpRecord extends UDTRecordImpl<GeometryDumpRecord> {
     }
 
     /**
-     * Setter for <code>public.geometry_dump.geom</code>.
+     * @deprecated Unknown data type. If this is a qualified, user-defined type,
+     * it may have been excluded from code generation. If this is a built-in
+     * type, you can define an explicit {@link org.jooq.Binding} to specify how
+     * this type should be handled. Deprecation can be turned off using
+     * {@literal <deprecationOnUnknownTypes/>} in your code generator
+     * configuration.
      */
-    public void setGeom(Geometry value) {
+    @Deprecated
+    public void setGeom(Object value) {
         set(1, value);
     }
 
     /**
-     * Getter for <code>public.geometry_dump.geom</code>.
+     * @deprecated Unknown data type. If this is a qualified, user-defined type,
+     * it may have been excluded from code generation. If this is a built-in
+     * type, you can define an explicit {@link org.jooq.Binding} to specify how
+     * this type should be handled. Deprecation can be turned off using
+     * {@literal <deprecationOnUnknownTypes/>} in your code generator
+     * configuration.
      */
-    public Geometry getGeom() {
-        return (Geometry) get(1);
+    @Deprecated
+    public Object getGeom() {
+        return get(1);
     }
 
     // -------------------------------------------------------------------------
@@ -60,7 +71,7 @@ public class GeometryDumpRecord extends UDTRecordImpl<GeometryDumpRecord> {
     /**
      * Create a detached, initialised GeometryDumpRecord
      */
-    public GeometryDumpRecord(Integer[] path, Geometry geom) {
+    public GeometryDumpRecord(Integer[] path, Object geom) {
         super(GeometryDump.GEOMETRY_DUMP);
 
         setPath(path);

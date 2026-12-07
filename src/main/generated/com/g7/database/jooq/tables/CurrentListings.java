@@ -10,6 +10,8 @@ import com.g7.database.jooq.enums.ListingCondition;
 import com.g7.database.jooq.enums.ListingKind;
 import com.g7.database.jooq.enums.ListingStatus;
 import com.g7.database.jooq.tables.records.CurrentListingsRecord;
+import com.g7.db.types.CategoryPath;
+import com.g7.db.types.CategoryPathConverter;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -88,15 +90,9 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
     public final TableField<CurrentListingsRecord, String> DESCRIPTION = createField(DSL.name("description"), SQLDataType.CLOB, this, "");
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * The column <code>public.current_listings.category</code>.
      */
-    @Deprecated
-    public final TableField<CurrentListingsRecord, Object> CATEGORY = createField(DSL.name("category"), DefaultDataType.getDefaultDataType("\"public\".\"category_path\""), this, "");
+    public final TableField<CurrentListingsRecord, CategoryPath> CATEGORY = createField(DSL.name("category"), SQLDataType.VARCHAR, this, "", new CategoryPathConverter());
 
     /**
      * The column <code>public.current_listings.tags</code>.
@@ -137,7 +133,7 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<CurrentListingsRecord, Object> PRICE = createField(DSL.name("price"), DefaultDataType.getDefaultDataType("\"public\".\"price\""), this, "");
+    public final TableField<CurrentListingsRecord, Object> PRICE = createField(DSL.name("price"), SQLDataType.OTHER, this, "");
 
     /**
      * @deprecated Unknown data type. If this is a qualified, user-defined type,
@@ -148,7 +144,7 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<CurrentListingsRecord, Object> BUDGET = createField(DSL.name("budget"), DefaultDataType.getDefaultDataType("\"public\".\"budget\""), this, "");
+    public final TableField<CurrentListingsRecord, Object> BUDGET = createField(DSL.name("budget"), SQLDataType.OTHER, this, "");
 
     /**
      * The column <code>public.current_listings.price_negotiable</code>.
@@ -174,18 +170,12 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<CurrentListingsRecord, Object> LOCATION = createField(DSL.name("location"), DefaultDataType.getDefaultDataType("\"public\".\"geography\""), this, "");
+    public final TableField<CurrentListingsRecord, Object> LOCATION = createField(DSL.name("location"), SQLDataType.OTHER, this, "");
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * The column <code>public.current_listings.pickup_address</code>.
      */
-    @Deprecated
-    public final TableField<CurrentListingsRecord, Object> PICKUP_ADDRESS = createField(DSL.name("pickup_address"), DefaultDataType.getDefaultDataType("\"public\".\"postal_address\""), this, "");
+    public final TableField<CurrentListingsRecord, String> PICKUP_ADDRESS = createField(DSL.name("pickup_address"), SQLDataType.VARCHAR, this, "");
 
     /**
      * The column <code>public.current_listings.pickup_radius</code>.
@@ -201,7 +191,7 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<CurrentListingsRecord, Object> VISIBLE_DURING = createField(DSL.name("visible_during"), DefaultDataType.getDefaultDataType("\"pg_catalog\".\"tstzrange\""), this, "");
+    public final TableField<CurrentListingsRecord, Object> VISIBLE_DURING = createField(DSL.name("visible_during"), SQLDataType.OTHER, this, "");
 
     /**
      * @deprecated Unknown data type. If this is a qualified, user-defined type,
@@ -212,7 +202,7 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<CurrentListingsRecord, Object> PICKUP_WINDOWS = createField(DSL.name("pickup_windows"), DefaultDataType.getDefaultDataType("\"pg_catalog\".\"tstzmultirange\""), this, "");
+    public final TableField<CurrentListingsRecord, Object> PICKUP_WINDOWS = createField(DSL.name("pickup_windows"), SQLDataType.OTHER, this, "");
 
     /**
      * The column <code>public.current_listings.relist_every</code>.
@@ -233,7 +223,7 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<CurrentListingsRecord, Object> SEARCH_VECTOR = createField(DSL.name("search_vector"), DefaultDataType.getDefaultDataType("\"pg_catalog\".\"tsvector\""), this, "");
+    public final TableField<CurrentListingsRecord, Object> SEARCH_VECTOR = createField(DSL.name("search_vector"), SQLDataType.OTHER, this, "");
 
     private CurrentListings(Name alias, Table<CurrentListingsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);

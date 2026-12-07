@@ -15,7 +15,6 @@ import org.jooq.Record;
 import org.jooq.RecordQualifier;
 import org.jooq.UDTField;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.UDTPathTableFieldImpl;
@@ -38,7 +37,7 @@ public class BudgetTPath<R extends Record, T> extends UDTPathTableFieldImpl<R, B
      * configuration.
      */
     @Deprecated
-    public final UDTField<BudgetTRecord, Object> AMOUNT = Internal.createUDTPathField(DSL.name("amount"), DefaultDataType.getDefaultDataType("\"public\".\"amount_range\""), this, "", UDTField.class);
+    public final UDTField<BudgetTRecord, Object> AMOUNT = Internal.createUDTPathField(DSL.name("amount"), SQLDataType.OTHER, this, "", UDTField.class);
 
     /**
      * The attribute <code>public.budget_t.currency</code>.

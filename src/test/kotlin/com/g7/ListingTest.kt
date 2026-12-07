@@ -5,6 +5,8 @@ import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
 import com.g7.database.jooq.enums.ListingStatus
 import com.g7.db.StaleVersionException
+import com.g7.db.types.CategoryPath
+import com.g7.db.types.EmailAddress
 import com.g7.listing.ListingEdit
 import com.g7.listing.NewListing
 import com.g7.listing.SearchFilter
@@ -26,12 +28,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class ListingTest : DbTest() {
-    private val seller = NewUser("seller@example.com", "Sara")
+    private val seller = NewUser(EmailAddress("seller@example.com"), "Sara")
 
     @Suppress("LongParameterList")
     private fun listing(
         title: String,
-        category: String = "vehicles.bikes",
+        category: CategoryPath = CategoryPath(listOf("vehicles", "bikes")),
         price: String? = "1500.00",
         lon: Double = 10.40,
         lat: Double = 55.39,
@@ -53,7 +55,7 @@ class ListingTest : DbTest() {
     private val car =
         listing(
             "Volvo V70 estate",
-            "vehicles",
+            CategoryPath(listOf("vehicles")),
             "50000.00",
             12.57,
             55.68,
@@ -62,7 +64,7 @@ class ListingTest : DbTest() {
     private val lamp =
         listing(
             "Brass desk lamp",
-            "home",
+            CategoryPath(listOf("home")),
             "200.00",
             10.392,
             55.401,
@@ -71,7 +73,7 @@ class ListingTest : DbTest() {
     private val gnome =
         listing(
             "Free garden gnome",
-            "home",
+            CategoryPath(listOf("home")),
             null,
             10.43,
             55.38,
@@ -130,7 +132,7 @@ class ListingTest : DbTest() {
         assertEquals(seller.id, l.sellerId)
         assertEquals("Sara", l.sellerName)
         assertEquals(1L, l.version)
-        assertEquals("vehicles.bikes", l.category)
+        assertEquals(CategoryPath(listOf("vehicles", "bikes")), l.category)
         assertEquals(listOf("vintage", "steel"), l.tags)
         assertEquals(ListingKind.sale, l.kind)
         assertEquals(ListingStatus.active, l.status)
@@ -189,9 +191,15 @@ class ListingTest : DbTest() {
     fun `search narrows by category subtree and kind`() {
         db.createListings(market)
 
-        val vehicles = search(origin.copy(category = "vehicles"))
+        val vehicles =
+            search(origin.copy(category = CategoryPath(listOf("vehicles"))))
         assertEquals(setOf(bike.id, car.id), vehicles.toSet())
-        val bikes = search(origin.copy(category = "vehicles.bikes"))
+        val bikes =
+            search(
+                origin.copy(
+                    category = CategoryPath(listOf("vehicles", "bikes")),
+                ),
+            )
         assertEquals(listOf(bike.id), bikes)
         val free = search(origin.copy(kind = ListingKind.free))
         assertEquals(listOf(gnome.id), free)

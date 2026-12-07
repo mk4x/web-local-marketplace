@@ -1,6 +1,7 @@
 package com.g7
 
 import com.g7.db.StaleVersionException
+import com.g7.db.types.EmailAddress
 import com.g7.user.NewUser
 import com.g7.user.ProfileEdit
 import com.g7.user.createUsers
@@ -16,13 +17,14 @@ import kotlin.test.assertNull
 class UserTest : DbTest() {
     private val anna =
         NewUser(
-            email = "Anna@Example.com",
+            email = EmailAddress("Anna@Example.com"),
             displayName = "Anna",
             phone = "+4512345678",
             lon = 10.39,
             lat = 55.40,
         )
-    private val bo = NewUser(email = "bo@example.com", displayName = "Bo")
+    private val bo =
+        NewUser(email = EmailAddress("bo@example.com"), displayName = "Bo")
 
     private fun find(vararg users: NewUser) =
         db.findUsers(users.map { it.id }).associateBy { it.id }
@@ -34,7 +36,7 @@ class UserTest : DbTest() {
         val found = find(anna, bo)
 
         val a = found.getValue(anna.id)
-        assertEquals("Anna@Example.com", a.email)
+        assertEquals("Anna@Example.com", a.email.address)
         assertEquals("+4512345678", a.phone)
         assertEquals(1L, a.version)
         assertEquals(55.40, assertNotNull(a.lat), 1e-9)
@@ -46,7 +48,10 @@ class UserTest : DbTest() {
 
     @Test
     fun `creating many users is a single batch`() {
-        val users = (1..25).map { NewUser("u$it@example.com", "User $it") }
+        val users =
+            (1..25).map {
+                NewUser(EmailAddress("u$it@example.com"), "User $it")
+            }
 
         assertEquals(1, executions { createUsers(users) })
         assertEquals(25, find(*users.toTypedArray()).size)
@@ -54,7 +59,11 @@ class UserTest : DbTest() {
 
     @Test
     fun `values are bound, never interpolated`() {
-        val hostile = NewUser("e@example.com", "Robert'); drop table users;--")
+        val hostile =
+            NewUser(
+                EmailAddress("e@example.com"),
+                "Robert'); drop table users;--",
+            )
 
         db.createUsers(listOf(hostile))
 
@@ -65,7 +74,8 @@ class UserTest : DbTest() {
     @Test
     fun `one failing row rolls back the whole batch`() {
         db.createUsers(listOf(anna))
-        val sameEmailOtherCase = NewUser("ANNA@example.com", "Impostor")
+        val sameEmailOtherCase =
+            NewUser(EmailAddress("ANNA@example.com"), "Impostor")
 
         assertFailsWith<DataAccessException> {
             db.createUsers(listOf(bo, sameEmailOtherCase))

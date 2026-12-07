@@ -6,7 +6,6 @@ package com.g7.database.jooq.udt.records;
 
 import com.g7.database.jooq.udt.ValidDetail;
 
-import org.jooq.Geometry;
 import org.jooq.impl.UDTRecordImpl;
 
 
@@ -47,17 +46,29 @@ public class ValidDetailRecord extends UDTRecordImpl<ValidDetailRecord> {
     }
 
     /**
-     * Setter for <code>public.valid_detail.location</code>.
+     * @deprecated Unknown data type. If this is a qualified, user-defined type,
+     * it may have been excluded from code generation. If this is a built-in
+     * type, you can define an explicit {@link org.jooq.Binding} to specify how
+     * this type should be handled. Deprecation can be turned off using
+     * {@literal <deprecationOnUnknownTypes/>} in your code generator
+     * configuration.
      */
-    public void setLocation(Geometry value) {
+    @Deprecated
+    public void setLocation(Object value) {
         set(2, value);
     }
 
     /**
-     * Getter for <code>public.valid_detail.location</code>.
+     * @deprecated Unknown data type. If this is a qualified, user-defined type,
+     * it may have been excluded from code generation. If this is a built-in
+     * type, you can define an explicit {@link org.jooq.Binding} to specify how
+     * this type should be handled. Deprecation can be turned off using
+     * {@literal <deprecationOnUnknownTypes/>} in your code generator
+     * configuration.
      */
-    public Geometry getLocation() {
-        return (Geometry) get(2);
+    @Deprecated
+    public Object getLocation() {
+        return get(2);
     }
 
     // -------------------------------------------------------------------------
@@ -74,7 +85,7 @@ public class ValidDetailRecord extends UDTRecordImpl<ValidDetailRecord> {
     /**
      * Create a detached, initialised ValidDetailRecord
      */
-    public ValidDetailRecord(Boolean valid, String reason, Geometry location) {
+    public ValidDetailRecord(Boolean valid, String reason, Object location) {
         super(ValidDetail.VALID_DETAIL);
 
         setValid(valid);

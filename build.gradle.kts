@@ -91,6 +91,34 @@ jooq {
                 isIncludeDomains = false
                 isIncludeRoutines = false
                 excludes = "regexp_matches|regexp_split_to_table"
+
+                forcedTypes {
+                    forcedType {
+                        name = "VARCHAR"
+                        userType = "com.g7.db.types.CategoryPath"
+                        converter = "com.g7.db.types.CategoryPathConverter"
+                        includeExpression =
+                            ".*(categories\\.(path|parent)|current_listings\\.category|listings_current\\.category|listing_versions\\.category)"
+                        includeTypes = "(?i:.*)"
+                    }
+                    forcedType {
+                        name = "VARCHAR"
+                        userType = "com.g7.db.types.EmailAddress"
+                        converter = "com.g7.db.types.EmailAddressConverter"
+                        includeExpression =
+                            ".*(current_users\\.email|user_versions\\.email|users\\.current_email)"
+                        includeTypes = "(?i:.*)"
+                    }
+                    forcedType {
+                        name = "VARCHAR"
+                        includeTypes = "(?i:(http_url|postal_address))"
+                    }
+                    forcedType {
+                        name = "OTHER"
+                        includeTypes =
+                            "(?i:(amount_range|budget|geography|geometry|http_url|inet|postal_address|price|tag_list|tsmultirange|tstzmultirange|tstzrange|tsvector|url_list))"
+                    }
+                }
             }
 
             generate {

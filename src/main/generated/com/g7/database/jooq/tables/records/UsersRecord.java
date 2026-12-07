@@ -5,6 +5,7 @@ package com.g7.database.jooq.tables.records;
 
 
 import com.g7.database.jooq.tables.Users;
+import com.g7.db.types.EmailAddress;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -64,29 +65,17 @@ public class UsersRecord extends UpdatableRecordImpl<UsersRecord> {
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Setter for <code>public.users.current_email</code>.
      */
-    @Deprecated
-    public void setCurrentEmail(Object value) {
+    public void setCurrentEmail(EmailAddress value) {
         set(3, value);
     }
 
     /**
-     * @deprecated Unknown data type. If this is a qualified, user-defined type,
-     * it may have been excluded from code generation. If this is a built-in
-     * type, you can define an explicit {@link org.jooq.Binding} to specify how
-     * this type should be handled. Deprecation can be turned off using
-     * {@literal <deprecationOnUnknownTypes/>} in your code generator
-     * configuration.
+     * Getter for <code>public.users.current_email</code>.
      */
-    @Deprecated
-    public Object getCurrentEmail() {
-        return get(3);
+    public EmailAddress getCurrentEmail() {
+        return (EmailAddress) get(3);
     }
 
     /**
@@ -126,7 +115,7 @@ public class UsersRecord extends UpdatableRecordImpl<UsersRecord> {
     /**
      * Create a detached, initialised UsersRecord
      */
-    public UsersRecord(UUID id, OffsetDateTime createdAt, Long currentVersion, Object currentEmail, Boolean currentIsDeleted) {
+    public UsersRecord(UUID id, OffsetDateTime createdAt, Long currentVersion, EmailAddress currentEmail, Boolean currentIsDeleted) {
         super(Users.USERS);
 
         setId(id);

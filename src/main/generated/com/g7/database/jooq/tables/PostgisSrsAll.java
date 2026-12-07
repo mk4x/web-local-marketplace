@@ -15,7 +15,6 @@ import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
-import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -75,7 +74,7 @@ public class PostgisSrsAll extends TableImpl<PostgisSrsAllRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<PostgisSrsAllRecord, Object> POINT_SW = createField(DSL.name("point_sw"), DefaultDataType.getDefaultDataType("\"public\".\"geometry\""), this, "");
+    public final TableField<PostgisSrsAllRecord, Object> POINT_SW = createField(DSL.name("point_sw"), SQLDataType.OTHER, this, "");
 
     /**
      * @deprecated Unknown data type. If this is a qualified, user-defined type,
@@ -86,7 +85,7 @@ public class PostgisSrsAll extends TableImpl<PostgisSrsAllRecord> {
      * configuration.
      */
     @Deprecated
-    public final TableField<PostgisSrsAllRecord, Object> POINT_NE = createField(DSL.name("point_ne"), DefaultDataType.getDefaultDataType("\"public\".\"geometry\""), this, "");
+    public final TableField<PostgisSrsAllRecord, Object> POINT_NE = createField(DSL.name("point_ne"), SQLDataType.OTHER, this, "");
 
     private PostgisSrsAll(Name alias, Table<PostgisSrsAllRecord> aliased) {
         this(alias, aliased, new Field[] {

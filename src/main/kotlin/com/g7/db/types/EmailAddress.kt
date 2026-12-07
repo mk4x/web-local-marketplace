@@ -1,9 +1,16 @@
 package com.g7.db.types
 
-@JvmInline
-value class EmailAddress(
+import com.fasterxml.jackson.annotation.JsonCreator
+
+data class EmailAddress(
     val address: String,
 ) {
+    companion object {
+        @JvmStatic
+        @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+        fun fromString(address: String): EmailAddress = EmailAddress(address)
+    }
+
     init {
         require(address.isNotEmpty()) {
             "Email address shouldn't be empty"
@@ -14,7 +21,7 @@ value class EmailAddress(
         require(address.contains('@')) {
             "Email address should contain '@'"
         }
-
-        fun asString(): String = address
     }
+
+    fun asString(): String = address
 }
