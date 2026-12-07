@@ -9,7 +9,7 @@ rl.close()
 
 if (answer === 'y') {
   execSync(
-    'docker compose exec -T db psql -U app -d app -c "truncate listings_current, listing_versions, listings, user_versions, users cascade"',
+    'docker compose exec -T db psql -U app -d app -c "truncate listings_current, listing_versions, listings cascade"',
     { stdio: 'inherit' },
   )
   console.log('db cleared')
