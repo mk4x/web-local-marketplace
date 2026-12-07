@@ -5,6 +5,8 @@ type Props = { onSearch: (text: string) => void }
 
 const buttonClass = 'rounded bg-blue-300 px-3 py-2'
 
+//  TODO: add login with a little image of profile picture if logged in to go to profile
+
 export default function Header({ onSearch }: Props) {
   // whats typed right now, app only gets it on submit
   const [text, setText] = useState('')
