@@ -40,17 +40,6 @@ class FileSystemImageStore(
         val newName = UUID.randomUUID().toString() + extension
         val dir = root.resolve(folder)
 
-        // Only create if it doesn't already exist
-        if (!Files.exists(dir)) {
-            try {
-                Files.createDirectories(dir)
-            } catch (e: AccessDeniedException) {
-                throw IllegalStateException(
-                    "Cannot write to image directory: $dir. Check permissions.",
-                    e,
-                )
-            }
-        }
         val target = dir.resolve(newName)
 
         bytes.use { input ->
