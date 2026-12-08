@@ -63,7 +63,12 @@ class FileSystemImageStore(
 
     private companion object {
         val FOLDER = Regex("[a-z0-9_]{1,32}")
-        val RELATIVE = Regex("[a-z0-9_]{1,32}/[A-Za-z0-9._-]{1,128}")
+        val RELATIVE = Regex(
+            "[a-z0-9_]{1,32}/" +
+                    "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-" +
+                    "[a-f0-9]{4}-[a-f0-9]{12}" +
+                    "(\\.[a-z0-9]{1,8})?"
+        )
         val EXT = Regex("\\.[A-Za-z0-9]{1,8}")
 
         fun extensionOf(name: String?): String {
