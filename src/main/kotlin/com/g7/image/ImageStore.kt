@@ -1,9 +1,9 @@
 package com.g7.image
 
 import java.io.InputStream
-import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlin.io.path.createDirectories
 import kotlin.io.path.outputStream
@@ -39,14 +39,23 @@ class FileSystemImageStore(
         val extension = extensionOf(oldName)
         val newName = UUID.randomUUID().toString() + extension
         val dir = root.resolve(folder)
+        dir.createDirectories()
 
         val target = dir.resolve(newName)
+        val tmp = dir.resolve("$newName.tmp")
 
-        bytes.use { input ->
-            target.outputStream().use { input.copyTo(it) }
+        try {
+            bytes.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            check(Files.size(tmp) == size) { "Size mismatch for $tmp" }
+            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE)
+        } catch (e: Throwable) {
+            try {
+                Files.deleteIfExists(tmp)
+            } catch (cleanup: Throwable) {
+                e.addSuppressed(cleanup)
+            }
+            throw e
         }
-
-        check(Files.size(target) == size) { "Size mismatch for $target" }
 
         return "$folder/$newName"
     }
