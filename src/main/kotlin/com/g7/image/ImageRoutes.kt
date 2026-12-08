@@ -8,7 +8,7 @@ import io.ktor.http.content.PartData
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondFile
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Routing
 import io.ktor.server.routing.get
@@ -46,6 +46,7 @@ fun Routing.images(store: ImageStore) {
                     ContentType.Application.Json,
                 )
             }
+
             is UploadResult.Bad -> {
                 val body =
                     json.writeValueAsString(
@@ -65,15 +66,25 @@ fun Routing.images(store: ImageStore) {
     get("/images/{folder}/{name}") {
         val folder = call.parameters["folder"].orEmpty()
         val name = call.parameters["name"].orEmpty()
-        val path = store.resolve("$folder/$name")
+        val key = "$folder/$name"
+        val bytes = withContext(Dispatchers.IO) {
+            store.open(key)?.use { it.readBytes() }
+        }
 
-        if (path == null) {
+        if (bytes == null) {
             call.respond(HttpStatusCode.NotFound)
         } else {
-            withContext(Dispatchers.IO) { call.respondFile(path.toFile()) }
+            call.respondBytes(bytes, contentTypeFor(key))
         }
     }
 }
+
+private fun contentTypeFor(key: String): ContentType =
+    when (key.substringAfterLast('.', "").lowercase()) {
+        "jpg", "jpeg" -> ContentType.Image.JPEG
+        "png" -> ContentType.Image.PNG
+        else -> ContentType.Application.OctetStream
+    }
 
 private sealed interface UploadResult {
     data class Ok(
@@ -182,6 +193,6 @@ private suspend fun PartData.FileItem.readImageBytes(): ByteArray {
 private fun validateImageContentType(contentType: ContentType?) {
     val ok =
         contentType == ContentType.Image.JPEG ||
-            contentType == ContentType.Image.PNG
+                contentType == ContentType.Image.PNG
     if (!ok) throw UnsupportedType(contentType?.toString())
 }

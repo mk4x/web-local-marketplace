@@ -15,15 +15,18 @@ interface ImageStore {
         bytes: InputStream,
         size: Long,
     ): String
-
-    fun resolve(relativePath: String): Path?
-
-    val root: Path
+    fun open(key: String): InputStream?
+    fun delete(key: String): DeleteResult
+}
+sealed interface DeleteResult {
+    data object Deleted : DeleteResult
+    data object NotFound : DeleteResult
+    data class Failed(val cause: Throwable) : DeleteResult
 }
 
 // Images written to root/folder/uuid.extension
 class FileSystemImageStore(
-    override val root: Path,
+    val root: Path,
 ) : ImageStore {
     init {
         root.createDirectories()
@@ -60,15 +63,30 @@ class FileSystemImageStore(
         return "$folder/$newName"
     }
 
-    override fun resolve(relativePath: String): Path? =
-        if (!relativePath.matches(RELATIVE)) {
+    override fun open(key: String): InputStream? {
+        val path = resolveKey(key) ?: return null
+        return try {
+            Files.newInputStream(path)
+        } catch (_: java.io.IOException) {
             null
-        } else {
-            root
-                .resolve(relativePath)
-                .normalize()
-                .takeIf { it.startsWith(root) && Files.isRegularFile(it) }
         }
+    }
+
+    override fun delete(key: String): DeleteResult {
+        val path = resolveKey(key) ?: return DeleteResult.NotFound
+        return try {
+            if (Files.deleteIfExists(path)) DeleteResult.Deleted
+            else DeleteResult.NotFound
+        } catch (e: java.io.IOException) {
+            DeleteResult.Failed(e)
+        }
+    }
+
+    private fun resolveKey(key: String): Path? {
+        if (!key.matches(RELATIVE)) return null
+        val path = root.resolve(key).normalize()
+        return path.takeIf { it.startsWith(root) && Files.isRegularFile(it) }
+    }
 
     private companion object {
         val FOLDER = Regex("[a-z0-9_]{1,32}")
