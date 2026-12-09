@@ -98,9 +98,15 @@ private suspend fun ApplicationCall.receiveImages(
     folder: ImageFolder,
 ): UploadResult {
     val paths = ArrayList<String>()
-    return try {
+    val result = try {
         receiveMultipart().collectImages(store, folder, paths)
-        UploadResult.Ok(paths)
+        when {
+            paths.isEmpty() -> bad(
+                HttpStatusCode.BadRequest,
+                "No files uploaded",
+            )
+            else -> UploadResult.Ok(paths)
+        }
     } catch (_: TooManyFiles) {
         bad(
             HttpStatusCode.PayloadTooLarge,
@@ -121,6 +127,17 @@ private suspend fun ApplicationCall.receiveImages(
             HttpStatusCode.BadRequest,
             e.message ?: "Bad request")
     }
+
+    // Roll back if entire btach doesn't succceed
+    if (result !is UploadResult.Ok) {
+        withContext(Dispatchers.IO) {
+            for (key in paths) {
+                runCatching { store.delete(key) }
+            }
+        }
+    }
+
+    return result
 }
 
 private fun bad(
