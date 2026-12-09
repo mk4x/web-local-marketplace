@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { getCurrentUser } from '../api/auth'
 import { editProfile, getUser } from '../api/users'
 import { uploadImages } from '../api/listings'
@@ -35,34 +35,31 @@ export default function ProfilePage() {
     queryFn: () => getUser(userId),
     enabled: Boolean(userId),
   })
-  // should not really be able to change anything else or picture
+
   const queryClient = useQueryClient()
 
-  // should not really be able to change anything else or picture
-  const [form, setForm] = useState({ bio: '', avatarUrl: '' as string | undefined })
-  
+  const [bio, setBio] = useState<string | null>(null)
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (data) {
-      setForm({
-        bio: data.bio ?? '',
-        avatarUrl: data.avatarUrl ?? undefined,
-      })
-    }
-  }, [data?.id])
+  const currentBio = bio ?? data?.bio ?? ''
+  const currentAvatarUrl = avatarUrl ?? data?.avatarUrl ?? undefined
 
   const save = useMutation({
     mutationFn: () =>
       editProfile({
         userId,
         expectedVersion: data!.version,
-        bio: form.bio,
-        avatarUrl: form.avatarUrl,
+        bio: currentBio,
+        avatarUrl: currentAvatarUrl,
       }),
-    onSuccess: (updatedUser) =>
-      queryClient.setQueryData(['user', userId], updatedUser ),
+    onSuccess: (updatedUser) => {
+      queryClient.setQueryData(['user', userId], updatedUser)
+      setBio(null)
+      setAvatarUrl(null)
+    },
   })
 
   async function onPickAvatar(e: React.ChangeEvent<HTMLInputElement>) {
@@ -76,7 +73,7 @@ export default function ProfilePage() {
 
     try {
       const [key] = await uploadImages('avatars', [file])
-      setForm((f) => ({ ...f, avatarUrl: key }))
+      setAvatarUrl(key)
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
@@ -84,8 +81,8 @@ export default function ProfilePage() {
     }
   }
 
-  const avatarSrc = form.avatarUrl
-    ? `/images/${form.avatarUrl}`
+  const avatarSrc = currentAvatarUrl
+    ? `/images/${currentAvatarUrl}`
     : '/default_pfp.jpg'
 
   if (isCurrentUserPending) return <ProfileSkeleton />
@@ -108,7 +105,11 @@ export default function ProfilePage() {
     <div className="mx-auto max-w-2xl flex flex-col gap-4">
       <div className="flex items-center gap-4">
         <h1 className="text-xl">{data.displayName}</h1>
-        <img src={avatarSrc} alt="" className="h-32 w-32 rounded object-cover" />
+        <img
+          src={avatarSrc}
+          alt=""
+          className="h-32 w-32 rounded object-cover"
+        />
       </div>
 
       <div className="flex flex-col items-start gap-2">
@@ -137,8 +138,8 @@ export default function ProfilePage() {
             id="bio"
             placeholder="Bio"
             className="rounded border border-gray-300 px-3 py-2 w-xl"
-            value={form.bio}
-            onChange={(event) => setForm({ ...form, bio: event.target.value })}
+            value={currentBio}
+            onChange={(event) => setBio(event.target.value)}
           />
         </div>
 

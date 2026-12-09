@@ -173,7 +173,9 @@ private val EMAIL = column("email", String::class.java)
 private val LON = column("lon", Double::class.javaObjectType)
 private val LAT = column("lat", Double::class.javaObjectType)
 private val AVATAR_PATH =
-    Regex("avatars/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(jpg|png)")
+    Regex(
+        "avatars/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(jpg|png)",
+    )
 
 private fun NewUser.toRow() =
     mapOf(
