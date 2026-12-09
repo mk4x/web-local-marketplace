@@ -1,6 +1,5 @@
 package com.g7.image
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.MultiPartData
@@ -9,7 +8,6 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
-import io.ktor.server.response.respondText
 import io.ktor.server.routing.Routing
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -23,7 +21,9 @@ private const val MAX_FILES_PER_REQUEST = 5
 
 private val FOLDER = Regex("[a-z0-9_]{1,32}")
 
-private val json = jacksonObjectMapper()
+private data class UploadResponse(val paths: List<String>)
+
+private data class ErrorResponse(val error: String)
 
 fun Routing.images(store: ImageStore) {
     post("/images/{folder}") {
@@ -34,32 +34,14 @@ fun Routing.images(store: ImageStore) {
             }
 
         when (result) {
-            is UploadResult.Ok -> {
-                val body =
-                    json.writeValueAsString(
-                        mapOf(
-                            "paths" to result.paths,
-                        ),
-                    )
-                call.respondText(
-                    body,
-                    ContentType.Application.Json,
-                )
-            }
+            is UploadResult.Ok ->
+                call.respond(UploadResponse(result.paths))
 
-            is UploadResult.Bad -> {
-                val body =
-                    json.writeValueAsString(
-                        mapOf(
-                            "error" to result.message,
-                        ),
-                    )
-                call.respondText(
-                    body,
-                    ContentType.Application.Json,
+            is UploadResult.Bad ->
+                call.respond(
                     result.status,
+                    ErrorResponse(result.message),
                 )
-            }
         }
     }
 
