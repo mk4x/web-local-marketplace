@@ -139,12 +139,31 @@ input SearchFilterInput {
   offset: Int
 }
 
+type Conversation {
+  id: ID!
+  listing: Listing
+  buyer: User
+  seller: User
+  lastMessage: Message
+  messages(limit: Int, before: String): [Message!]!
+}
+
+type Message {
+  id: ID!
+  senderId: ID!
+  conversationId: ID!
+  body: String!
+  createdAt: String!
+}
+
 type Query {
   user(id: ID!): User
   listing(id: ID!): Listing
   searchListings(filter: SearchFilterInput!): [ListingHit!]!
   listingHistory(id: ID!): [ListingRevision!]!
   categories: [Category!]!
+  conversations(userId: ID!): [Conversation!]!
+  conversation(id: ID!): Conversation
 }
 
 type Mutation {
@@ -152,4 +171,6 @@ type Mutation {
   editProfile(input: ProfileEditInput!): User!
   createListing(input: NewListingInput!): Listing!
   editListing(input: ListingEditInput!): Listing
+  startConversation(listingId: ID!, buyerId: ID!, body: String!): Conversation!
+  sendMessage(conversationId: ID!, senderId: ID!, body: String!): Message!
 }
