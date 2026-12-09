@@ -11,7 +11,6 @@ class MessageBus {
 
     // a conv where someone just read the messages
     private val readBoard =
-        MutableSharedFlow<Conversations>(extraBufferCapacity = 100)
     val reads: SharedFlow<Conversations> = readBoard
 
     fun publish(message: Messages) {
