@@ -2,11 +2,16 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { createListing, getCategories } from '../api/listings'
+import type { CurrentUser } from '../api/auth'
 
 const inputClass = 'rounded border border-gray-300 px-3 py-2'
 const formClass = 'flex max-w-md flex-col gap-3'
 
-export default function CreateListingPage() {
+export default function CreateListingPage({
+  user,
+}: {
+  user: CurrentUser | null
+}) {
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -21,6 +26,18 @@ export default function CreateListingPage() {
     queryFn: getCategories,
   })
 
+  if (!user) {
+    return (
+      <p>
+        Please{' '}
+        <a href="/auth/login" className="text-blue-600">
+          log in with Google
+        </a>{' '}
+        to sell an item.
+      </p>
+    )
+  }
+
   return (
     <>
       <form
@@ -28,7 +45,7 @@ export default function CreateListingPage() {
         onSubmit={async (event) => {
           event.preventDefault()
           try {
-            const id = await createListing(form)
+            const id = await createListing(form, user.id)
             navigate(`/listings/${id}`)
           } catch (e) {
             setError((e as Error).message)
