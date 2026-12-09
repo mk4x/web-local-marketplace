@@ -29,6 +29,7 @@ data class ProfileEdit(
     val displayName: String? = null,
     val phone: String? = null,
     val bio: String? = null,
+    val avatarUrl: String? = null,
 )
 
 data class UserProfile(
@@ -95,7 +96,8 @@ with r as (
         version bigint,
         display_name text,
         phone text,
-        bio text
+        bio text,
+        avatar_url text
     )
 ), cur as (
     select v.*
@@ -131,7 +133,7 @@ with r as (
         coalesce(r.display_name, cur.display_name),
         coalesce(r.phone, cur.phone),
         coalesce(r.bio, cur.bio),
-        cur.avatar_url,
+        coalesce(r.avatar_url, cur.avatar_url),
         cur.locale,
         cur.home_location,
         cur.is_deleted
@@ -170,6 +172,8 @@ where user_id in (select unnest(ids) from p)
 private val EMAIL = column("email", String::class.java)
 private val LON = column("lon", Double::class.javaObjectType)
 private val LAT = column("lat", Double::class.javaObjectType)
+private val AVATAR_PATH =
+    Regex("avatars/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(jpg|png)")
 
 private fun NewUser.toRow() =
     mapOf(
@@ -189,7 +193,12 @@ private fun ProfileEdit.toRow() =
         USER_VERSIONS.DISPLAY_NAME.arg(displayName),
         USER_VERSIONS.PHONE.arg(phone),
         USER_VERSIONS.BIO.arg(bio),
-    )
+        "avatar_url" to avatarUrl,
+    ).also {
+        require(avatarUrl == null || AVATAR_PATH.matches(avatarUrl)) {
+            "Invalid avatar path: $avatarUrl"
+        }
+    }
 
 private fun Record.toUserProfile() =
     UserProfile(
