@@ -1,5 +1,6 @@
 package com.g7.image
 
+import io.ktor.http.ContentType
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -11,13 +12,14 @@ import kotlin.io.path.outputStream
 interface ImageStore {
     fun save(
         folder: String,
-        oldName: String?,
+        contentType: ContentType,
         bytes: InputStream,
         size: Long,
     ): String
     fun open(key: String): InputStream?
     fun delete(key: String): DeleteResult
 }
+
 sealed interface DeleteResult {
     data object Deleted : DeleteResult
     data object NotFound : DeleteResult
@@ -34,12 +36,18 @@ class FileSystemImageStore(
 
     override fun save(
         folder: String,
-        oldName: String?,
+        contentType: ContentType,
         bytes: InputStream,
         size: Long,
     ): String {
-        require(folder.matches(FOLDER)) { "Invalid folder $folder" }
-        val extension = extensionOf(oldName)
+        require(folder.matches(FOLDER)) {
+            "Invalid folder $folder"
+        }
+        val extension = when (contentType) {
+            ContentType.Image.JPEG -> ".jpg"
+            ContentType.Image.PNG -> ".png"
+            else -> throw IllegalArgumentException("Unsupported type")
+        }
         val newName = UUID.randomUUID().toString() + extension
         val dir = root.resolve(folder)
         dir.createDirectories()
@@ -48,9 +56,16 @@ class FileSystemImageStore(
         val tmp = dir.resolve("$newName.tmp")
 
         try {
-            bytes.use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            check(Files.size(tmp) == size) { "Size mismatch for $tmp" }
-            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE)
+            bytes.use { input ->
+                tmp.outputStream().use { input.copyTo(it) }
+            }
+            check(Files.size(tmp) == size) {
+                "Size mismatch for $tmp"
+            }
+            Files.move(
+                tmp,
+                target,
+                StandardCopyOption.ATOMIC_MOVE)
         } catch (e: Throwable) {
             try {
                 Files.deleteIfExists(tmp)
@@ -85,7 +100,10 @@ class FileSystemImageStore(
     private fun resolveKey(key: String): Path? {
         if (!key.matches(RELATIVE)) return null
         val path = root.resolve(key).normalize()
-        return path.takeIf { it.startsWith(root) && Files.isRegularFile(it) }
+        return path.takeIf {
+            it.startsWith(root) &&
+                    Files.isRegularFile(it)
+        }
     }
 
     private companion object {
@@ -96,13 +114,5 @@ class FileSystemImageStore(
                     "[a-f0-9]{4}-[a-f0-9]{12}" +
                     "(\\.[a-z0-9]{1,8})?"
         )
-        val EXT = Regex("\\.[A-Za-z0-9]{1,8}")
-
-        fun extensionOf(name: String?): String {
-            val raw =
-                name?.substringAfterLast('.', missingDelimiterValue = "") ?: ""
-            val ext = if (raw.isEmpty()) "" else ".$raw"
-            return if (ext.matches(EXT)) ext.lowercase() else ""
-        }
     }
 }
