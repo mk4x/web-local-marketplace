@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { getCurrentUser } from '../api/auth'
 import { editProfile, getUser } from '../api/users'
 
@@ -39,11 +39,13 @@ export default function ProfilePage() {
 
   // should not really be able to change anything else or picture
   const [form, setForm] = useState({ bio: '', avatarUrl: '' })
+  const [prevData, setPrevData] = useState(data)
 
   // fill the form when the user has loaded
-  useEffect(() => {
-    if (data) setForm((f) => ({ ...f, bio: data.bio ?? '' }))
-  }, [data])
+  if (data !== prevData) {
+    setPrevData(data)
+    setForm((f) => ({ ...f, bio: data?.bio ?? '' }))
+  }
 
   const save = useMutation({
     mutationFn: () =>

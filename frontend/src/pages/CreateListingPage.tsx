@@ -46,8 +46,9 @@ export default function CreateListingPage({
         onSubmit={async (event) => {
           event.preventDefault()
           try {
-            const imageUrls = files.length > 0 ? await uploadImages('listings', files) : []
-            const id = await createListing({...form, imageUrls}, user.id)
+            const imageUrls =
+              files.length > 0 ? await uploadImages('listings', files) : []
+            const id = await createListing({ ...form, imageUrls }, user.id)
             navigate(`/listings/${id}`)
           } catch (e) {
             setError((e as Error).message)
