@@ -8,9 +8,15 @@ import com.fasterxml.jackson.databind.json.JsonMapper
 import com.fasterxml.jackson.module.kotlin.KotlinFeature
 import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.g7.category.categories
+import com.g7.chat.conversation
+import com.g7.chat.conversationsFor
+import com.g7.chat.messagesIn
+import com.g7.chat.sendMessage
+import com.g7.chat.startConversation
 import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
 import com.g7.database.jooq.enums.ListingStatus
+import com.g7.database.jooq.tables.pojos.Conversations
 import com.g7.db.StaleVersionException
 import com.g7.listing.Listing
 import com.g7.listing.ListingEdit
@@ -157,6 +163,7 @@ private fun wiring(db: DSLContext): RuntimeWiring =
         .type("Query") { queries(db, it) }
         .type("Mutation") { mutations(db, it) }
         .type("Listing") { nestedSeller(it) }
+        .type("Conversation") { nestedConversation(db, it) }
         .type("ListingHit") { nestedListing(it) }
         .build()
 
@@ -178,6 +185,10 @@ private fun queries(
             db.searchListings(filter.capped())
         }.dataFetcher("listingHistory") { env -> db.listingHistory(env.id()) }
         .dataFetcher("categories") { db.categories() }
+        .dataFetcher(
+            "conversations",
+        ) { env -> db.conversationsFor(env.uuid("userId")) }
+        .dataFetcher("conversation") { env -> db.conversation(env.id()) }
 
 private fun mutations(
     db: DSLContext,
@@ -192,6 +203,20 @@ private fun mutations(
             db.createListing(env.input(NewListing::class.java))
         }.dataFetcher("editListing") { env ->
             db.editListing(env.input(ListingEdit::class.java))
+        }.dataFetcher("startConversation") { env ->
+            db.conversation(
+                db.startConversation(
+                    env.uuid("listingId"),
+                    env.uuid("buyerId"),
+                    env.string("body"),
+                ),
+            )
+        }.dataFetcher("sendMessage") { env ->
+            db.sendMessage(
+                env.uuid("conversationId"),
+                env.uuid("senderId"),
+                env.string("body"),
+            )
         }
 
 private fun nestedSeller(
@@ -201,6 +226,19 @@ private fun nestedSeller(
         val listing = checkNotNull(env.getSource<Listing>())
         env.user(listing.sellerId)
     }
+
+private fun nestedConversation(
+    db: DSLContext,
+    type: TypeRuntimeWiring.Builder,
+): TypeRuntimeWiring.Builder =
+    type
+        .dataFetcher("listing") { env -> env.listing(env.source().listingId) }
+        .dataFetcher("buyer") { env -> env.user(env.source().buyerId) }
+        .dataFetcher("seller") { env -> env.user(env.source().sellerId) }
+        .dataFetcher("messages") { env -> db.messagesIn(env.source().id) }
+        .dataFetcher(
+            "lastMessage",
+        ) { env -> db.messagesIn(env.source().id).lastOrNull() }
 
 private fun nestedListing(
     type: TypeRuntimeWiring.Builder,
@@ -222,6 +260,15 @@ private fun DataFetchingEnvironment.listing(
 
 private fun DataFetchingEnvironment.id(): UUID =
     UUID.fromString(checkNotNull(getArgument<String>("id")))
+
+private fun DataFetchingEnvironment.uuid(name: String): UUID =
+    UUID.fromString(checkNotNull(getArgument<String>(name)))
+
+private fun DataFetchingEnvironment.string(name: String): String =
+    checkNotNull(getArgument<String>(name))
+
+private fun DataFetchingEnvironment.source(): Conversations =
+    checkNotNull(getSource())
 
 private fun <T> DataFetchingEnvironment.input(
     type: Class<T>,
