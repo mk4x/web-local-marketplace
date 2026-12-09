@@ -174,3 +174,7 @@ type Mutation {
   startConversation(listingId: ID!, buyerId: ID!, body: String!): Conversation!
   sendMessage(conversationId: ID!, senderId: ID!, body: String!): Message!
 }
+
+type Subscription {
+  messageAdded(userId: ID!): Message!
+}
