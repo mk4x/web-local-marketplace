@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getCurrentUser } from '../api/auth'
 import { editProfile, getUser } from '../api/users'
 import { uploadImages } from '../api/listings'
@@ -40,20 +40,18 @@ export default function ProfilePage() {
 
   // should not really be able to change anything else or picture
   const [form, setForm] = useState({ bio: '', avatarUrl: '' as string | undefined })
-  const [prevData, setPrevData] = useState(data)
-
+  
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
 
-  // fill the form when the user has loaded
-  if (data !== prevData) {
-    setPrevData(data)
-    setForm((f) => ({ 
-      ...f, 
-      bio: data?.bio ?? '', 
-      avatarUrl: data?.avatarUrl ?? undefined, 
-    }))
-  }
+  useEffect(() => {
+    if (data) {
+      setForm({
+        bio: data.bio ?? '',
+        avatarUrl: data.avatarUrl ?? undefined,
+      })
+    }
+  }, [data?.id])
 
   const save = useMutation({
     mutationFn: () =>
@@ -63,8 +61,8 @@ export default function ProfilePage() {
         bio: form.bio,
         avatarUrl: form.avatarUrl,
       }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['user', userId] }),
+    onSuccess: (updatedUser) =>
+      queryClient.setQueryData(['user', userId], updatedUser ),
   })
 
   async function onPickAvatar(e: React.ChangeEvent<HTMLInputElement>) {
