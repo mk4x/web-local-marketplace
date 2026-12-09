@@ -141,7 +141,7 @@ private suspend fun ApplicationCall.receiveImages(
             // Roll back if entire batch doesn't succeed
             withContext(Dispatchers.IO) {
                 for (key in collected.saved) {
-                    val _ = runCatching { store.delete(key) }
+                    store.delete(key)
                 }
             }
             val [status, message] = collected.error.toHttp()
@@ -171,14 +171,12 @@ private suspend fun MultiPartData.collectImages(
 
                 when (val read = part.readImage()) {
                     is ReadPartResult.Ok -> {
-                        paths += withContext(Dispatchers.IO) {
-                            store.save(
-                                folder,
-                                read.part.contentType,
-                                read.part.bytes.inputStream(),
-                                read.part.bytes.size.toLong(),
-                            )
-                        }
+                        paths += store.save(
+                            folder,
+                            read.part.contentType,
+                            read.part.bytes.inputStream(),
+                            read.part.bytes.size.toLong(),
+                        )
                     }
 
                     is ReadPartResult.Invalid -> return CollectResult.Invalid(
