@@ -17,12 +17,13 @@
             pkgs.gradle
             pkgs.jq
             pkgs.nodejs
+            pkgs.oxfmt
+            pkgs.openssl
           ];
 
           DB_URL = "jdbc:postgresql://localhost:5432/app";
           DB_USER = "app";
           DB_PASSWORD = "app";
-
           POSTGRES_DB = "app";
           POSTGRES_USER = "app";
           POSTGRES_PASSWORD = "app";

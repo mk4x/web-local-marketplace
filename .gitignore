@@ -14,3 +14,5 @@ kls_database.db
 bin/
 
 node_modules
+
+.env

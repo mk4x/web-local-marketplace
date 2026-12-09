@@ -148,7 +148,6 @@ type Query {
 }
 
 type Mutation {
-  createUser(input: NewUserInput!): User!
   editProfile(input: ProfileEditInput!): User!
   createListing(input: NewListingInput!): Listing!
   editListing(input: ListingEditInput!): Listing
