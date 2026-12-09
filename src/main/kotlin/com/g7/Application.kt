@@ -7,14 +7,16 @@ import com.g7.auth.googleUser
 import com.g7.auth.userForGoogle
 import com.g7.db.Database
 import com.g7.graphql.graphQl
+import com.g7.image.FileSystemImageStore
+import com.g7.image.ImageStore
+import com.g7.image.images
 import com.g7.user.findUsers
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
-import com.g7.image.FileSystemImageStore
-import com.g7.image.ImageStore
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.jackson.jackson
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
@@ -25,9 +27,8 @@ import io.ktor.server.auth.oauth
 import io.ktor.server.auth.principal
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
-import io.ktor.server.response.respondRedirect
-import io.ktor.serialization.jackson.jackson
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
@@ -105,7 +106,10 @@ private fun Application.configureAuthentication(port: Int) {
     }
 }
 
-private fun Application.configureRouting(db: DSLContext, imageStore: ImageStore) {
+private fun Application.configureRouting(
+    db: DSLContext,
+    imageStore: ImageStore,
+) {
     routing {
         images(imageStore)
         get("/api/me") {
