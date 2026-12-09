@@ -113,7 +113,7 @@ jooq {
                         userType = "com.g7.db.types.CategoryPath"
                         converter = "com.g7.db.types.CategoryPathConverter"
                         includeExpression =
-                            ".*(categories\\.(path|parent)|current_listings\\.category|listings_current\\.category|listing_versions\\.category)"
+                            ".*(categories\\.(path|parent)|current_listings\\.category|listings_current\\.category|listing_versions\\.category|listing_interactions\\.search_category)"
                         includeTypes = "(?i:.*)"
                     }
                     forcedType {

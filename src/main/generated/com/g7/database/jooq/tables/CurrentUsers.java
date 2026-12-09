@@ -91,7 +91,7 @@ public class CurrentUsers extends TableImpl<CurrentUsersRecord> {
     /**
      * The column <code>public.current_users.avatar_url</code>.
      */
-    public final TableField<CurrentUsersRecord, String> AVATAR_URL = createField(DSL.name("avatar_url"), SQLDataType.VARCHAR, this, "");
+    public final TableField<CurrentUsersRecord, String> AVATAR_URL = createField(DSL.name("avatar_url"), SQLDataType.CLOB, this, "");
 
     /**
      * The column <code>public.current_users.locale</code>.

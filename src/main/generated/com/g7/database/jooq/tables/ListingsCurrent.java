@@ -115,7 +115,7 @@ public class ListingsCurrent extends TableImpl<ListingsCurrentRecord> {
     /**
      * The column <code>public.listings_current.image_urls</code>.
      */
-    public final TableField<ListingsCurrentRecord, Object[]> IMAGE_URLS = createField(DSL.name("image_urls"), DefaultDataType.getDefaultDataType("\"public\".\"url_list\"").array().nullable(false), this, "");
+    public final TableField<ListingsCurrentRecord, Object[]> IMAGE_URLS = createField(DSL.name("image_urls"), DefaultDataType.getDefaultDataType("\"public\".\"image_path_list\"").array().nullable(false), this, "");
 
     /**
      * The column <code>public.listings_current.kind</code>.
