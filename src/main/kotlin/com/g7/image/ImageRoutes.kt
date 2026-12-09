@@ -13,11 +13,10 @@ import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Routing
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
-import io.ktor.utils.io.readBuffer
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
-import kotlinx.io.readByteArray
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 
@@ -288,33 +287,41 @@ private suspend fun PartData.FileItem.readImage(): ReadPartResult {
             ImageValidationError.TooLarge(MAX_IMAGE_BYTES),
         )
 
-    val packet = provider().readBuffer(MAX_IMAGE_BYTES + 1)
-    val bytes = packet.readByteArray()
+    if (declaredSize() > MAX_IMAGE_BYTES) return tooLarge
 
-    return when {
-        declaredSize() > MAX_IMAGE_BYTES -> tooLarge
-        bytes.size > MAX_IMAGE_BYTES -> tooLarge
-        else ->
-            when (
-                val validated =
-                    validateImageContentType(
-                        contentType?.withoutParameters(),
-                        bytes,
-                    )
-            ) {
-                is ContentTypeValidation.Ok ->
-                    ReadPartResult.Ok(
-                        ImagePart(bytes, validated.contentType),
-                    )
+    val bytes = readAllBytesBounded(MAX_IMAGE_BYTES)
+        ?: return tooLarge
 
-                is ContentTypeValidation.Invalid ->
-                    ReadPartResult.Invalid(
-                        ImageValidationError.UnsupportedType(
-                            validated.declared,
-                        ),
-                    )
-            }
+    return when (
+        val validated =
+            validateImageContentType(
+                contentType?.withoutParameters(),
+                bytes,
+            )
+    ) {
+        is ContentTypeValidation.Ok ->
+            ReadPartResult.Ok(ImagePart(bytes, validated.contentType))
+        is ContentTypeValidation.Invalid ->
+            ReadPartResult.Invalid(
+                ImageValidationError.UnsupportedType(validated.declared),
+            )
     }
+}
+
+private suspend fun PartData.FileItem.readAllBytesBounded(
+    limit: Long,
+): ByteArray? {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    val channel = provider()
+    while (true) {
+        val read = channel.readAvailable(buffer, 0, buffer.size)
+        if (read == -1) break
+        if (read == 0) continue
+        if (out.size() + read > limit) return null
+        out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
 }
 
 private sealed interface ContentTypeValidation {
