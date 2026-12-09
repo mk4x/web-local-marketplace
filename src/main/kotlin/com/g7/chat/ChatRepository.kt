@@ -2,46 +2,68 @@ package com.g7.chat
 
 import com.g7.database.jooq.Tables.LISTINGS
 import com.g7.database.jooq.Tables.MESSAGES
-import com.g7.database.jooq.tables.pojos.Conversations;
 import com.g7.database.jooq.tables.Conversations.CONVERSATIONS
-import com.g7.database.jooq.tables.pojos.Messages;
+import com.g7.database.jooq.tables.pojos.Conversations
+import com.g7.database.jooq.tables.pojos.Messages
 import org.jooq.DSLContext
 import java.util.UUID
 
-fun DSLContext.sendMessage(conversationId: UUID, senderId: UUID, body: String): Messages =
+fun DSLContext.sendMessage(
+    conversationId: UUID,
+    senderId: UUID,
+    body: String,
+): Messages =
     insertInto(MESSAGES)
         .set(MESSAGES.CONVERSATION_ID, conversationId)
         .set(MESSAGES.SENDER_ID, senderId)
         .set(MESSAGES.BODY, body)
-        .returning().fetchSingleInto(Messages::class.java)
+        .returning()
+        .fetchSingleInto(Messages::class.java)
 
 // reuse the conv if buyer has one for this listing
-fun DSLContext.startConversation(listingId: UUID, buyerId: UUID, body: String): UUID {
-    val sellerId = select(LISTINGS.SELLER_ID).from(LISTINGS)
-        .where(LISTINGS.ID.eq(listingId)).fetchSingle().value1()
-    val id = insertInto(CONVERSATIONS)
-        .set(CONVERSATIONS.LISTING_ID, listingId)
-        .set(CONVERSATIONS.BUYER_ID, buyerId)
-        .set(CONVERSATIONS.SELLER_ID, sellerId)
-        .onConflict(CONVERSATIONS.LISTING_ID, CONVERSATIONS.BUYER_ID)
-        .doUpdate().set(CONVERSATIONS.LISTING_ID, listingId)
-        .returning(CONVERSATIONS.ID).fetchSingle().id
+fun DSLContext.startConversation(
+    listingId: UUID,
+    buyerId: UUID,
+    body: String,
+): UUID {
+    val sellerId =
+        select(LISTINGS.SELLER_ID)
+            .from(LISTINGS)
+            .where(LISTINGS.ID.eq(listingId))
+            .fetchSingle()
+            .value1()
+    val id =
+        insertInto(CONVERSATIONS)
+            .set(CONVERSATIONS.LISTING_ID, listingId)
+            .set(CONVERSATIONS.BUYER_ID, buyerId)
+            .set(CONVERSATIONS.SELLER_ID, sellerId)
+            .onConflict(CONVERSATIONS.LISTING_ID, CONVERSATIONS.BUYER_ID)
+            .doUpdate()
+            .set(CONVERSATIONS.LISTING_ID, listingId)
+            .returning(CONVERSATIONS.ID)
+            .fetchSingle()
+            .id
     sendMessage(id, buyerId, body)
     return id
 }
 
-
 fun DSLContext.conversationsFor(userId: UUID): List<Conversations> =
     selectFrom(CONVERSATIONS)
-        .where(CONVERSATIONS.BUYER_ID.eq(userId).or(CONVERSATIONS.SELLER_ID.eq(userId)))
-        .orderBy(CONVERSATIONS.CREATED_AT.desc())
+        .where(
+            CONVERSATIONS.BUYER_ID
+                .eq(
+                    userId,
+                ).or(CONVERSATIONS.SELLER_ID.eq(userId)),
+        ).orderBy(CONVERSATIONS.CREATED_AT.desc())
         .fetchInto(Conversations::class.java)
 
 fun DSLContext.conversation(id: UUID): Conversations? =
-    selectFrom(CONVERSATIONS).where(CONVERSATIONS.ID.eq(id))
+    selectFrom(CONVERSATIONS)
+        .where(CONVERSATIONS.ID.eq(id))
         .fetchOneInto(Conversations::class.java)
 
 fun DSLContext.messagesIn(conversationId: UUID): List<Messages> =
-    selectFrom(MESSAGES).where(MESSAGES.CONVERSATION_ID.eq(conversationId))
+    selectFrom(MESSAGES)
+        .where(MESSAGES.CONVERSATION_ID.eq(conversationId))
         .orderBy(MESSAGES.CREATED_AT)
         .fetchInto(Messages::class.java)
