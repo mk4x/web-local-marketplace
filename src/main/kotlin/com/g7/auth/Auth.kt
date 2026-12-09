@@ -1,5 +1,6 @@
 package com.g7.auth
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.g7.user.UserProfile
 import com.g7.user.findUsers
 import io.ktor.client.HttpClient
@@ -31,6 +32,8 @@ data class AppPrincipal(
     val userId: UUID,
 )
 
+// We should properly use the fields like `given_name`, but whatever for now
+@JsonIgnoreProperties(ignoreUnknown = true)
 data class GoogleUser(
     val sub: String,
     val email: String,

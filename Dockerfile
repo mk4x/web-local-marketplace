@@ -11,6 +11,5 @@ WORKDIR /app
 RUN addgroup -S app && adduser -S -G app -H appuser
 COPY --from=builder /app/build/libs/*-all.jar app.jar
 USER appuser
-ENV APP_ENV=production
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
