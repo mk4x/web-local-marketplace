@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions")
+
 package com.g7.image
 
 import io.ktor.http.ContentType
@@ -21,19 +23,45 @@ import javax.imageio.ImageIO
 
 private const val MAX_IMAGE_BYTES = 12L * 1024 * 1024 // 12 MB
 private const val MAX_FILES_PER_REQUEST = 5
+private const val MAX_DIMENSION = 2048
 
-private data class UploadResponse(val paths: List<String>)
+private val PNG_SIGNATURE =
+    byteArrayOf(
+        0x89.toByte(),
+        0x50.toByte(),
+        0x4E.toByte(),
+        0x47.toByte(),
+    )
 
-private data class ErrorResponse(val error: String)
+private val JPG_SIGNATURE =
+    byteArrayOf(
+        0xFF.toByte(),
+        0xD8.toByte(),
+        0xFF.toByte(),
+    )
+
+private data class UploadResponse(
+    val paths: List<String>,
+)
+
+private data class ErrorResponse(
+    val error: String,
+)
 
 private sealed interface ImageValidationError {
     data object NoFiles : ImageValidationError
 
-    data class TooManyFiles(val max: Int) : ImageValidationError
+    data class TooManyFiles(
+        val max: Int,
+    ) : ImageValidationError
 
-    data class TooLarge(val maxBytes: Long) : ImageValidationError
+    data class TooLarge(
+        val maxBytes: Long,
+    ) : ImageValidationError
 
-    data class UnsupportedType(val declared: ContentType?) : ImageValidationError
+    data class UnsupportedType(
+        val declared: ContentType?,
+    ) : ImageValidationError
 }
 
 private fun ImageValidationError.toHttp(): Pair<HttpStatusCode, String> =
@@ -49,7 +77,7 @@ private fun ImageValidationError.toHttp(): Pair<HttpStatusCode, String> =
 
         is ImageValidationError.UnsupportedType ->
             HttpStatusCode.UnsupportedMediaType to
-                    "Unsupported type: ${declared ?: "none"}"
+                "Unsupported type: ${declared ?: "none"}"
     }
 
 fun Routing.images(store: ImageStore) {
@@ -84,9 +112,10 @@ fun Routing.images(store: ImageStore) {
         val folder = call.parameters["folder"].orEmpty()
         val name = call.parameters["name"].orEmpty()
         val key = "$folder/$name"
-        val bytes = withContext(Dispatchers.IO) {
-            store.open(key)?.use { it.readBytes() }
-        }
+        val bytes =
+            withContext(Dispatchers.IO) {
+                store.open(key)?.use { it.readBytes() }
+            }
 
         if (bytes == null) {
             call.respond(HttpStatusCode.NotFound)
@@ -97,7 +126,13 @@ fun Routing.images(store: ImageStore) {
 }
 
 private fun contentTypeFor(key: String): ContentType =
-    when (key.substringAfterLast('.', "").lowercase()) {
+    when (
+        key
+            .substringAfterLast(
+                '.',
+                "",
+            ).lowercase()
+    ) {
         "jpg", "jpeg" -> ContentType.Image.JPEG
         "png" -> ContentType.Image.PNG
         else -> ContentType.Application.OctetStream
@@ -115,7 +150,9 @@ private sealed interface UploadResult {
 }
 
 private sealed interface CollectResult {
-    data class Ok(val paths: List<String>) : CollectResult
+    data class Ok(
+        val paths: List<String>,
+    ) : CollectResult
 
     data class Invalid(
         val error: ImageValidationError,
@@ -124,12 +161,19 @@ private sealed interface CollectResult {
 }
 
 private sealed interface ReadPartResult {
-    data class Ok(val part: ImagePart) : ReadPartResult
+    data class Ok(
+        val part: ImagePart,
+    ) : ReadPartResult
 
-    data class Invalid(val error: ImageValidationError) : ReadPartResult
+    data class Invalid(
+        val error: ImageValidationError,
+    ) : ReadPartResult
 }
 
-private data class ImagePart(val bytes: ByteArray, val contentType: ContentType)
+private data class ImagePart(
+    val bytes: ByteArray,
+    val contentType: ContentType,
+)
 
 private suspend fun ApplicationCall.receiveImages(
     store: ImageStore,
@@ -147,8 +191,8 @@ private suspend fun ApplicationCall.receiveImages(
                     store.delete(key)
                 }
             }
-            val [status, message] = collected.error.toHttp()
-            UploadResult.Bad(status, message)
+            val http = collected.error.toHttp()
+            UploadResult.Bad(http.first, http.second)
         }
     }
 }
@@ -159,112 +203,157 @@ private suspend fun MultiPartData.collectImages(
 ): CollectResult {
     val paths = ArrayList<String>()
     var filesSeen = 0
+    var failure: CollectResult.Invalid? = null
 
-    while (true) {
+    while (failure == null) {
         val part = readPart() ?: break
         try {
-            if (part is PartData.FileItem) {
-                filesSeen++
-                if (filesSeen > MAX_FILES_PER_REQUEST) {
-                    return CollectResult.Invalid(
-                        ImageValidationError.TooManyFiles(MAX_FILES_PER_REQUEST),
-                        paths,
-                    )
-                }
-
-                when (val read = part.readImage()) {
-                    is ReadPartResult.Ok -> {
-                        paths += store.save(
-                            folder,
-                            read.part.contentType,
-                            read.part.bytes.inputStream(),
-                            read.part.bytes.size.toLong(),
-                        )
-                    }
-
-                    is ReadPartResult.Invalid -> return CollectResult.Invalid(
-                        read.error,
-                        paths,
-                    )
-                }
-            }
+            val outcome = part.handlePart(store, folder, filesSeen, paths)
+            filesSeen = outcome.filesSeen
+            failure = outcome.invalid
         } finally {
             part.release()
         }
     }
 
-    return if (paths.isEmpty()) {
-        CollectResult.Invalid(ImageValidationError.NoFiles, emptyList())
+    return failure ?: if (paths.isEmpty()) {
+        CollectResult.Invalid(
+            ImageValidationError.NoFiles,
+            emptyList(),
+        )
     } else {
         CollectResult.Ok(paths)
     }
 }
 
+private data class PartHandleResult(
+    val filesSeen: Int,
+    val invalid: CollectResult.Invalid? = null,
+)
+
+private suspend fun PartData.handlePart(
+    store: ImageStore,
+    folder: ImageFolder,
+    filesSeen: Int,
+    paths: MutableList<String>,
+): PartHandleResult =
+    if (this !is PartData.FileItem) {
+        PartHandleResult(filesSeen)
+    } else {
+        val nextSeen = filesSeen + 1
+        when {
+            nextSeen > MAX_FILES_PER_REQUEST ->
+                PartHandleResult(
+                    nextSeen,
+                    CollectResult.Invalid(
+                        ImageValidationError.TooManyFiles(
+                            MAX_FILES_PER_REQUEST,
+                        ),
+                        paths.toList(),
+                    ),
+                )
+
+            else ->
+                when (val read = readImage()) {
+                    is ReadPartResult.Ok -> {
+                        paths +=
+                            store.save(
+                                folder,
+                                read.part.contentType,
+                                read.part.bytes.inputStream(),
+                                read.part.bytes.size
+                                    .toLong(),
+                            )
+                        PartHandleResult(nextSeen)
+                    }
+
+                    is ReadPartResult.Invalid ->
+                        PartHandleResult(
+                            nextSeen,
+                            CollectResult.Invalid(
+                                read.error,
+                                paths.toList(),
+                            ),
+                        )
+                }
+        }
+    }
+
 private fun PartData.FileItem.declaredSize(): Long =
     headers["Content-Length"]?.toLongOrNull() ?: -1L
 
 private suspend fun PartData.FileItem.readImage(): ReadPartResult {
-    if (declaredSize() > MAX_IMAGE_BYTES) {
-        return ReadPartResult.Invalid(
+    val tooLarge =
+        ReadPartResult.Invalid(
             ImageValidationError.TooLarge(MAX_IMAGE_BYTES),
-        )
-    }
-    val packet = provider().readBuffer(MAX_IMAGE_BYTES + 1)
-    val bytes = packet.readByteArray()
-    if (bytes.size > MAX_IMAGE_BYTES) {
-        return ReadPartResult.Invalid(
-            ImageValidationError.TooLarge(MAX_IMAGE_BYTES),
-        )
-    }
-    val contentType = validateImageContentType(
-        contentType?.withoutParameters(),
-        bytes,
-    )
-    return when (contentType) {
-        is ContentTypeValidation.Ok -> ReadPartResult.Ok(
-            ImagePart(bytes, contentType.contentType),
         )
 
-        is ContentTypeValidation.Invalid -> ReadPartResult.Invalid(
-            ImageValidationError.UnsupportedType(contentType.declared),
-        )
+    val packet = provider().readBuffer(MAX_IMAGE_BYTES + 1)
+    val bytes = packet.readByteArray()
+
+    return when {
+        declaredSize() > MAX_IMAGE_BYTES -> tooLarge
+        bytes.size > MAX_IMAGE_BYTES -> tooLarge
+        else ->
+            when (
+                val validated =
+                    validateImageContentType(
+                        contentType?.withoutParameters(),
+                        bytes,
+                    )
+            ) {
+                is ContentTypeValidation.Ok ->
+                    ReadPartResult.Ok(
+                        ImagePart(bytes, validated.contentType),
+                    )
+
+                is ContentTypeValidation.Invalid ->
+                    ReadPartResult.Invalid(
+                        ImageValidationError.UnsupportedType(
+                            validated.declared,
+                        ),
+                    )
+            }
     }
 }
 
-// Small max_dimension based on MAX_IMAGE_BYTES also being small
-private const val MAX_DIMENSION = 2048
-
 private sealed interface ContentTypeValidation {
-    data class Ok(val contentType: ContentType) : ContentTypeValidation
-    data class Invalid(val declared: ContentType?) : ContentTypeValidation
+    data class Ok(
+        val contentType: ContentType,
+    ) : ContentTypeValidation
+
+    data class Invalid(
+        val declared: ContentType?,
+    ) : ContentTypeValidation
 }
 
 private fun validateImageContentType(
     declared: ContentType?,
     bytes: ByteArray,
 ): ContentTypeValidation {
-    val image = try {
-        ImageIO.read(ByteArrayInputStream(bytes))
-    } catch (_: IOException) {
-        null
-    } ?: return ContentTypeValidation.Invalid(declared)
+    val image =
+        try {
+            ImageIO.read(ByteArrayInputStream(bytes))
+        } catch (_: IOException) {
+            null
+        }
 
-    if (image.width !in 1..MAX_DIMENSION || image.height !in 1..MAX_DIMENSION) {
-        return ContentTypeValidation.Invalid(declared)
+    return when {
+        image == null -> ContentTypeValidation.Invalid(declared)
+        image.width !in 1..MAX_DIMENSION ->
+            ContentTypeValidation.Invalid(declared)
+        image.height !in 1..MAX_DIMENSION ->
+            ContentTypeValidation.Invalid(declared)
+        isJpg(bytes) -> ContentTypeValidation.Ok(ContentType.Image.JPEG)
+        isPng(bytes) -> ContentTypeValidation.Ok(ContentType.Image.PNG)
+        else -> ContentTypeValidation.Invalid(declared)
     }
-
-    val detected = when {
-        isJpg(bytes) -> ContentType.Image.JPEG
-        isPng(bytes) -> ContentType.Image.PNG
-        else -> return ContentTypeValidation.Invalid(declared)
-    }
-    return ContentTypeValidation.Ok(detected)
 }
 
 private fun isPng(b: ByteArray) =
-    b.size >= 8 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() &&
-            b[2] == 0x4E.toByte() && b[3] == 0x47.toByte()
+    b.size >= PNG_SIGNATURE.size &&
+        PNG_SIGNATURE.indices.all { b[it] == PNG_SIGNATURE[it] }
 
 private fun isJpg(b: ByteArray) =
-    b.size >= 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() &&
-            b[2] == 0xFF.toByte()
+    b.size >= JPG_SIGNATURE.size &&
+        JPG_SIGNATURE.indices.all { b[it] == JPG_SIGNATURE[it] }

@@ -1,6 +1,7 @@
 package com.g7.image
 
 import io.ktor.http.ContentType
+import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -10,7 +11,9 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.outputStream
 
 @JvmInline
-value class ImageFolder private constructor(val value: String) {
+value class ImageFolder private constructor(
+    val value: String,
+) {
     companion object {
         private val PATTERN = Regex("[a-z0-9_]{1,32}")
 
@@ -26,14 +29,20 @@ interface ImageStore {
         bytes: InputStream,
         size: Long,
     ): String
+
     fun open(key: String): InputStream?
+
     fun delete(key: String): DeleteResult
 }
 
 sealed interface DeleteResult {
     data object Deleted : DeleteResult
+
     data object NotFound : DeleteResult
-    data class Failed(val cause: Throwable) : DeleteResult
+
+    data class Failed(
+        val cause: Throwable,
+    ) : DeleteResult
 }
 
 // Images written to root/folder/uuid.extension
@@ -50,11 +59,12 @@ class FileSystemImageStore(
         bytes: InputStream,
         size: Long,
     ): String {
-        val extension = when (contentType) {
-            ContentType.Image.JPEG -> ".jpg"
-            ContentType.Image.PNG -> ".png"
-            else -> throw IllegalArgumentException("Unsupported type")
-        }
+        val extension =
+            when (contentType) {
+                ContentType.Image.JPEG -> ".jpg"
+                ContentType.Image.PNG -> ".png"
+                else -> throw IllegalArgumentException("Unsupported type")
+            }
         val newName = UUID.randomUUID().toString() + extension
         val dir = root.resolve(folder.value)
         dir.createDirectories()
@@ -72,13 +82,13 @@ class FileSystemImageStore(
             Files.move(
                 tmp,
                 target,
-                StandardCopyOption.ATOMIC_MOVE)
-        } catch (e: Throwable) {
-            try {
-                Files.deleteIfExists(tmp)
-            } catch (cleanup: Throwable) {
-                e.addSuppressed(cleanup)
-            }
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (e: IOException) {
+            deleteQuietly(tmp, e)
+            throw e
+        } catch (e: IllegalStateException) {
+            deleteQuietly(tmp, e)
             throw e
         }
 
@@ -89,7 +99,7 @@ class FileSystemImageStore(
         val path = resolveKey(key) ?: return null
         return try {
             Files.newInputStream(path)
-        } catch (_: java.io.IOException) {
+        } catch (_: IOException) {
             null
         }
     }
@@ -97,9 +107,12 @@ class FileSystemImageStore(
     override fun delete(key: String): DeleteResult {
         val path = resolveKey(key) ?: return DeleteResult.NotFound
         return try {
-            if (Files.deleteIfExists(path)) DeleteResult.Deleted
-            else DeleteResult.NotFound
-        } catch (e: java.io.IOException) {
+            if (Files.deleteIfExists(path)) {
+                DeleteResult.Deleted
+            } else {
+                DeleteResult.NotFound
+            }
+        } catch (e: IOException) {
             DeleteResult.Failed(e)
         }
     }
@@ -109,16 +122,28 @@ class FileSystemImageStore(
         val path = root.resolve(key).normalize()
         return path.takeIf {
             it.startsWith(root) &&
-                    Files.isRegularFile(it)
+                Files.isRegularFile(it)
+        }
+    }
+
+    private fun deleteQuietly(
+        path: Path,
+        primary: Throwable,
+    ) {
+        try {
+            Files.deleteIfExists(path)
+        } catch (cleanup: IOException) {
+            primary.addSuppressed(cleanup)
         }
     }
 
     private companion object {
-        val RELATIVE = Regex(
-            "[a-z0-9_]{1,32}/" +
+        val RELATIVE =
+            Regex(
+                "[a-z0-9_]{1,32}/" +
                     "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-" +
                     "[a-f0-9]{4}-[a-f0-9]{12}" +
-                    "(\\.[a-z0-9]{1,8})?"
-        )
+                    "(\\.[a-z0-9]{1,8})?",
+            )
     }
 }
