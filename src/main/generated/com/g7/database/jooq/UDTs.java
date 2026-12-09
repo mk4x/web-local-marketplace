@@ -40,7 +40,7 @@ public class UDTs {
         Object amount,
         String currency
     ) {
-        return com.g7.database.jooq.udt.BudgetT.BUDGET_T.BUDGET_T(
+        return BudgetT.BUDGET_T(
             amount,
             currency
         );
@@ -53,7 +53,7 @@ public class UDTs {
         Field<Object> amount,
         Field<String> currency
     ) {
-        return com.g7.database.jooq.udt.BudgetT.BUDGET_T.BUDGET_T(
+        return BudgetT.BUDGET_T(
             amount,
             currency
         );
@@ -71,7 +71,7 @@ public class UDTs {
         Integer[] path,
         Object geom
     ) {
-        return com.g7.database.jooq.udt.GeometryDump.GEOMETRY_DUMP.GEOMETRY_DUMP(
+        return GeometryDump.GEOMETRY_DUMP(
             path,
             geom
         );
@@ -84,7 +84,7 @@ public class UDTs {
         Field<Integer[]> path,
         Field<Object> geom
     ) {
-        return com.g7.database.jooq.udt.GeometryDump.GEOMETRY_DUMP.GEOMETRY_DUMP(
+        return GeometryDump.GEOMETRY_DUMP(
             path,
             geom
         );
@@ -104,7 +104,7 @@ public class UDTs {
         String city,
         String country
     ) {
-        return com.g7.database.jooq.udt.PostalAddressT.POSTAL_ADDRESS_T.POSTAL_ADDRESS_T(
+        return PostalAddressT.POSTAL_ADDRESS_T(
             street,
             postalCode,
             city,
@@ -121,7 +121,7 @@ public class UDTs {
         Field<String> city,
         Field<String> country
     ) {
-        return com.g7.database.jooq.udt.PostalAddressT.POSTAL_ADDRESS_T.POSTAL_ADDRESS_T(
+        return PostalAddressT.POSTAL_ADDRESS_T(
             street,
             postalCode,
             city,
@@ -141,7 +141,7 @@ public class UDTs {
         BigDecimal amount,
         String currency
     ) {
-        return com.g7.database.jooq.udt.PriceT.PRICE_T.PRICE_T(
+        return PriceT.PRICE_T(
             amount,
             currency
         );
@@ -154,7 +154,7 @@ public class UDTs {
         Field<BigDecimal> amount,
         Field<String> currency
     ) {
-        return com.g7.database.jooq.udt.PriceT.PRICE_T.PRICE_T(
+        return PriceT.PRICE_T(
             amount,
             currency
         );
@@ -172,7 +172,7 @@ public class UDTs {
         Boolean simple,
         Object location
     ) {
-        return com.g7.database.jooq.udt.SimpleDetail.SIMPLE_DETAIL.SIMPLE_DETAIL(
+        return SimpleDetail.SIMPLE_DETAIL(
             simple,
             location
         );
@@ -185,7 +185,7 @@ public class UDTs {
         Field<Boolean> simple,
         Field<Object> location
     ) {
-        return com.g7.database.jooq.udt.SimpleDetail.SIMPLE_DETAIL.SIMPLE_DETAIL(
+        return SimpleDetail.SIMPLE_DETAIL(
             simple,
             location
         );
@@ -204,7 +204,7 @@ public class UDTs {
         String reason,
         Object location
     ) {
-        return com.g7.database.jooq.udt.ValidDetail.VALID_DETAIL.VALID_DETAIL(
+        return ValidDetail.VALID_DETAIL(
             valid,
             reason,
             location
@@ -219,7 +219,7 @@ public class UDTs {
         Field<String> reason,
         Field<Object> location
     ) {
-        return com.g7.database.jooq.udt.ValidDetail.VALID_DETAIL.VALID_DETAIL(
+        return ValidDetail.VALID_DETAIL(
             valid,
             reason,
             location

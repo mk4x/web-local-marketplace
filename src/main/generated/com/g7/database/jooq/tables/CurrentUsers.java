@@ -27,6 +27,7 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -113,7 +114,7 @@ public class CurrentUsers extends TableImpl<CurrentUsersRecord> {
     }
 
     private CurrentUsers(Name alias, Table<CurrentUsersRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.view("""
+        super(alias, aliased == null ? new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.view("""
         CREATE VIEW "current_users" AS  SELECT u.id AS user_id,
           v.version,
           v.created_at AS updated_at,
@@ -168,7 +169,7 @@ public class CurrentUsers extends TableImpl<CurrentUsersRecord> {
 
     @Override
     public CurrentUsers as(Table<?> alias) {
-        return new CurrentUsers(alias.getQualifiedName(), this);
+        return new CurrentUsers(alias.getUnqualifiedName(), this);
     }
 
     /**

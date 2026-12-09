@@ -13,6 +13,7 @@ import org.jooq.Field;
 import org.jooq.Schema;
 import org.jooq.UDTField;
 import org.jooq.impl.DSL;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.SchemaImpl;
 import org.jooq.impl.UDTImpl;
@@ -79,7 +80,7 @@ public class PriceT extends UDTImpl<PriceTRecord> {
      * No further instances allowed
      */
     private PriceT() {
-        super(DSL.name("price_t"), null, null, DSL.comment(""), false);
+        super(DSL.name("price_t"), new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC), null, DSL.comment(""), false);
     }
 
     @Override
