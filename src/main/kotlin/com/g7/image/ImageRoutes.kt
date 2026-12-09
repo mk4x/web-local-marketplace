@@ -19,15 +19,21 @@ import kotlinx.io.readByteArray
 private const val MAX_IMAGE_BYTES = 12L * 1024 * 1024 // 12 MB
 private const val MAX_FILES_PER_REQUEST = 5
 
-private val FOLDER = Regex("[a-z0-9_]{1,32}")
-
 private data class UploadResponse(val paths: List<String>)
 
 private data class ErrorResponse(val error: String)
 
 fun Routing.images(store: ImageStore) {
     post("/images/{folder}") {
-        val folder = call.parameters["folder"].orEmpty()
+        val folder = ImageFolder.parse(call.parameters["folder"].orEmpty())
+        if (folder == null) {
+            call.respond(
+                HttpStatusCode.BadRequest,
+                ErrorResponse("Invalid folder"),
+            )
+            return@post
+        }
+
         val result =
             withContext(Dispatchers.IO) {
                 call.receiveImages(store, folder)
@@ -89,15 +95,8 @@ private class UnsupportedType(
 
 private suspend fun ApplicationCall.receiveImages(
     store: ImageStore,
-    folder: String,
+    folder: ImageFolder,
 ): UploadResult {
-    if (!folder.matches(FOLDER)) {
-        return bad(
-            HttpStatusCode.BadRequest,
-            "Invalid folder"
-        )
-    }
-
     val paths = ArrayList<String>()
     return try {
         receiveMultipart().collectImages(store, folder, paths)
@@ -131,7 +130,7 @@ private fun bad(
 
 private suspend fun MultiPartData.collectImages(
     store: ImageStore,
-    folder: String,
+    folder: ImageFolder,
     paths: MutableList<String>,
 ) {
     while (true) {
@@ -150,7 +149,7 @@ private suspend fun MultiPartData.collectImages(
 private suspend fun handlePart(
     part: PartData.FileItem,
     store: ImageStore,
-    folder: String,
+    folder: ImageFolder,
     paths: MutableList<String>,
 ) {
     val (bytes, contentType) = part.readImage()

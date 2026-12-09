@@ -9,9 +9,19 @@ import java.util.UUID
 import kotlin.io.path.createDirectories
 import kotlin.io.path.outputStream
 
+@JvmInline
+value class ImageFolder private constructor(val value: String) {
+    companion object {
+        private val PATTERN = Regex("[a-z0-9_]{1,32}")
+
+        fun parse(raw: String): ImageFolder? =
+            if (raw.matches(PATTERN)) ImageFolder(raw) else null
+    }
+}
+
 interface ImageStore {
     fun save(
-        folder: String,
+        folder: ImageFolder,
         contentType: ContentType,
         bytes: InputStream,
         size: Long,
@@ -35,21 +45,18 @@ class FileSystemImageStore(
     }
 
     override fun save(
-        folder: String,
+        folder: ImageFolder,
         contentType: ContentType,
         bytes: InputStream,
         size: Long,
     ): String {
-        require(folder.matches(FOLDER)) {
-            "Invalid folder $folder"
-        }
         val extension = when (contentType) {
             ContentType.Image.JPEG -> ".jpg"
             ContentType.Image.PNG -> ".png"
             else -> throw IllegalArgumentException("Unsupported type")
         }
         val newName = UUID.randomUUID().toString() + extension
-        val dir = root.resolve(folder)
+        val dir = root.resolve(folder.value)
         dir.createDirectories()
 
         val target = dir.resolve(newName)
@@ -75,7 +82,7 @@ class FileSystemImageStore(
             throw e
         }
 
-        return "$folder/$newName"
+        return "${folder.value}/$newName"
     }
 
     override fun open(key: String): InputStream? {
@@ -107,7 +114,6 @@ class FileSystemImageStore(
     }
 
     private companion object {
-        val FOLDER = Regex("[a-z0-9_]{1,32}")
         val RELATIVE = Regex(
             "[a-z0-9_]{1,32}/" +
                     "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-" +
