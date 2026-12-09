@@ -22,7 +22,8 @@ import javax.imageio.ImageIO
 
 private const val MAX_IMAGE_BYTES = 12L * 1024 * 1024 // 12 MB
 private const val MAX_FILES_PER_REQUEST = 5
-private const val MAX_DIMENSION = 2048
+private const val MAX_DIMENSION = 4096
+private const val READ_BUFFER_BYTES = 8192
 
 private val PNG_SIGNATURE =
     byteArrayOf(
@@ -287,23 +288,27 @@ private suspend fun PartData.FileItem.readImage(): ReadPartResult {
             ImageValidationError.TooLarge(MAX_IMAGE_BYTES),
         )
 
-    if (declaredSize() > MAX_IMAGE_BYTES) return tooLarge
+    val bytes =
+        if (declaredSize() > MAX_IMAGE_BYTES) {
+            null
+        } else {
+            readAllBytesBounded(MAX_IMAGE_BYTES)
+        }
 
-    val bytes = readAllBytesBounded(MAX_IMAGE_BYTES)
-        ?: return tooLarge
+    if (bytes == null) return tooLarge
 
     return when (
         val validated =
-            validateImageContentType(
-                contentType?.withoutParameters(),
-                bytes,
-            )
+            validateImageContentType(contentType?.withoutParameters(), bytes)
     ) {
         is ContentTypeValidation.Ok ->
             ReadPartResult.Ok(ImagePart(bytes, validated.contentType))
+
         is ContentTypeValidation.Invalid ->
             ReadPartResult.Invalid(
-                ImageValidationError.UnsupportedType(validated.declared),
+                ImageValidationError.UnsupportedType(
+                    validated.declared,
+                ),
             )
     }
 }
@@ -312,14 +317,17 @@ private suspend fun PartData.FileItem.readAllBytesBounded(
     limit: Long,
 ): ByteArray? {
     val out = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(8 * 1024)
+    val buffer = ByteArray(READ_BUFFER_BYTES)
     val channel = provider()
-    while (true) {
+    var done = false
+    while (!done) {
         val read = channel.readAvailable(buffer, 0, buffer.size)
-        if (read == -1) break
-        if (read == 0) continue
-        if (out.size() + read > limit) return null
-        out.write(buffer, 0, read)
+        when {
+            read == -1 -> done = true
+            read == 0 -> Unit
+            out.size() + read > limit -> return null
+            else -> out.write(buffer, 0, read)
+        }
     }
     return out.toByteArray()
 }
