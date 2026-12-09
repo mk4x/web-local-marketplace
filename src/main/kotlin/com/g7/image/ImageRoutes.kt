@@ -14,7 +14,10 @@ import io.ktor.server.routing.post
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import kotlinx.io.readByteArray
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
 
 private const val MAX_IMAGE_BYTES = 12L * 1024 * 1024 // 12 MB
 private const val MAX_FILES_PER_REQUEST = 5
@@ -228,22 +231,40 @@ private suspend fun PartData.FileItem.readImage(): ReadPartResult {
     }
 }
 
+// Small max_dimension based on MAX_IMAGE_BYTES also being small
+private const val MAX_DIMENSION = 2048
+
 private sealed interface ContentTypeValidation {
     data class Ok(val contentType: ContentType) : ContentTypeValidation
-
     data class Invalid(val declared: ContentType?) : ContentTypeValidation
 }
 
 private fun validateImageContentType(
-    contentType: ContentType?,
+    declared: ContentType?,
     bytes: ByteArray,
 ): ContentTypeValidation {
-    val ok =
-        contentType == ContentType.Image.JPEG ||
-                contentType == ContentType.Image.PNG
-    return if (ok) {
-        ContentTypeValidation.Ok(contentType)
-    } else {
-        ContentTypeValidation.Invalid(contentType)
+    val image = try {
+        ImageIO.read(ByteArrayInputStream(bytes))
+    } catch (_: IOException) {
+        null
+    } ?: return ContentTypeValidation.Invalid(declared)
+
+    if (image.width !in 1..MAX_DIMENSION || image.height !in 1..MAX_DIMENSION) {
+        return ContentTypeValidation.Invalid(declared)
     }
+
+    val detected = when {
+        isJpg(bytes) -> ContentType.Image.JPEG
+        isPng(bytes) -> ContentType.Image.PNG
+        else -> return ContentTypeValidation.Invalid(declared)
+    }
+    return ContentTypeValidation.Ok(detected)
 }
+
+private fun isPng(b: ByteArray) =
+    b.size >= 8 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() &&
+            b[2] == 0x4E.toByte() && b[3] == 0x47.toByte()
+
+private fun isJpg(b: ByteArray) =
+    b.size >= 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() &&
+            b[2] == 0xFF.toByte()
