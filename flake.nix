@@ -17,6 +17,7 @@
             pkgs.gradle
             pkgs.jq
             pkgs.nodejs
+            pkgs.oxfmt
             pkgs.openssl
           ];
 
