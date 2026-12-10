@@ -1,7 +1,5 @@
 package com.g7.auth
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.g7.user.UserProfile
 import com.g7.user.findUsers
@@ -15,7 +13,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.serialization.jackson.jackson
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.OAuthAccessTokenResponse
-import io.ktor.server.request.header
 import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
 import kotlinx.serialization.Serializable
@@ -52,7 +49,6 @@ data class Login(
 )
 
 data class AuthResult(
-    val token: String,
     val userId: UUID,
 )
 
@@ -79,52 +75,15 @@ suspend fun googleUser(token: OAuthAccessTokenResponse.OAuth2): GoogleUser =
 
 val ApplicationCall.appPrincipal: AppPrincipal?
     get() =
-        jwtPrincipal() ?: runCatching {
+        runCatching {
             sessions.get<Session>()?.let { session ->
                 AppPrincipal(UUID.fromString(session.userId))
             }
         }.getOrNull()
-
-private fun ApplicationCall.jwtPrincipal(): AppPrincipal? {
-    val token =
-        request.header("Authorization")?.removePrefix("Bearer ") ?: return null
-    if (token == request.header("Authorization")) return null
-    return runCatching {
-        AppPrincipal(UUID.fromString(jwtVerifier().verify(token).subject))
-    }.getOrNull()
-}
-
-private const val JWT_ISSUER = "local-marketplace"
-private const val JWT_TTL_SECONDS = 15 * 60L
 private const val PBKDF2_ITERATIONS = 600_000
 private const val SALT_BYTES = 16
 private const val HASH_BYTES = 32
 private val secureRandom = SecureRandom()
-
-private fun jwtAlgorithm(): Algorithm =
-    Algorithm.HMAC256(
-        (System.getenv("JWT_SECRET") ?: requireEnv("SESSION_SECRET"))
-            .toByteArray(),
-    )
-
-private fun jwtVerifier() =
-    JWT.require(jwtAlgorithm()).withIssuer(JWT_ISSUER).build()
-
-fun issueJwt(
-    userId: UUID,
-    username: String,
-): String =
-    JWT
-        .create()
-        .withIssuer(JWT_ISSUER)
-        .withSubject(userId.toString())
-        .withClaim("username", username)
-        .withIssuedAt(java.util.Date())
-        .withExpiresAt(
-            java.util.Date(
-                System.currentTimeMillis() + JWT_TTL_SECONDS * 1000,
-            ),
-        ).sign(jwtAlgorithm())
 
 private fun hashPassword(password: String): String {
     val salt = ByteArray(SALT_BYTES).also(secureRandom::nextBytes)
@@ -224,7 +183,7 @@ fun DSLContext.registerUser(input: Registration): AuthResult {
             hashPassword(input.password),
         )
     }
-    return AuthResult(issueJwt(id, input.username.trim()), id)
+    return AuthResult(id)
 }
 
 fun DSLContext.loginUser(input: Login): AuthResult? {
@@ -237,14 +196,13 @@ fun DSLContext.loginUser(input: Login): AuthResult? {
             input.username.trim(),
         ).orElse(null) ?: return null
     val userId = row.get(0, UUID::class.java)
-    val username = row.get(1, String::class.java)
     val hash = row.get(2, String::class.java)
     return if (verifyPassword(
             input.password,
             hash,
         )
     ) {
-        AuthResult(issueJwt(userId, username), userId)
+        AuthResult(userId)
     } else {
         null
     }

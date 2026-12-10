@@ -55,7 +55,6 @@ private val json =
         .build()
 
 private data class AuthResponse(
-    val token: String,
     val user: Map<String, Any?>,
 )
 
@@ -141,7 +140,7 @@ private fun Application.configureRouting(db: DSLContext) {
                 )
                 return@post
             }
-            val (token, userId) =
+            val result =
                 runCatching {
                     db.registerUser(input)
                 }.getOrElse { error ->
@@ -158,11 +157,11 @@ private fun Application.configureRouting(db: DSLContext) {
                     )
                     return@post
                 }
-            val profile = db.findUsers(listOf(userId)).single()
+            val profile = db.findUsers(listOf(result.userId)).single()
+            call.sessions.set(Session(result.userId.toString()))
             call.respondText(
                 json.writeValueAsString(
                     AuthResponse(
-                        token,
                         mapOf(
                             "id" to profile.id,
                             "email" to profile.email.address,
@@ -193,10 +192,10 @@ private fun Application.configureRouting(db: DSLContext) {
                 return@post
             }
             val profile = db.findUsers(listOf(result.userId)).single()
+            call.sessions.set(Session(result.userId.toString()))
             call.respondText(
                 json.writeValueAsString(
                     AuthResponse(
-                        result.token,
                         mapOf(
                             "id" to profile.id,
                             "email" to profile.email.address,
