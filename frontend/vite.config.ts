@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': 'http://localhost:8080',
-      '/graphql': 'http://localhost:8080',
+        '/graphql': { target: 'http://localhost:8080', ws: true }, //  f this stupid line being not on edge, idea sucks
     },
   },
 })
