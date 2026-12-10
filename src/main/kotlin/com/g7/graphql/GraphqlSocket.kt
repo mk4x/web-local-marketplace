@@ -22,32 +22,10 @@ internal fun Route.graphQlSocket(
         for (frame in incoming) {
             if (frame !is Frame.Text) continue
             val msg = mapper.readTree(frame.readText())
-            val id = msg.get("id").asText() ?: ""
-            when (msg["type"].asText()) {
-                "connection_init" ->
-                    send(
-                        Frame.Text(
-                            mapper.writeValueAsString(
-                                (
-                                    mapOf(
-                                        "type" to "connection_ack",
-                                    )
-                                ),
-                            ),
-                        ),
-                    )
-                "ping" ->
-                    send(
-                        Frame.Text(
-                            mapper.writeValueAsString(
-                                (
-                                    mapOf(
-                                        "type" to "pong",
-                                    )
-                                ),
-                            ),
-                        ),
-                    )
+            val id = msg["id"]?.asText() ?: ""
+            when (msg["type"]?.asText()) {
+                "connection_init" -> sendJson(mapOf("type" to "connection_ack"))
+                "ping" -> sendJson(mapOf("type" to "pong"))
                 "subscribe" -> {
                     val request =
                         mapper.treeToValue(
@@ -71,38 +49,25 @@ private suspend fun DefaultWebSocketServerSession.subscribe(
     val result = engine.execute(request.toInput(db))
     val events: Publisher<ExecutionResult>? = result.getData()
     if (events == null) { // bad query, send the errors back
-        send(
-            Frame.Text(
-                mapper.writeValueAsString(
-                    (
-                        mapOf(
-                            "type" to "error",
-                            "id" to id,
-                            "payload" to
-                                result.errors.map {
-                                    it
-                                        .toSpecification()
-                                },
-                        )
-                    ),
-                ),
+        sendJson(
+            mapOf(
+                "type" to "error",
+                "id" to id,
+                "payload" to result.errors.map { it.toSpecification() },
             ),
         )
         return
     }
     events.asFlow().collect {
-        send(
-            Frame.Text(
-                mapper.writeValueAsString(
-                    (
-                        mapOf(
-                            "type" to "next",
-                            "id" to id,
-                            "payload" to it.toSpecification(),
-                        )
-                    ),
-                ),
+        sendJson(
+            mapOf(
+                "type" to "next",
+                "id" to id,
+                "payload" to it.toSpecification(),
             ),
         )
     }
 }
+
+private suspend fun DefaultWebSocketServerSession.sendJson(body: Any) =
+    send(Frame.Text(mapper.writeValueAsString(body)))
