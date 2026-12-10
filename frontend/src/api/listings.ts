@@ -9,7 +9,7 @@ export async function getListing(id: string) {
     `query ($id: ID!) {
     listing(id: $id) {
       id sellerId sellerName version title description
-      category kind status price
+      category kind status price imageUrls
     }
   }`,
     { id },
@@ -29,6 +29,7 @@ export type Listing = {
   title: string
   price: string | null
   distanceM: number
+  thumbnail: string | null
 }
 
 // used when going into a listing
@@ -43,6 +44,7 @@ export type ListingDetail = {
   kind: string
   status: string
   price: string | null
+  imageUrls: string[]
 }
 
 export type NewListing = {
@@ -51,6 +53,7 @@ export type NewListing = {
   category: string
   kind: string
   price: string
+  imageUrls?: string[]
 }
 
 export type Filters = {
@@ -63,7 +66,7 @@ export async function searchListings(text: string, filters: Filters) {
   const data = await request<{ searchListings: Listing[] }>(
     url,
     `query ($filter: SearchFilterInput!) {
-      searchListings(filter: $filter) { id title price distanceM }
+      searchListings(filter: $filter) { id title price distanceM thumbnail }
     }`,
     {
       filter: {
@@ -89,6 +92,7 @@ export async function createListing(input: NewListing, sellerId: string) {
     {
       input: {
         ...input,
+        imageUrls: input.imageUrls ?? [],
         price: input.price || null,
         sellerId,
         lon: 10.39,
@@ -98,4 +102,23 @@ export async function createListing(input: NewListing, sellerId: string) {
     },
   )
   return data.createListing.id
+}
+
+export async function uploadImages(
+  folder: string,
+  files: File[],
+): Promise<string[]> {
+  const body = new FormData()
+  files.forEach((file) => body.append('file', file))
+
+  const response = await fetch(`/images/${folder}`, {
+    method: 'POST',
+    body,
+  })
+
+  const data = await response.json()
+  if (!response.ok) {
+    throw new Error(data.error ?? `Upload failed (${response.status})`)
+  }
+  return data.paths as string[]
 }

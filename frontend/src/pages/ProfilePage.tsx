@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { getCurrentUser } from '../api/auth'
 import { editProfile, getUser } from '../api/users'
+import { uploadImages } from '../api/listings'
 
 function ProfileSkeleton() {
   return (
@@ -34,27 +35,55 @@ export default function ProfilePage() {
     queryFn: () => getUser(userId),
     enabled: Boolean(userId),
   })
-  // should not really be able to change anything else or picture
+
   const queryClient = useQueryClient()
 
-  // should not really be able to change anything else or picture
-  const [form, setForm] = useState({ bio: '', avatarUrl: '' })
+  const [bio, setBio] = useState<string | null>(null)
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
 
-  // fill the form when the user has loaded
-  useEffect(() => {
-    if (data) setForm((f) => ({ ...f, bio: data.bio ?? '' }))
-  }, [data])
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+
+  const currentBio = bio ?? data?.bio ?? ''
+  const currentAvatarUrl = avatarUrl ?? data?.avatarUrl ?? undefined
 
   const save = useMutation({
     mutationFn: () =>
       editProfile({
         userId,
         expectedVersion: data!.version,
-        bio: form.bio,
+        bio: currentBio,
+        avatarUrl: currentAvatarUrl,
       }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['user', userId] }),
+    onSuccess: (updatedUser) => {
+      queryClient.setQueryData(['user', userId], updatedUser)
+      setBio(null)
+      setAvatarUrl(null)
+    },
   })
+
+  async function onPickAvatar(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+
+    if (!file) return
+
+    setUploading(true)
+    setUploadError(null)
+
+    try {
+      const [key] = await uploadImages('avatars', [file])
+      setAvatarUrl(key)
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Upload failed')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const avatarSrc = currentAvatarUrl
+    ? `/images/${currentAvatarUrl}`
+    : '/default_pfp.jpg'
 
   if (isCurrentUserPending) return <ProfileSkeleton />
   if (!currentUser) {
@@ -74,10 +103,29 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl flex flex-col gap-4">
-      <div className="flex ">
+      <div className="flex items-center gap-4">
         <h1 className="text-xl">{data.displayName}</h1>
-        <img src="default_pfp.jpg" alt="" className="max-w-md"></img>
+        <img
+          src={avatarSrc}
+          alt=""
+          className="h-32 w-32 rounded object-cover"
+        />
       </div>
+
+      <div className="flex flex-col items-start gap-2">
+        <label className="cursor-pointer rounded border px-3 py-2 text-sm">
+          {uploading ? 'Uploading…' : 'Change picture'}
+          <input
+            type="file"
+            accept="image/png,image/jpeg"
+            className="hidden"
+            onChange={onPickAvatar}
+            disabled={uploading || save.isPending}
+          />
+        </label>
+        {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
+      </div>
+
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -90,14 +138,14 @@ export default function ProfilePage() {
             id="bio"
             placeholder="Bio"
             className="rounded border border-gray-300 px-3 py-2 w-xl"
-            value={form.bio}
-            onChange={(event) => setForm({ ...form, bio: event.target.value })}
+            value={currentBio}
+            onChange={(event) => setBio(event.target.value)}
           />
         </div>
 
         <button
           type="submit"
-          disabled={save.isPending}
+          disabled={save.isPending || uploading}
           className="rounded bg-green-500 p-3 my-3 cursor-pointer"
         >
           {save.isPending ? 'Saving...' : 'Save'}
@@ -106,14 +154,3 @@ export default function ProfilePage() {
     </div>
   )
 }
-
-/*
-for when there is avatarurl or  whatever we decide to use
-<input
-  type="text"
-  placeholder="Avatar URL"
-  className={inputClass}
-  value={form.avatarUrl}
-  onChange={(event) => setForm({ ...form, avatarUrl: event.target.value })}
-/>
-*/
