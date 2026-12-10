@@ -1,5 +1,6 @@
 package com.g7.graphql
 
+import com.g7.auth.appPrincipal
 import graphql.ExecutionResult
 import graphql.GraphQL
 import io.ktor.server.routing.Route
@@ -46,7 +47,7 @@ private suspend fun DefaultWebSocketServerSession.subscribe(
     id: String,
     request: GraphQlRequest,
 ) {
-    val result = engine.execute(request.toInput(db))
+    val result = engine.execute(request.toInput(db, call.appPrincipal))
     val events: Publisher<ExecutionResult>? = result.getData()
     if (events == null) { // bad query, send the errors back
         sendJson(

@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.json.JsonMapper
 import com.fasterxml.jackson.module.kotlin.KotlinFeature
 import com.fasterxml.jackson.module.kotlin.KotlinModule
+import com.g7.auth.AppPrincipal
+import com.g7.auth.appPrincipal
 import com.g7.category.categories
 import com.g7.chat.MessageBus
 import com.g7.chat.conversation
@@ -29,10 +31,8 @@ import com.g7.listing.editListings
 import com.g7.listing.findListings
 import com.g7.listing.listingHistory
 import com.g7.listing.searchListings
-import com.g7.user.NewUser
 import com.g7.user.ProfileEdit
 import com.g7.user.UserProfile
-import com.g7.user.createUsers
 import com.g7.user.editProfiles
 import com.g7.user.findUsers
 import graphql.ErrorClassification
@@ -78,6 +78,8 @@ private const val MAX_LIMIT = 100
 private const val USERS = "users"
 private const val LISTINGS = "listings"
 
+private object Unauthenticated
+
 private val log = LoggerFactory.getLogger("graphql")
 
 internal val mapper: ObjectMapper =
@@ -85,8 +87,10 @@ internal val mapper: ObjectMapper =
         .registerModule(
             KotlinModule
                 .Builder()
-                .configure(KotlinFeature.NullIsSameAsDefault, true)
-                .build(),
+                .configure(
+                    KotlinFeature.NullIsSameAsDefault,
+                    true,
+                ).build(),
         ).configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 
 internal data class GraphQlRequest(
@@ -113,7 +117,7 @@ fun Application.graphQl(
                     ?: return@post call.respond(HttpStatusCode.BadRequest)
             val result =
                 withContext(Dispatchers.IO) {
-                    engine.execute(request.toInput(db))
+                    engine.execute(request.toInput(db, call.appPrincipal))
                 }
             call.respondText(
                 mapper.writeValueAsString(result.toSpecification()),
@@ -124,17 +128,26 @@ fun Application.graphQl(
 }
 
 private fun parse(body: String): GraphQlRequest? =
-    runCatching { mapper.readValue(body, GraphQlRequest::class.java) }
-        .getOrNull()
+    runCatching {
+        mapper.readValue(
+            body,
+            GraphQlRequest::class.java,
+        )
+    }.getOrNull()
 
-internal fun GraphQlRequest.toInput(db: DSLContext): ExecutionInput =
+internal fun GraphQlRequest.toInput(
+    db: DSLContext,
+    principal: AppPrincipal?,
+): ExecutionInput =
     ExecutionInput
         .newExecutionInput()
         .query(query)
         .operationName(operationName)
         .variables(variables.orEmpty())
         .dataLoaderRegistry(loaders(db))
-        .build()
+        .graphQLContext(
+            principal?.let { mapOf("principal" to it) } ?: emptyMap(),
+        ).build()
 
 private fun loaders(db: DSLContext): DataLoaderRegistry {
     val users =
@@ -165,8 +178,10 @@ private fun schema(
         checkNotNull(
             GraphQlRequest::class.java.getResource("/schema.graphqls"),
         ).readText()
-    return SchemaGenerator()
-        .makeExecutableSchema(SchemaParser().parse(sdl), wiring(db, bus))
+    return SchemaGenerator().makeExecutableSchema(
+        SchemaParser().parse(sdl),
+        wiring(db, bus),
+    )
 }
 
 private fun wiring(
@@ -187,7 +202,7 @@ private fun wiring(
         .build()
 
 private inline fun <reified E> byLiteral(): TypeRuntimeWiring.Builder
-        where E : Enum<E>, E : EnumType =
+    where E : Enum<E>, E : EnumType =
     newTypeWiring(E::class.java.simpleName).enumValues { literal ->
         enumValues<E>().first { it.literal == literal }
     }
@@ -197,13 +212,21 @@ private fun queries(
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
     type
-        .dataFetcher("user") { env -> env.user(env.id()) }
-        .dataFetcher("listing") { env -> env.listing(env.id()) }
+        .dataFetcher("user") { env ->
+            val principal = env.principal()
+            val id = env.id()
+            require(id == principal.userId) { "Forbidden" }
+            env.user(id)
+        }.dataFetcher("listing") { env -> env.listing(env.id()) }
         .dataFetcher("searchListings") { env ->
             val filter = env.input(SearchFilter::class.java, "filter")
             db.searchListings(filter.capped())
-        }.dataFetcher("listingHistory") { env -> db.listingHistory(env.id()) }
-        .dataFetcher("categories") { db.categories() }
+        }.dataFetcher("listingHistory") { env ->
+            val principal = env.principal()
+            val listing = db.findListings(listOf(env.id())).singleOrNull()
+            require(listing?.sellerId == principal.userId) { "Forbidden" }
+            db.listingHistory(env.id())
+        }.dataFetcher("categories") { db.categories() }
         .dataFetcher(
             "conversations",
         ) { env -> db.conversationsFor(env.uuid("userId")) }
@@ -215,14 +238,21 @@ private fun mutations(
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
     type
-        .dataFetcher("createUser") { env ->
-            db.createUser(env.input(NewUser::class.java))
-        }.dataFetcher("editProfile") { env ->
-            db.editProfile(env.input(ProfileEdit::class.java))
+        .dataFetcher("editProfile") { env ->
+            val principal = env.principal()
+            val input = env.input(ProfileEdit::class.java)
+            require(input.userId == principal.userId) { "Forbidden" }
+            db.editProfile(input)
         }.dataFetcher("createListing") { env ->
-            db.createListing(env.input(NewListing::class.java))
+            val principal = env.principal()
+            val input = env.input(NewListing::class.java)
+            require(input.sellerId == principal.userId) { "Forbidden" }
+            db.createListing(input)
         }.dataFetcher("editListing") { env ->
-            db.editListing(env.input(ListingEdit::class.java))
+            val principal = env.principal()
+            val input = env.input(ListingEdit::class.java)
+            require(input.sellerId == principal.userId) { "Forbidden" }
+            db.editListing(input)
         }.dataFetcher("startConversation") { env ->
             val id =
                 db.startConversation(
@@ -253,6 +283,15 @@ private fun subscriptions(
                 val c = db.conversation(msg.conversationId)
                 c != null && (c.buyerId == userId || c.sellerId == userId)
             }.asPublisher()
+    }
+
+private fun DataFetchingEnvironment.principal(): AppPrincipal =
+    when (
+        val principal =
+            graphQlContext.getOrDefault<Any>("principal", Unauthenticated)
+    ) {
+        is AppPrincipal -> principal
+        else -> error("Unauthenticated")
     }
 
 private fun nestedSeller(
@@ -316,11 +355,6 @@ private fun SearchFilter.capped() =
         limit = limit.coerceIn(1, MAX_LIMIT),
         offset = offset.coerceAtLeast(0),
     )
-
-private fun DSLContext.createUser(user: NewUser): UserProfile {
-    createUsers(listOf(user))
-    return findUsers(listOf(user.id)).single()
-}
 
 private fun DSLContext.editProfile(edit: ProfileEdit): UserProfile {
     editProfiles(listOf(edit))

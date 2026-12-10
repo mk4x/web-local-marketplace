@@ -9,6 +9,7 @@ buildscript {
 
 plugins {
     kotlin("jvm") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
     id("io.ktor.plugin") version "3.6.2"
@@ -37,6 +38,16 @@ dependencies {
     implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.0")
     implementation("com.graphql-java:graphql-java:26.2")
+    implementation("io.ktor:ktor-server-auth")
+    implementation("io.ktor:ktor-server-sessions")
+    implementation("io.ktor:ktor-client-cio")
+    implementation("io.ktor:ktor-client-content-negotiation")
+    implementation("io.ktor:ktor-serialization-jackson")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("ch.qos.logback:logback-classic:1.5.37")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.22.4")
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.22.4")
+    implementation("com.graphql-java:graphql-java:26.1")
 
     // Database and migrations
     implementation("org.flywaydb:flyway-core:13.13.0")

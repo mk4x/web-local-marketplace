@@ -8,7 +8,8 @@ import {
   sendMessage,
   subscribeMessages,
 } from '../api/chat'
-import { ME } from '../me'
+import { useQuery } from '@tanstack/react-query'
+import { getCurrentUser } from '../api/auth'
 
 export default function ChatWidget() {
   const [open, setOpen] = useState(false)
@@ -16,10 +17,16 @@ export default function ChatWidget() {
   const [current, setCurrent] = useState<Conversation>()
   const [messages, setMessages] = useState<Message[]>([])
   const [text, setText] = useState('')
+  // logged in user, same query as App so it's cached
+  const { data: user } = useQuery({
+    queryKey: ['current-user'],
+    queryFn: getCurrentUser,
+  })
+  const ME = user?.id ?? ''
 
   useEffect(() => {
-    getConversations(ME).then(setConversations)
-  }, [])
+    if (ME) getConversations(ME).then(setConversations)
+  }, [ME])
 
   useEffect(() => {
     if (current) getMessages(current.id).then(setMessages)
@@ -27,11 +34,14 @@ export default function ChatWidget() {
 
   // new message: reload the list, and add it if that chat is open
   useEffect(() => {
+    if (!ME) return
     return subscribeMessages(ME, (m) => {
       getConversations(ME).then(setConversations)
       if (m.conversationId === current?.id) setMessages((old) => [...old, m])
     })
-  }, [current])
+  }, [current, ME])
+
+  if (!ME) return null // not logged in, no chat
 
   if (!open) {
     return (

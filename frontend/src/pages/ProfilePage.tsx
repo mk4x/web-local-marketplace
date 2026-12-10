@@ -1,12 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { editProfile, getUser } from '../api/users'
-import { ME } from '../me'
 import { useEffect, useState } from 'react'
+import { getCurrentUser } from '../api/auth'
+import { editProfile, getUser } from '../api/users'
+
+function ProfileSkeleton() {
+  return (
+    <div
+      className="mx-auto flex max-w-2xl animate-pulse flex-col gap-4"
+      aria-busy="true"
+      aria-label="Loading profile"
+    >
+      <div className="flex items-center justify-between">
+        <div className="h-7 w-40 rounded bg-gray-200" />
+        <div className="h-32 w-32 rounded bg-gray-200" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <div className="h-5 w-12 rounded bg-gray-200" />
+        <div className="h-24 w-full rounded bg-gray-200" />
+      </div>
+      <div className="h-12 w-20 rounded bg-gray-200" />
+    </div>
+  )
+}
 
 export default function ProfilePage() {
+  const { data: currentUser, isPending: isCurrentUserPending } = useQuery({
+    queryKey: ['current-user'],
+    queryFn: getCurrentUser,
+  })
+  const userId = currentUser?.id ?? ''
   const { data, isPending, error } = useQuery({
-    queryKey: ['user', ME],
-    queryFn: () => getUser(ME),
+    queryKey: ['user', userId],
+    queryFn: () => getUser(userId),
+    enabled: Boolean(userId),
   })
   // should not really be able to change anything else or picture
   const queryClient = useQueryClient()
@@ -22,14 +48,27 @@ export default function ProfilePage() {
   const save = useMutation({
     mutationFn: () =>
       editProfile({
-        userId: ME,
+        userId,
         expectedVersion: data!.version,
         bio: form.bio,
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['user', ME] }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['user', userId] }),
   })
 
-  if (isPending) return <p>Loading...</p>
+  if (isCurrentUserPending) return <ProfileSkeleton />
+  if (!currentUser) {
+    return (
+      <p>
+        Please{' '}
+        <a href="/auth/login" className="text-blue-600">
+          log in with Google
+        </a>{' '}
+        to view your profile.
+      </p>
+    )
+  }
+  if (isPending) return <ProfileSkeleton />
   if (error) return <p>{error.message}</p>
   if (!data) return <p>User not found</p>
 

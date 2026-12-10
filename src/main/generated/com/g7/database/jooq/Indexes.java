@@ -9,6 +9,7 @@ import com.g7.database.jooq.tables.FlywaySchemaHistory;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
 import com.g7.database.jooq.tables.Messages;
+import com.g7.database.jooq.tables.OauthIdentities;
 import com.g7.database.jooq.tables.Users;
 
 import org.jooq.Index;
@@ -39,5 +40,6 @@ public class Indexes {
     public static final Index LISTINGS_CURRENT_VISIBLE_IDX = Internal.createIndex(DSL.name("listings_current_visible_idx"), ListingsCurrent.LISTINGS_CURRENT, new OrderField[] { ListingsCurrent.LISTINGS_CURRENT.VISIBLE_DURING }, false);
     public static final Index LISTINGS_SELLER_IDX = Internal.createIndex(DSL.name("listings_seller_idx"), Listings.LISTINGS, new OrderField[] { Listings.LISTINGS.SELLER_ID }, false);
     public static final Index MESSAGES_CONVERSATION_ID_CREATED_AT_IDX = Internal.createIndex(DSL.name("messages_conversation_id_created_at_idx"), Messages.MESSAGES, new OrderField[] { Messages.MESSAGES.CONVERSATION_ID, Messages.MESSAGES.CREATED_AT.desc() }, false);
+    public static final Index OAUTH_IDENTITIES_USER_IDX = Internal.createIndex(DSL.name("oauth_identities_user_idx"), OauthIdentities.OAUTH_IDENTITIES, new OrderField[] { OauthIdentities.OAUTH_IDENTITIES.USER_ID }, false);
     public static final Index USERS_CURRENT_EMAIL_KEY = Internal.createIndex(DSL.name("users_current_email_key"), Users.USERS, new OrderField[] { Users.USERS.CURRENT_EMAIL }, true);
 }

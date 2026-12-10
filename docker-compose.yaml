@@ -4,6 +4,10 @@ services:
     ports:
       - "8080:8080"
     environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:5173}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
       PORT: 8080
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
       DB_USER: ${POSTGRES_USER:-app}

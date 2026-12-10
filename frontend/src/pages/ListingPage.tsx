@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getListing } from '../api/listings'
 import { useState } from 'react'
 import { startConversation } from '../api/chat'
-import { ME } from '../me'
+import { getCurrentUser } from '../api/auth'
 
 export default function ListingPage() {
   const { id } = useParams()
@@ -15,6 +15,11 @@ export default function ListingPage() {
 
   const [text, setText] = useState('')
   const [sent, setSent] = useState(false)
+  const { data: user } = useQuery({
+    queryKey: ['current-user'],
+    queryFn: getCurrentUser,
+  })
+  const ME = user?.id
 
   if (isPending) return <p>Loading...</p>
   if (error) return <p>{error.message}</p>
@@ -41,7 +46,7 @@ export default function ListingPage() {
       <p>{data.description || 'No description'}</p>
       <p className="text-sm text-gray-600">Sold by {data.sellerName}</p>
 
-      {data.sellerId !== ME && (
+      {ME && data.sellerId !== ME && (
         <form
           className="flex gap-2"
           onSubmit={async (e) => {

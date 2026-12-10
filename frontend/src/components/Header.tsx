@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import type { CurrentUser } from '../api/auth'
 
-type Props = { onSearch: (text: string) => void }
+type Props = { onSearch: (text: string) => void; user: CurrentUser | null }
 
 const buttonClass = 'rounded bg-blue-300 px-3 py-2'
 
-//  TODO: add login with a little image of profile picture if logged in to go to profile
-
-export default function Header({ onSearch }: Props) {
+export default function Header({ onSearch, user }: Props) {
   // whats typed right now, app only gets it on submit
   const [text, setText] = useState('')
   const navigate = useNavigate()
@@ -37,9 +36,15 @@ export default function Header({ onSearch }: Props) {
       <Link to="/sell" className={buttonClass}>
         Sell
       </Link>
-      <Link to="/profile" className={buttonClass}>
-        Me
-      </Link>
+      {user ? (
+        <Link to="/profile" className={buttonClass}>
+          {user.displayName}
+        </Link>
+      ) : (
+        <a href="/auth/login" className={buttonClass}>
+          Log in with Google
+        </a>
+      )}
     </header>
   )
 }

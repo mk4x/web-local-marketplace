@@ -1,5 +1,4 @@
 import { request } from 'graphql-request'
-import { ME } from '../me'
 
 // gql-request needs a full url, a relative one throws
 const url = window.location.origin + '/graphql'
@@ -81,7 +80,7 @@ export async function searchListings(text: string, filters: Filters) {
   return data.searchListings
 }
 
-export async function createListing(input: NewListing) {
+export async function createListing(input: NewListing, sellerId: string) {
   const data = await request<{ createListing: { id: string } }>(
     url,
     `mutation ($input: NewListingInput!) {
@@ -91,7 +90,7 @@ export async function createListing(input: NewListing) {
       input: {
         ...input,
         price: input.price || null,
-        sellerId: ME,
+        sellerId,
         lon: 10.39,
         lat: 55.4,
         city: 'Odense',

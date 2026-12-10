@@ -15,6 +15,7 @@ import com.g7.database.jooq.tables.ListingVersions;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
 import com.g7.database.jooq.tables.Messages;
+import com.g7.database.jooq.tables.OauthIdentities;
 import com.g7.database.jooq.tables.PostgisSrs;
 import com.g7.database.jooq.tables.PostgisSrsAll;
 import com.g7.database.jooq.tables.PostgisSrsCodes;
@@ -105,6 +106,11 @@ public class Tables {
      * The table <code>public.messages</code>.
      */
     public static final Messages MESSAGES = Messages.MESSAGES;
+
+    /**
+     * The table <code>public.oauth_identities</code>.
+     */
+    public static final OauthIdentities OAUTH_IDENTITIES = OauthIdentities.OAUTH_IDENTITIES;
 
     /**
      * The table <code>public.postgis_srs</code>.

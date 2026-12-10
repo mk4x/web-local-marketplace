@@ -15,6 +15,7 @@ import com.g7.database.jooq.tables.ListingVersions;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
 import com.g7.database.jooq.tables.Messages;
+import com.g7.database.jooq.tables.OauthIdentities;
 import com.g7.database.jooq.tables.PostgisSrs;
 import com.g7.database.jooq.tables.PostgisSrsAll;
 import com.g7.database.jooq.tables.PostgisSrsCodes;
@@ -126,6 +127,11 @@ public class Public extends SchemaImpl {
      * The table <code>public.messages</code>.
      */
     public final Messages MESSAGES = Messages.MESSAGES;
+
+    /**
+     * The table <code>public.oauth_identities</code>.
+     */
+    public final OauthIdentities OAUTH_IDENTITIES = OauthIdentities.OAUTH_IDENTITIES;
 
     /**
      * The table <code>public.postgis_srs</code>.
@@ -825,6 +831,7 @@ public class Public extends SchemaImpl {
             Listings.LISTINGS,
             ListingsCurrent.LISTINGS_CURRENT,
             Messages.MESSAGES,
+            OauthIdentities.OAUTH_IDENTITIES,
             PostgisSrs.POSTGIS_SRS,
             PostgisSrsAll.POSTGIS_SRS_ALL,
             PostgisSrsCodes.POSTGIS_SRS_CODES,
