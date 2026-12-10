@@ -30,6 +30,7 @@ data class ProfileEdit(
     val phone: String? = null,
     val bio: String? = null,
     val avatarUrl: String? = null,
+    val removeAvatar: Boolean = false,
     val email: String? = null,
     val password: String? = null,
 )
@@ -100,7 +101,8 @@ with r as (
         display_name text,
         phone text,
         bio text,
-        avatar_url text
+        avatar_url text,
+        remove_avatar boolean
     )
 ), cur as (
     select v.*
@@ -136,7 +138,9 @@ with r as (
         coalesce(r.display_name, cur.display_name),
         coalesce(r.phone, cur.phone),
         coalesce(r.bio, cur.bio),
-        coalesce(r.avatar_url, cur.avatar_url),
+        case when r.remove_avatar then null
+            else coalesce(r.avatar_url, cur.avatar_url)
+        end,
         cur.locale,
         cur.home_location,
         cur.is_deleted
@@ -200,6 +204,7 @@ private fun ProfileEdit.toRow() =
         USER_VERSIONS.PHONE.arg(phone),
         USER_VERSIONS.BIO.arg(bio),
         "avatar_url" to avatarUrl,
+        "remove_avatar" to removeAvatar,
     ).also {
         require(avatarUrl == null || AVATAR_PATH.matches(avatarUrl)) {
             "Invalid avatar path: $avatarUrl"

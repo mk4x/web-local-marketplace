@@ -93,6 +93,7 @@ input ProfileEditInput {
   phone: String
   bio: String
   avatarUrl: String
+  removeAvatar: Boolean
   email: String
   password: String
 }
