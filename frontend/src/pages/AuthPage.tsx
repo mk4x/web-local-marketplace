@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { SubmitEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Alert, Button, Stack, TextField, Typography } from '@mui/material'
 import { authenticate } from '../api/auth'
@@ -21,7 +21,7 @@ export default function AuthPage() {
       next.email = 'Enter a valid email address.'
     if (!username) next.username = 'Username is required.'
     else if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{2,31}$/.test(username))
-      next.username = 'Use 3–32 letters, numbers, underscores, dots or hyphens.'
+      next.username = 'Use 3-32 letters, numbers, underscores, dots or hyphens.'
     if (!password) next.password = 'Password is required.'
     else if (register && password.length < 8)
       next.password = 'Password is too short (minimum 8 characters).'
@@ -29,7 +29,7 @@ export default function AuthPage() {
     return Object.keys(next).length === 0
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     if (!validate(form)) return

@@ -5,11 +5,14 @@ import {
   Avatar,
   Box,
   Button,
+  IconButton,
   Paper,
   Stack,
+  Skeleton,
   TextField,
   Typography,
 } from '@mui/material'
+import CloseIcon from '@mui/icons-material/Close'
 import type { CurrentUser } from '../api/auth'
 import { editProfile } from '../api/users'
 import { uploadImages } from '../api/listings'
@@ -28,6 +31,7 @@ export default function ProfilePage({
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? '')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
+  const [removeAvatar, setRemoveAvatar] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -40,6 +44,7 @@ export default function ProfilePage({
       password: '',
     })
     setAvatarUrl(user.avatarUrl ?? '')
+    setRemoveAvatar(false)
   }, [user])
   useEffect(
     () => () => {
@@ -49,7 +54,11 @@ export default function ProfilePage({
   )
   if (user === undefined)
     return (
-      <Typography sx={{ textAlign: 'center' }}>Loading profile…</Typography>
+      <Stack spacing={2}>
+        <Skeleton variant="rounded" animation="wave" height={100} />
+        <Skeleton variant="rounded" animation="wave" height={56} />
+        <Skeleton variant="rounded" animation="wave" height={120} />
+      </Stack>
     )
   if (user === null) return <Navigate to="/login" replace />
 
@@ -70,6 +79,7 @@ export default function ProfilePage({
           ? {}
           : { email: form.email.trim(), password: form.password || undefined }),
         ...(paths[0] ? { avatarUrl: paths[0] } : {}),
+        ...(removeAvatar ? { removeAvatar: true } : {}),
       })
       if (updated?.avatarUrl) setAvatarUrl(updated.avatarUrl)
       setMessage('Profile updated successfully.')
@@ -118,12 +128,14 @@ export default function ProfilePage({
       URL.revokeObjectURL(objectUrl)
       if (image.width > 4096 || image.height > 4096) {
         setError(
-          `Profile pictures must be 4096 × 4096 pixels or smaller. This image is ${image.width} × ${image.height}.`,
+          `Profile pictures must be 4096 x 4096 pixels or smaller. ` +
+            `This image is ${image.width} x ${image.height}.`,
         )
         return
       }
       setSelectedFile(file)
       setPreviewUrl(URL.createObjectURL(file))
+      setRemoveAvatar(false)
     }
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl)
@@ -147,19 +159,43 @@ export default function ProfilePage({
         </div>
         <Stack spacing={1.5}>
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-            <Avatar
-              src={
-                previewUrl ||
-                (avatarUrl
-                  ? avatarUrl.startsWith('http')
-                    ? avatarUrl
-                    : `/images/${avatarUrl}`
-                  : undefined)
-              }
-              sx={{ width: 72, height: 72 }}
-            />
+            <Box sx={{ position: 'relative', display: 'inline-flex' }}>
+              <Avatar
+                src={
+                  previewUrl ||
+                  (avatarUrl
+                    ? avatarUrl.startsWith('http')
+                      ? avatarUrl
+                      : `/images/${avatarUrl}`
+                    : undefined)
+                }
+                sx={{ width: 72, height: 72 }}
+              />
+              {(previewUrl || avatarUrl) && (
+                <IconButton
+                  aria-label="Remove selected profile picture"
+                  onClick={() => {
+                    setSelectedFile(null)
+                    setPreviewUrl('')
+                    setAvatarUrl('')
+                    setRemoveAvatar(true)
+                  }}
+                  size="small"
+                  sx={{
+                    position: 'absolute',
+                    top: -10,
+                    right: -10,
+                    color: 'error.main',
+                    bgcolor: 'background.paper',
+                    '&:hover': { bgcolor: 'error.50' },
+                  }}
+                >
+                  <CloseIcon fontSize="small" />
+                </IconButton>
+              )}
+            </Box>
             <Typography color="text.secondary">
-              JPEG or PNG, up to 12 MB and 4096 × 4096 pixels.
+              JPEG or PNG, up to 12 MB and 4096 x 4096 pixels.
             </Typography>
           </Stack>
           <Box

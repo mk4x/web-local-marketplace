@@ -21,7 +21,9 @@ export async function editProfile(input: ProfileEdit) {
   }
   const data = await client.request<{ editProfile: UserDetail | null }>(
     `mutation ($input: ProfileEditInput!) {
-      editProfile(input: $input) { id version email displayName phone bio avatarUrl }
+      editProfile(input: $input) {
+        id version email displayName phone bio avatarUrl
+      }
     }`,
     { input },
   )
@@ -45,6 +47,7 @@ export type ProfileEdit = {
   phone?: string
   bio?: string
   avatarUrl?: string
+  removeAvatar?: boolean
   email?: string
   password?: string
 }

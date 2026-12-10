@@ -7,9 +7,9 @@ export async function getListing(id: string) {
   const data = await request<{ listing: ListingDetail | null }>(
     url,
     `query ($id: ID!) {
-    listing(id: $id) {
+      listing(id: $id) {
       id sellerId sellerName version title description
-      category kind status price imageUrls
+      category kind status price imageUrls lon lat
     }
   }`,
     { id },
@@ -27,6 +27,7 @@ export async function getCategories() {
 export type Listing = {
   id: string
   title: string
+  kind: string
   price: string | null
   distanceM: number
   thumbnail: string | null
@@ -45,6 +46,8 @@ export type ListingDetail = {
   status: string
   price: string | null
   imageUrls: string[]
+  lon: number | null
+  lat: number | null
 }
 
 export type NewListing = {
@@ -54,29 +57,42 @@ export type NewListing = {
   kind: string
   price: string
   imageUrls?: string[]
+  lon: number
+  lat: number
+  city: string
 }
 
 export type Filters = {
-  kind: string
-  category: string
+  kinds: string[]
+  categories: string[]
+  minPrice: string
   maxPrice: string
+  sort: 'relevance' | 'newest' | 'distance' | 'price_asc' | 'price_desc'
 }
 
-export async function searchListings(text: string, filters: Filters) {
+export async function searchListings(
+  text: string,
+  filters: Filters,
+  location = { lon: 10.39, lat: 55.4 },
+) {
   const data = await request<{ searchListings: Listing[] }>(
     url,
     `query ($filter: SearchFilterInput!) {
-      searchListings(filter: $filter) { id title price distanceM thumbnail }
+      searchListings(filter: $filter) {
+        id title kind price distanceM thumbnail
+      }
     }`,
     {
       filter: {
-        lon: 10.39,
-        lat: 55.4,
+        lon: location.lon,
+        lat: location.lat,
         text: text || null,
         limit: 50,
-        kind: filters.kind || null,
-        category: filters.category || null,
+        kinds: filters.kinds.length ? filters.kinds : null,
+        categories: filters.categories.length ? filters.categories : null,
+        minPrice: filters.minPrice || null,
         maxPrice: filters.maxPrice || null,
+        sort: filters.sort,
       },
     },
   )
@@ -95,9 +111,9 @@ export async function createListing(input: NewListing, sellerId: string) {
         imageUrls: input.imageUrls ?? [],
         price: input.price || null,
         sellerId,
-        lon: 10.39,
-        lat: 55.4,
-        city: 'Odense',
+        city: input.city,
+        lon: input.lon,
+        lat: input.lat,
       },
     },
   )
