@@ -1,156 +1,100 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { getCurrentUser } from '../api/auth'
-import { editProfile, getUser } from '../api/users'
+import { useEffect, useState } from 'react'
+import { Navigate } from 'react-router'
+import { Alert, Avatar, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material'
+import type { CurrentUser } from '../api/auth'
+import { editProfile } from '../api/users'
 import { uploadImages } from '../api/listings'
 
-function ProfileSkeleton() {
-  return (
-    <div
-      className="mx-auto flex max-w-2xl animate-pulse flex-col gap-4"
-      aria-busy="true"
-      aria-label="Loading profile"
-    >
-      <div className="flex items-center justify-between">
-        <div className="h-7 w-40 rounded bg-gray-200" />
-        <div className="h-32 w-32 rounded bg-gray-200" />
-      </div>
-      <div className="flex flex-col gap-2">
-        <div className="h-5 w-12 rounded bg-gray-200" />
-        <div className="h-24 w-full rounded bg-gray-200" />
-      </div>
-      <div className="h-12 w-20 rounded bg-gray-200" />
-    </div>
-  )
-}
+export default function ProfilePage({ user }: { user: CurrentUser | null | undefined }) {
+  const [form, setForm] = useState({ email: user?.email ?? '', displayName: user?.displayName ?? '', bio: user?.bio ?? '', password: '' })
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? '')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [isDragging, setIsDragging] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!user) return
+    setForm({ email: user.email, displayName: user.displayName, bio: user.bio ?? '', password: '' })
+    setAvatarUrl(user.avatarUrl ?? '')
+  }, [user])
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+  }, [previewUrl])
+  if (user === undefined) return <Typography sx={{ textAlign: 'center' }}>Loading profile…</Typography>
+  if (user === null) return <Navigate to="/login" replace />
 
-export default function ProfilePage() {
-  const { data: currentUser, isPending: isCurrentUserPending } = useQuery({
-    queryKey: ['current-user'],
-    queryFn: getCurrentUser,
-  })
-  const userId = currentUser?.id ?? ''
-  const { data, isPending, error } = useQuery({
-    queryKey: ['user', userId],
-    queryFn: () => getUser(userId),
-    enabled: Boolean(userId),
-  })
-
-  const queryClient = useQueryClient()
-
-  const [bio, setBio] = useState<string | null>(null)
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
-
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
-
-  const currentBio = bio ?? data?.bio ?? ''
-  const currentAvatarUrl = avatarUrl ?? data?.avatarUrl ?? undefined
-
-  const save = useMutation({
-    mutationFn: () =>
-      editProfile({
-        userId,
-        expectedVersion: data!.version,
-        bio: currentBio,
-        avatarUrl: currentAvatarUrl,
-      }),
-    onSuccess: (updatedUser) => {
-      queryClient.setQueryData(['user', userId], updatedUser)
-      setBio(null)
-      setAvatarUrl(null)
-    },
-  })
-
-  async function onPickAvatar(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-
-    if (!file) return
-
-    setUploading(true)
-    setUploadError(null)
-
+  async function save() {
+    if (!user) return
+    setError(''); setMessage('')
     try {
-      const [key] = await uploadImages('avatars', [file])
-      setAvatarUrl(key)
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Upload failed')
-    } finally {
-      setUploading(false)
+      const paths = selectedFile ? await uploadImages('avatars', [selectedFile]) : []
+      const updated = await editProfile({ userId: user.id, expectedVersion: user.version, displayName: form.displayName.trim(), bio: form.bio, ...(user.isGoogleUser ? {} : { email: form.email.trim(), password: form.password || undefined }), ...(paths[0] ? { avatarUrl: paths[0] } : {}) })
+      if (updated?.avatarUrl) setAvatarUrl(updated.avatarUrl)
+      setMessage('Profile updated successfully.')
+      window.location.reload()
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not update your profile.') }
+  }
+
+  async function chooseFile(file: File | undefined) {
+    if (!file) return
+    setError('')
+    const maxBytes = 12 * 1024 * 1024
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      setError('Profile pictures must be a JPEG or PNG image.')
+      return
     }
+    if (file.size > maxBytes) {
+      setError('Profile pictures must be 12 MB or smaller.')
+      return
+    }
+    const header = new Uint8Array(await file.slice(0, 4).arrayBuffer())
+    const isPng = header.length === 4 && header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47
+    const isJpeg = header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff
+    if ((file.type === 'image/png' && !isPng) || (file.type === 'image/jpeg' && !isJpeg)) {
+      setError('This file is not a valid JPEG or PNG image.')
+      return
+    }
+    const objectUrl = URL.createObjectURL(file)
+    const image = new Image()
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl)
+      if (image.width > 4096 || image.height > 4096) {
+        setError(`Profile pictures must be 4096 × 4096 pixels or smaller. This image is ${image.width} × ${image.height}.`)
+        return
+      }
+      setSelectedFile(file)
+      setPreviewUrl(URL.createObjectURL(file))
+    }
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      setError('We could not read this image. Please choose a valid JPEG or PNG file.')
+    }
+    image.src = objectUrl
   }
 
-  const avatarSrc = currentAvatarUrl
-    ? `/images/${currentAvatarUrl}`
-    : '/default_pfp.jpg'
-
-  if (isCurrentUserPending) return <ProfileSkeleton />
-  if (!currentUser) {
-    return (
-      <p>
-        Please{' '}
-        <a href="/auth/login" className="text-blue-600">
-          log in with Google
-        </a>{' '}
-        to view your profile.
-      </p>
-    )
-  }
-  if (isPending) return <ProfileSkeleton />
-  if (error) return <p>{error.message}</p>
-  if (!data) return <p>User not found</p>
-
-  return (
-    <div className="mx-auto max-w-2xl flex flex-col gap-4">
-      <div className="flex items-center gap-4">
-        <h1 className="text-xl">{data.displayName}</h1>
-        <img
-          src={avatarSrc}
-          alt=""
-          className="h-32 w-32 rounded object-cover"
-        />
-      </div>
-
-      <div className="flex flex-col items-start gap-2">
-        <label className="cursor-pointer rounded border px-3 py-2 text-sm">
-          {uploading ? 'Uploading…' : 'Change picture'}
-          <input
-            type="file"
-            accept="image/png,image/jpeg"
-            className="hidden"
-            onChange={onPickAvatar}
-            disabled={uploading || save.isPending}
-          />
-        </label>
-        {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
-      </div>
-
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          save.mutate()
-        }}
+  return <Paper sx={{ maxWidth: 640, mx: 'auto', p: { xs: 3, sm: 5 } }}><Stack spacing={3}>
+    <div><Typography variant="h4" component="h1">Edit profile</Typography><Typography color="text.secondary">Keep your marketplace profile up to date.</Typography></div>
+    <Stack spacing={1.5}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+        <Avatar src={previewUrl || (avatarUrl ? (avatarUrl.startsWith('http') ? avatarUrl : `/images/${avatarUrl}`) : undefined)} sx={{ width: 72, height: 72 }} />
+        <Typography color="text.secondary">JPEG or PNG, up to 12 MB and 4096 × 4096 pixels.</Typography>
+      </Stack>
+      <Box
+        onDragOver={(event) => { event.preventDefault(); setIsDragging(true) }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={(event) => { event.preventDefault(); setIsDragging(false); void chooseFile(event.dataTransfer.files[0]) }}
+        sx={{ border: '2px dashed', borderColor: isDragging ? 'primary.main' : 'divider', borderRadius: 2, p: 2, textAlign: 'center', bgcolor: isDragging ? 'action.hover' : 'background.paper' }}
       >
-        <div className="flex-col flex">
-          <label htmlFor="bio">Bio</label>
-          <textarea
-            id="bio"
-            placeholder="Bio"
-            className="rounded border border-gray-300 px-3 py-2 w-xl"
-            value={currentBio}
-            onChange={(event) => setBio(event.target.value)}
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={save.isPending || uploading}
-          className="rounded bg-green-500 p-3 my-3 cursor-pointer"
-        >
-          {save.isPending ? 'Saving...' : 'Save'}
-        </button>
-      </form>
-    </div>
-  )
+        <Typography>Drag and drop a profile picture here</Typography>
+        <Button component="label" variant="outlined" sx={{ mt: 1 }}>Choose from your files<input hidden type="file" accept="image/jpeg,image/png" onChange={(event) => void chooseFile(event.target.files?.[0])} /></Button>
+      </Box>
+    </Stack>
+    <TextField label="Display name" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} required />
+    <TextField label="Bio" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} multiline minRows={4} slotProps={{ htmlInput: { maxLength: 2000 } }} helperText={`${form.bio.length}/2000`} />
+    <TextField label="Email" value={form.email} disabled={user.isGoogleUser} onChange={(e) => setForm({ ...form, email: e.target.value })} helperText={user.isGoogleUser ? 'Google manages your email address.' : undefined} />
+    <TextField label="New password" type="password" value={form.password} disabled={user.isGoogleUser} onChange={(e) => setForm({ ...form, password: e.target.value })} helperText={user.isGoogleUser ? 'Google accounts do not use a local password.' : 'Leave blank to keep your current password.'} />
+    {error && <Alert severity="error">{error}</Alert>}{message && <Alert severity="success">{message}</Alert>}
+    <Button variant="contained" size="large" onClick={save}>Save changes</Button>
+  </Stack></Paper>
 }

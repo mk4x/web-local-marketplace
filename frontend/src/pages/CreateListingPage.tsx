@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import type { CurrentUser } from '../api/auth'
 import { createListing, getCategories, uploadImages } from '../api/listings'
@@ -31,9 +31,9 @@ export default function CreateListingPage({
     return (
       <p>
         Please{' '}
-        <a href="/auth/login" className="text-blue-600">
-          log in with Google
-        </a>{' '}
+        <Link to="/login" className="text-blue-600">
+          log in or register
+        </Link>{' '}
         to sell an item.
       </p>
     )

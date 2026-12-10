@@ -30,6 +30,8 @@ data class ProfileEdit(
     val phone: String? = null,
     val bio: String? = null,
     val avatarUrl: String? = null,
+    val email: String? = null,
+    val password: String? = null,
 )
 
 data class UserProfile(
@@ -94,6 +96,7 @@ with r as (
     select * from jsonb_to_recordset(cast(? as jsonb)) as r(
         id uuid,
         version bigint,
+        email text,
         display_name text,
         phone text,
         bio text,
@@ -129,7 +132,7 @@ with r as (
         cur.version + 1,
         cur.version,
         cur.user_id,
-        cur.email,
+        coalesce(r.email, cur.email),
         coalesce(r.display_name, cur.display_name),
         coalesce(r.phone, cur.phone),
         coalesce(r.bio, cur.bio),
@@ -192,6 +195,7 @@ private fun ProfileEdit.toRow() =
     mapOf(
         USERS.ID.arg(userId),
         USER_VERSIONS.VERSION.arg(expectedVersion),
+        "email" to email,
         USER_VERSIONS.DISPLAY_NAME.arg(displayName),
         USER_VERSIONS.PHONE.arg(phone),
         USER_VERSIONS.BIO.arg(bio),

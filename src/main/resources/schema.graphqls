@@ -92,6 +92,8 @@ input ProfileEditInput {
   phone: String
   bio: String
   avatarUrl: String
+  email: String
+  password: String
 }
 
 input NewListingInput {
