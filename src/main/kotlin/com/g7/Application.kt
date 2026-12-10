@@ -7,6 +7,7 @@ import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.g7.auth.Login
 import com.g7.auth.Registration
 import com.g7.auth.Session
+import com.g7.auth.SessionTransportTransformerMessageAuthentication
 import com.g7.auth.appPrincipal
 import com.g7.auth.googleUser
 import com.g7.auth.isGoogleUser
@@ -22,7 +23,9 @@ import com.g7.user.UserProfile
 import com.g7.user.findUsers
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
-import io.ktor.http.*
+import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.jackson.jackson
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
@@ -56,7 +59,6 @@ import org.flywaydb.core.Flyway
 import org.jooq.DSLContext
 import org.postgresql.util.PSQLException
 import java.nio.file.Path
-import java.util.UUID
 
 private const val DEFAULT_PORT = 8080
 private val json =
@@ -95,7 +97,11 @@ private fun Application.configureSessions() {
             cookie.path = "/"
             cookie.secure = System.getenv("APP_ENV") == "production"
             cookie.extensions["SameSite"] = "Lax"
-            transform(SessionTransportTransformerMessageAuthentication(requireEnv("SESSION_SECRET").toByteArray()))
+            transform(
+                SessionTransportTransformerMessageAuthentication(
+                    requireEnv("SESSION_SECRET").toByteArray(),
+                ),
+            )
         }
     }
 }
@@ -125,7 +131,10 @@ private fun Application.configureAuthentication(port: Int) {
     }
 }
 
-private fun Application.configureRouting(db: DSLContext, imageStore: ImageStore) {
+private fun Application.configureRouting(
+    db: DSLContext,
+    imageStore: ImageStore,
+) {
     routing {
         images(imageStore)
         authRoutes(db)

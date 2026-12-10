@@ -95,9 +95,21 @@ export default function ProfilePage({
       return
     }
     const header = new Uint8Array(await file.slice(0, 4).arrayBuffer())
-    const isPng = header.length === 4 && header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47
-    const isJpeg = header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff
-    if ((file.type === 'image/png' && !isPng) || (file.type === 'image/jpeg' && !isJpeg)) {
+    const isPng =
+      header.length === 4 &&
+      header[0] === 0x89 &&
+      header[1] === 0x50 &&
+      header[2] === 0x4e &&
+      header[3] === 0x47
+    const isJpeg =
+      header.length >= 3 &&
+      header[0] === 0xff &&
+      header[1] === 0xd8 &&
+      header[2] === 0xff
+    if (
+      (file.type === 'image/png' && !isPng) ||
+      (file.type === 'image/jpeg' && !isJpeg)
+    ) {
       setError('This file is not a valid JPEG or PNG image.')
       return
     }
@@ -106,7 +118,9 @@ export default function ProfilePage({
     image.onload = () => {
       URL.revokeObjectURL(objectUrl)
       if (image.width > 4096 || image.height > 4096) {
-        setError(`Profile pictures must be 4096 × 4096 pixels or smaller. This image is ${image.width} × ${image.height}.`)
+        setError(
+          `Profile pictures must be 4096 × 4096 pixels or smaller. This image is ${image.width} × ${image.height}.`,
+        )
         return
       }
       setSelectedFile(file)
@@ -114,7 +128,9 @@ export default function ProfilePage({
     }
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl)
-      setError('We could not read this image. Please choose a valid JPEG or PNG file.')
+      setError(
+        'We could not read this image. Please choose a valid JPEG or PNG file.',
+      )
     }
     image.src = objectUrl
   }
