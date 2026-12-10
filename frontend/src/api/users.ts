@@ -7,7 +7,7 @@ export async function getUser(userId: string) {
     url,
     `query ($userId: ID!) {
     user(id: $userId) {
-      id version email displayName phone bio
+      id version email displayName phone bio avatarUrl
     }
   }`,
     { userId },
@@ -33,7 +33,7 @@ export type UserDetail = {
   displayName: string
   phone: string
   bio: string
-  // avatarUrl: string
+  avatarUrl: string
 }
 
 export type ProfileEdit = {
@@ -42,4 +42,5 @@ export type ProfileEdit = {
   displayName?: string
   phone?: string
   bio?: string
+  avatarUrl?: string
 }

@@ -17,6 +17,7 @@ type Listing {
   description: String!
   category: String!
   tags: [String!]!
+  imageUrls: [String!]!
   kind: ListingKind!
   status: ListingStatus!
   condition: ListingCondition
@@ -90,6 +91,7 @@ input ProfileEditInput {
   displayName: String
   phone: String
   bio: String
+  avatarUrl: String
 }
 
 input NewListingInput {
@@ -111,6 +113,7 @@ input NewListingInput {
   postalCode: String
   country: String
   visibleDays: Int
+  imageUrls: [String!]
 }
 
 input ListingEditInput {
@@ -124,6 +127,7 @@ input ListingEditInput {
   quantity: Int
   negotiable: Boolean
   status: ListingStatus
+  imageUrls: [String!]
 }
 
 input SearchFilterInput {

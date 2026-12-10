@@ -38,8 +38,20 @@ export default function ListingPage() {
         Back
       </Link>
 
-      {/* todo images*/}
-      <div className="h-64 rounded bg-gray-200" />
+      {data.imageUrls.length > 0 ? (
+        <div className="grid grid-cols-2 gap-4">
+          {data.imageUrls.map((url) => (
+            <img
+              key={url}
+              src={'/images/' + url}
+              alt={data.title}
+              className="h-64 w-full rounded object-contain bg-gray-100"
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="h-64 rounded bg-gray-200" />
+      )}
 
       <h1 className="text-2xl font-bold">{data.title}</h1>
       <p className="text-xl">{data.price ? data.price + ' kr' : 'Free'}</p>

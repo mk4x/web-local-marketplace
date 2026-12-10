@@ -20,7 +20,7 @@ export type Conversation = {
     id: string
     title: string
     price: string | null
-    imageUrls?: string[]
+    imageUrls: string[]
   }
   buyer: { id: string; displayName: string }
   seller: { id: string; displayName: string }
@@ -28,7 +28,7 @@ export type Conversation = {
 }
 
 const message = `id senderId conversationId body createdAt`
-const conversation = `id listing { id title price } buyer { id displayName } seller { id displayName } lastMessage { ${message} }`
+const conversation = `id listing { id title price imageUrls } buyer { id displayName } seller { id displayName } lastMessage { ${message} }`
 
 export async function getConversations(userId: string) {
   const data = await request<{ conversations: Conversation[] }>(

@@ -7,12 +7,16 @@ import com.g7.auth.googleUser
 import com.g7.auth.userForGoogle
 import com.g7.db.Database
 import com.g7.graphql.graphQl
+import com.g7.image.FileSystemImageStore
+import com.g7.image.ImageStore
+import com.g7.image.images
 import com.g7.user.findUsers
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.jackson.jackson
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
@@ -23,6 +27,7 @@ import io.ktor.server.auth.oauth
 import io.ktor.server.auth.principal
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -34,6 +39,7 @@ import io.ktor.server.sessions.sessions
 import io.ktor.server.sessions.set
 import org.flywaydb.core.Flyway
 import org.jooq.DSLContext
+import java.nio.file.Path
 
 private const val DEFAULT_PORT = 8080
 private val json = JsonMapper()
@@ -41,7 +47,8 @@ private val json = JsonMapper()
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: DEFAULT_PORT
     val database = Database()
-
+    val imageStore: ImageStore =
+        FileSystemImageStore(Path.of("images").toAbsolutePath().normalize())
     Flyway
         .configure()
         .dataSource(database.dataSource)
@@ -49,9 +56,12 @@ fun main() {
         .migrate()
 
     embeddedServer(Netty, port = port, host = "0.0.0.0") {
+        install(ContentNegotiation) {
+            jackson()
+        }
         configureSessions()
         configureAuthentication(port)
-        configureRouting(database.dsl)
+        configureRouting(database.dsl, imageStore)
     }.start(wait = true)
 }
 
@@ -96,8 +106,12 @@ private fun Application.configureAuthentication(port: Int) {
     }
 }
 
-private fun Application.configureRouting(db: DSLContext) {
+private fun Application.configureRouting(
+    db: DSLContext,
+    imageStore: ImageStore,
+) {
     routing {
+        images(imageStore)
         get("/api/me") {
             val principal = call.appPrincipal
             if (principal == null) {

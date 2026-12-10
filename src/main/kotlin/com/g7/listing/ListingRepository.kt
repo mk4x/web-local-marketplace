@@ -22,6 +22,14 @@ import java.time.OffsetDateTime
 import java.util.UUID
 import kotlin.enums.enumEntries
 
+private val IMAGE_PATH = Regex("[a-z0-9_]{1,32}/[A-Za-z0-9._-]{1,128}")
+
+private fun requireValidImagePaths(urls: List<String>) {
+    urls.forEach { url ->
+        require(url.matches(IMAGE_PATH)) { "Invalid image path: $url" }
+    }
+}
+
 data class NewListing(
     val sellerId: UUID,
     val title: String,
@@ -33,6 +41,7 @@ data class NewListing(
     val currency: String = "dkk",
     val description: String = "",
     val tags: List<String> = emptyList(),
+    val imageUrls: List<String> = emptyList(),
     val kind: ListingKind = ListingKind.sale,
     val condition: ListingCondition? = null,
     val negotiable: Boolean = false,
@@ -80,6 +89,7 @@ data class Listing(
     val description: String,
     val category: CategoryPath,
     val tags: List<String>,
+    val imageUrls: List<String>,
     val kind: ListingKind,
     val status: ListingStatus,
     val condition: ListingCondition?,
@@ -134,6 +144,7 @@ with r as (
         description text,
         category category_path,
         tags text[],
+        image_urls text[],
         kind listing_kind,
         condition listing_condition,
         price numeric,
@@ -160,6 +171,7 @@ with r as (
         description,
         category,
         tags,
+        image_urls,
         kind,
         status,
         condition,
@@ -179,6 +191,7 @@ with r as (
         r.description,
         r.category,
         cast(r.tags as tag_list),
+        r.image_urls,
         r.kind,
         'active',
         r.condition,
@@ -364,6 +377,7 @@ select
     l.description,
     cast(l.category as text) as category,
     cast(l.tags as text[]) as tags,
+    cast(l.image_urls as text[]) as image_urls,
     cast(l.kind as text) as kind,
     cast(l.status as text) as status,
     cast(l.condition as text) as condition,
@@ -445,6 +459,7 @@ private val PRICE = column("price_amount", BigDecimal::class.java)
 private val CURRENCY = column("price_currency", String::class.java)
 private val STATUS = column("status", String::class.java)
 private val THUMBNAIL = column("thumbnail", String::class.java)
+private val IMAGE_URLS = column("image_urls", Array<String>::class.java)
 private val DISTANCE_M = column("distance_m", Double::class.javaObjectType)
 private val LON = column("lon", Double::class.javaObjectType)
 private val LAT = column("lat", Double::class.javaObjectType)
@@ -461,6 +476,7 @@ private fun NewListing.toRow() =
         LISTING_VERSIONS.PRICE_NEGOTIABLE.arg(negotiable),
         LISTING_VERSIONS.QUANTITY.arg(quantity),
         "tags" to tags,
+        "image_urls" to imageUrls,
         "delivery" to delivery.map { it.literal },
         "price" to price,
         "currency" to currency,
@@ -470,7 +486,9 @@ private fun NewListing.toRow() =
         "postal_code" to postalCode,
         "country" to country,
         "visible_days" to visibleDays,
-    )
+    ).also {
+        requireValidImagePaths(imageUrls)
+    }
 
 private fun SearchFilter.toRow() =
     mapOf(
@@ -511,6 +529,7 @@ private fun Record.toListing() =
         description = read(LISTINGS_CURRENT.DESCRIPTION),
         category = CategoryPath.parse(read(CATEGORY)),
         tags = read(TAGS).toList(),
+        imageUrls = read(IMAGE_URLS).toList(),
         kind = enumEntries<ListingKind>().first { it.literal == read(KIND) },
         status =
             enumEntries<ListingStatus>().first {

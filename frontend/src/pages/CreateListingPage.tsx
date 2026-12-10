@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { createListing, getCategories } from '../api/listings'
 import type { CurrentUser } from '../api/auth'
+import { createListing, getCategories, uploadImages } from '../api/listings'
 
 const inputClass = 'rounded border border-gray-300 px-3 py-2'
 const formClass = 'flex max-w-md flex-col gap-3'
@@ -19,6 +19,7 @@ export default function CreateListingPage({
     kind: 'sale',
     price: '',
   })
+  const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const { data: categories } = useQuery({
@@ -45,7 +46,9 @@ export default function CreateListingPage({
         onSubmit={async (event) => {
           event.preventDefault()
           try {
-            const id = await createListing(form, user.id)
+            const imageUrls =
+              files.length > 0 ? await uploadImages('listings', files) : []
+            const id = await createListing({ ...form, imageUrls }, user.id)
             navigate(`/listings/${id}`)
           } catch (e) {
             setError((e as Error).message)
@@ -100,6 +103,13 @@ export default function CreateListingPage({
           className={inputClass}
           value={form.price}
           onChange={(event) => setForm({ ...form, price: event.target.value })}
+        />
+
+        <input
+          type="file"
+          accept="image/jpeg,image/png"
+          multiple
+          onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
         />
 
         <button type="submit" className="rounded bg-blue-300 px-3 py-2">
