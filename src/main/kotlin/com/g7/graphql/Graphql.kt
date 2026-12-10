@@ -229,7 +229,7 @@ private fun queries(
         }.dataFetcher("categories") { db.categories() }
         .dataFetcher(
             "conversations",
-        ) { env -> db.conversationsFor(env.uuid("userId")) }
+        ) { env -> db.conversationsFor(env.principal().userId) }
         .dataFetcher("conversation") { env -> db.conversation(env.id()) }
 
 private fun mutations(
@@ -257,7 +257,7 @@ private fun mutations(
             val id =
                 db.startConversation(
                     env.uuid("listingId"),
-                    env.uuid("buyerId"),
+                    env.principal().userId,
                     env.string("body"),
                 )
             bus.publish(db.messagesIn(id).last())
@@ -266,7 +266,7 @@ private fun mutations(
             db
                 .sendMessage(
                     env.uuid("conversationId"),
-                    env.uuid("senderId"),
+                    env.principal().userId,
                     env.string("body"),
                 ).also { bus.publish(it) }
         }
@@ -277,7 +277,7 @@ private fun subscriptions(
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
     type.dataFetcher("messageAdded") { env ->
-        val userId = env.uuid("userId")
+        val userId = env.principal().userId
         bus.messages
             .filter { msg ->
                 val c = db.conversation(msg.conversationId)
