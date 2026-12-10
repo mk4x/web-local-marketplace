@@ -1,6 +1,9 @@
 import { useParams, Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { getListing } from '../api/listings'
+import { useState } from 'react'
+import { startConversation } from '../api/chat'
+import { ME } from '../me'
 
 export default function ListingPage() {
   const { id } = useParams()
@@ -9,6 +12,9 @@ export default function ListingPage() {
     queryKey: ['listing', id],
     queryFn: () => getListing(id!),
   })
+
+  const [text, setText] = useState('')
+  const [sent, setSent] = useState(false)
 
   if (isPending) return <p>Loading...</p>
   if (error) return <p>{error.message}</p>
@@ -34,6 +40,30 @@ export default function ListingPage() {
 
       <p>{data.description || 'No description'}</p>
       <p className="text-sm text-gray-600">Sold by {data.sellerName}</p>
+
+      {data.sellerId !== ME && (
+        <form
+          className="flex gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!text) return
+            await startConversation(data.id, ME, text)
+            setText('')
+            setSent(true)
+          }}
+        >
+          <input
+            className="flex-1 rounded border px-2"
+            placeholder="Write to the seller"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button className="cursor-pointer rounded bg-blue-500 px-3 py-2 text-white hover:bg-blue-600">
+            Send message
+          </button>
+        </form>
+      )}
+      {sent && <p className="text-sm text-gray-600">Sent</p>}
     </div>
   )
 }
