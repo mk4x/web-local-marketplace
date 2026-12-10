@@ -7,7 +7,6 @@ import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.g7.auth.Login
 import com.g7.auth.Registration
 import com.g7.auth.Session
-import com.g7.auth.SessionTransportTransformerMessageAuthentication
 import com.g7.auth.appPrincipal
 import com.g7.auth.googleUser
 import com.g7.auth.isGoogleUser
