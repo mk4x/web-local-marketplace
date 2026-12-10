@@ -34,6 +34,7 @@ type Listing {
 type ListingHit {
   id: ID!
   title: String!
+  kind: ListingKind!
   price: String
   currency: String
   thumbnail: String
@@ -138,8 +139,11 @@ input SearchFilterInput {
   text: String
   category: String
   kind: ListingKind
+  categories: [String!]
+  kinds: [ListingKind!]
   minPrice: String
   maxPrice: String
+  sort: String
   radiusM: Int
   limit: Int
   offset: Int
