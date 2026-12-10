@@ -1,7 +1,14 @@
 import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { Alert, Button, Stack, TextField, Typography } from '@mui/material'
+import {
+  Alert,
+  Button,
+  Link as MuiLink,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { authenticate } from '../api/auth'
 
 type Fields = { email?: string; username?: string; password?: string }
@@ -94,11 +101,17 @@ export default function AuthPage() {
           {register ? 'Register' : 'Log in'}
         </Button>
       </Stack>
-      <Link to={register ? '/login' : '/register'}>
-        {register
-          ? 'Already have an account? Log in'
-          : 'Need an account? Register'}
-      </Link>
+      <Typography color="text.secondary">
+        {register ? 'Already have an account?' : 'Need an account?'}{' '}
+        <MuiLink
+          component={Link}
+          to={register ? '/login' : '/register'}
+          color="primary"
+          underline="hover"
+        >
+          {register ? 'Log in' : 'Register'}
+        </MuiLink>
+      </Typography>
       {!register && (
         <Button component="a" href="/auth/login" variant="outlined">
           Continue with Google
