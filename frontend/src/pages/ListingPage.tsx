@@ -2,7 +2,7 @@ import { useParams, Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { getListing } from '../api/listings'
 import { useState } from 'react'
-import { startConversation } from '../api/chat'
+import { getConversations, startConversation } from '../api/chat'
 import { getCurrentUser } from '../api/auth'
 
 export default function ListingPage() {
@@ -20,6 +20,13 @@ export default function ListingPage() {
     queryFn: getCurrentUser,
   })
   const ME = user?.id
+  // if you already have a chat for this listing, dont show the box again
+  const { data: convs } = useQuery({
+    queryKey: ['conversations', ME],
+    queryFn: () => getConversations(ME!),
+    enabled: !!ME,
+  })
+  const hasChat = sent || convs?.some((c) => c.listing.id === id)
 
   if (isPending) return <p>Loading...</p>
   if (error) return <p>{error.message}</p>
@@ -46,7 +53,7 @@ export default function ListingPage() {
       <p>{data.description || 'No description'}</p>
       <p className="text-sm text-gray-600">Sold by {data.sellerName}</p>
 
-      {ME && data.sellerId !== ME && (
+      {ME && data.sellerId !== ME && !hasChat && (
         <form
           className="flex gap-2"
           onSubmit={async (e) => {
@@ -68,7 +75,11 @@ export default function ListingPage() {
           </button>
         </form>
       )}
-      {sent && <p className="text-sm text-gray-600">Sent</p>}
+      {hasChat && (
+        <p className="text-sm text-gray-600">
+          You have a chat about this, see Messages
+        </p>
+      )}
     </div>
   )
 }

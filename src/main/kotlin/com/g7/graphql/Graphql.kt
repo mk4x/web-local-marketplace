@@ -12,6 +12,7 @@ import com.g7.auth.appPrincipal
 import com.g7.category.categories
 import com.g7.chat.MessageBus
 import com.g7.chat.conversation
+import com.g7.chat.conversationFor
 import com.g7.chat.conversationsFor
 import com.g7.chat.messagesIn
 import com.g7.chat.sendMessage
@@ -230,7 +231,9 @@ private fun queries(
         .dataFetcher(
             "conversations",
         ) { env -> db.conversationsFor(env.principal().userId) }
-        .dataFetcher("conversation") { env -> db.conversation(env.id()) }
+        .dataFetcher("conversation") { env ->
+            db.conversationFor(env.id(), env.principal().userId)
+        }
 
 private fun mutations(
     db: DSLContext,
@@ -263,12 +266,12 @@ private fun mutations(
             bus.publish(db.messagesIn(id).last())
             db.conversation(id)
         }.dataFetcher("sendMessage") { env ->
+            val userId = env.principal().userId
+            val conv = db.conversationFor(env.uuid("conversationId"), userId)
+            requireNotNull(conv) { "Forbidden" }
             db
-                .sendMessage(
-                    env.uuid("conversationId"),
-                    env.principal().userId,
-                    env.string("body"),
-                ).also { bus.publish(it) }
+                .sendMessage(conv.id, userId, env.string("body"))
+                .also { bus.publish(it) }
         }
 
 private fun subscriptions(

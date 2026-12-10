@@ -62,6 +62,13 @@ fun DSLContext.conversation(id: UUID): Conversations? =
         .where(CONVERSATIONS.ID.eq(id))
         .fetchOneInto(Conversations::class.java)
 
+// null if the conv does not exist or you are not in it
+fun DSLContext.conversationFor(
+    id: UUID,
+    userId: UUID,
+): Conversations? =
+    conversation(id)?.takeIf { it.buyerId == userId || it.sellerId == userId }
+
 fun DSLContext.messagesIn(conversationId: UUID): List<Messages> =
     selectFrom(MESSAGES)
         .where(MESSAGES.CONVERSATION_ID.eq(conversationId))
