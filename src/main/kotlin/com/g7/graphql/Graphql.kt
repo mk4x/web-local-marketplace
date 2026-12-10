@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper
 import com.fasterxml.jackson.module.kotlin.KotlinFeature
 import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.g7.category.categories
+import com.g7.chat.MessageBus
 import com.g7.chat.conversation
 import com.g7.chat.conversationsFor
 import com.g7.chat.messagesIn
@@ -58,6 +59,8 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.reactive.asPublisher
 import kotlinx.coroutines.withContext
 import org.dataloader.DataLoaderFactory
 import org.dataloader.DataLoaderRegistry
@@ -88,10 +91,13 @@ private data class GraphQlRequest(
     val operationName: String? = null,
 )
 
-fun Application.graphQl(db: DSLContext) {
+fun Application.graphQl(
+    db: DSLContext,
+    bus: MessageBus = MessageBus(),
+) {
     val engine =
         GraphQL
-            .newGraphQL(schema(db))
+            .newGraphQL(schema(db, bus))
             .defaultDataFetcherExceptionHandler(errors)
             .build()
     routing {
@@ -145,26 +151,33 @@ private fun loaders(db: DSLContext): DataLoaderRegistry {
         .build()
 }
 
-private fun schema(db: DSLContext): GraphQLSchema {
+private fun schema(
+    db: DSLContext,
+    bus: MessageBus,
+): GraphQLSchema {
     val sdl =
         checkNotNull(
             GraphQlRequest::class.java.getResource("/schema.graphqls"),
         ).readText()
     return SchemaGenerator()
-        .makeExecutableSchema(SchemaParser().parse(sdl), wiring(db))
+        .makeExecutableSchema(SchemaParser().parse(sdl), wiring(db, bus))
 }
 
-private fun wiring(db: DSLContext): RuntimeWiring =
+private fun wiring(
+    db: DSLContext,
+    bus: MessageBus,
+): RuntimeWiring =
     RuntimeWiring
         .newRuntimeWiring()
         .type(byLiteral<ListingKind>())
         .type(byLiteral<ListingStatus>())
         .type(byLiteral<ListingCondition>())
         .type("Query") { queries(db, it) }
-        .type("Mutation") { mutations(db, it) }
+        .type("Mutation") { mutations(db, bus, it) }
         .type("Listing") { nestedSeller(it) }
         .type("Conversation") { nestedConversation(db, it) }
         .type("ListingHit") { nestedListing(it) }
+        .type("Subscription") { subscriptions(db, bus, it) }
         .build()
 
 private inline fun <reified E> byLiteral(): TypeRuntimeWiring.Builder
@@ -192,6 +205,7 @@ private fun queries(
 
 private fun mutations(
     db: DSLContext,
+    bus: MessageBus,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
     type
@@ -204,20 +218,36 @@ private fun mutations(
         }.dataFetcher("editListing") { env ->
             db.editListing(env.input(ListingEdit::class.java))
         }.dataFetcher("startConversation") { env ->
-            db.conversation(
+            val id =
                 db.startConversation(
                     env.uuid("listingId"),
                     env.uuid("buyerId"),
                     env.string("body"),
-                ),
-            )
+                )
+            bus.publish(db.messagesIn(id).last())
+            db.conversation(id)
         }.dataFetcher("sendMessage") { env ->
-            db.sendMessage(
-                env.uuid("conversationId"),
-                env.uuid("senderId"),
-                env.string("body"),
-            )
+            db
+                .sendMessage(
+                    env.uuid("conversationId"),
+                    env.uuid("senderId"),
+                    env.string("body"),
+                ).also { bus.publish(it) }
         }
+
+private fun subscriptions(
+    db: DSLContext,
+    bus: MessageBus,
+    type: TypeRuntimeWiring.Builder,
+): TypeRuntimeWiring.Builder =
+    type.dataFetcher("messageAdded") { env ->
+        val userId = env.uuid("userId")
+        bus.messages
+            .filter { msg ->
+                val c = db.conversation(msg.conversationId)
+                c != null && (c.buyerId == userId || c.sellerId == userId)
+            }.asPublisher()
+    }
 
 private fun nestedSeller(
     type: TypeRuntimeWiring.Builder,
