@@ -214,8 +214,12 @@ private fun mutations(
             val input = env.input(ProfileEdit::class.java)
             require(input.userId == principal.userId) { "Forbidden" }
             if (db.isGoogleUser(principal.userId)) {
-                require(input.email == null) { "Google accounts cannot change their email address" }
-                require(input.password == null) { "Google accounts cannot change their password" }
+                require(input.email == null) {
+                    "Google accounts cannot change their email address"
+                }
+                require(input.password == null) {
+                    "Google accounts cannot change their password"
+                }
             }
             input.password?.let { db.updatePassword(principal.userId, it) }
             db.editProfile(input)

@@ -45,13 +45,34 @@ export default function Header({ onSearch, user }: Props) {
       {user ? (
         <>
           <Tooltip title={user.displayName}>
-            <IconButton aria-label="Open profile menu" onClick={(event) => setMenuAnchor(event.currentTarget)}>
+            <IconButton
+              aria-label="Open profile menu"
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+            >
               <Avatar src={avatarSrc} alt={user.displayName} />
             </IconButton>
           </Tooltip>
-          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-            <MenuItem onClick={() => { setMenuAnchor(null); navigate('/profile') }}>Edit profile</MenuItem>
-            <MenuItem onClick={async () => { await logout(); window.location.href = '/' }}>Log out</MenuItem>
+          <Menu
+            anchorEl={menuAnchor}
+            open={Boolean(menuAnchor)}
+            onClose={() => setMenuAnchor(null)}
+          >
+            <MenuItem
+              onClick={() => {
+                setMenuAnchor(null)
+                navigate('/profile')
+              }}
+            >
+              Edit profile
+            </MenuItem>
+            <MenuItem
+              onClick={async () => {
+                await logout()
+                window.location.href = '/'
+              }}
+            >
+              Log out
+            </MenuItem>
           </Menu>
         </>
       ) : (

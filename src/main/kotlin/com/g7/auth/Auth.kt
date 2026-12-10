@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions")
+
 package com.g7.auth
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
@@ -139,9 +141,15 @@ private fun verifyPassword(
     }.getOrDefault(false)
 
 fun DSLContext.registerUser(input: Registration): AuthResult {
-    require(input.email.matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) { "Email is invalid" }
-    require(input.username.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]{2,31}"))) { "Username is invalid" }
-    require(input.password.length >= MIN_PASSWORD_LENGTH) { "Password is too short (minimum 8 characters)" }
+    require(input.email.matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
+        "Email is invalid"
+    }
+    require(input.username.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]{2,31}"))) {
+        "Username is invalid"
+    }
+    require(input.password.length >= MIN_PASSWORD_LENGTH) {
+        "Password is too short (minimum 8 characters)"
+    }
     val id = UUID.randomUUID()
     transaction { tx ->
         tx.dsl().execute(
@@ -206,14 +214,25 @@ fun DSLContext.loginUser(input: Login): AuthResult? {
     }
 }
 
-fun DSLContext.updatePassword(userId: UUID, password: String) {
-    require(password.length >= MIN_PASSWORD_LENGTH) { "Password is too short (minimum 8 characters)" }
-    execute("update user_credentials set password_hash = ? where user_id = ?", hashPassword(password), userId)
+fun DSLContext.updatePassword(
+    userId: UUID,
+    password: String,
+) {
+    require(password.length >= MIN_PASSWORD_LENGTH) {
+        "Password is too short (minimum 8 characters)"
+    }
+    execute(
+        "update user_credentials set password_hash = ? where user_id = ?",
+        hashPassword(password),
+        userId,
+    )
 }
 
-fun DSLContext.isGoogleUser(userId: UUID): Boolean = fetchOptional(
-    "select 1 from oauth_identities where user_id = ?", userId,
-).isPresent
+fun DSLContext.isGoogleUser(userId: UUID): Boolean =
+    fetchOptional(
+        "select 1 from oauth_identities where user_id = ?",
+        userId,
+    ).isPresent
 
 fun DSLContext.userForGoogle(user: GoogleUser): UserProfile {
     val userId = findGoogleUser(user) ?: createGoogleUser(user)

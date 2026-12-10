@@ -17,11 +17,14 @@ export default function AuthPage() {
     const username = String(form.get('username') ?? '').trim()
     const password = String(form.get('password') ?? '')
     const next: Fields = {}
-    if (register && (!email || !/^\S+@\S+\.\S+$/.test(email))) next.email = 'Enter a valid email address.'
+    if (register && (!email || !/^\S+@\S+\.\S+$/.test(email)))
+      next.email = 'Enter a valid email address.'
     if (!username) next.username = 'Username is required.'
-    else if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{2,31}$/.test(username)) next.username = 'Use 3–32 letters, numbers, underscores, dots or hyphens.'
+    else if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{2,31}$/.test(username))
+      next.username = 'Use 3–32 letters, numbers, underscores, dots or hyphens.'
     if (!password) next.password = 'Password is required.'
-    else if (register && password.length < 8) next.password = 'Password is too short (minimum 8 characters).'
+    else if (register && password.length < 8)
+      next.password = 'Password is too short (minimum 8 characters).'
     setFields(next)
     return Object.keys(next).length === 0
   }
@@ -40,27 +43,67 @@ export default function AuthPage() {
       window.location.reload()
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Authentication failed'
-      if (message.toLowerCase().includes('email')) setFields((old) => ({ ...old, email: message }))
-      else if (message.toLowerCase().includes('username')) setFields((old) => ({ ...old, username: message }))
-      else if (message.toLowerCase().includes('password')) setFields((old) => ({ ...old, password: message }))
+      if (message.toLowerCase().includes('email'))
+        setFields((old) => ({ ...old, email: message }))
+      else if (message.toLowerCase().includes('username'))
+        setFields((old) => ({ ...old, username: message }))
+      else if (message.toLowerCase().includes('password'))
+        setFields((old) => ({ ...old, password: message }))
       else setError(message)
     }
   }
 
   return (
     <Stack component="section" spacing={3} sx={{ maxWidth: 440, mx: 'auto' }}>
-      <div><Typography variant="h4" component="h1" gutterBottom>{register ? 'Create account' : 'Log in'}</Typography><Typography color="text.secondary">{register ? 'Join your local marketplace.' : 'Welcome back.'}</Typography></div>
+      <div>
+        <Typography variant="h4" component="h1" gutterBottom>
+          {register ? 'Create account' : 'Log in'}
+        </Typography>
+        <Typography color="text.secondary">
+          {register ? 'Join your local marketplace.' : 'Welcome back.'}
+        </Typography>
+      </div>
       <Stack component="form" spacing={2} onSubmit={submit} noValidate>
         {register && (
-          <TextField name="email" label="Email" type="email" error={Boolean(fields.email)} helperText={fields.email} autoComplete="email" />
+          <TextField
+            name="email"
+            label="Email"
+            type="email"
+            error={Boolean(fields.email)}
+            helperText={fields.email}
+            autoComplete="email"
+          />
         )}
-        <TextField name="username" label="Username" error={Boolean(fields.username)} helperText={fields.username} autoComplete="username" />
-        <TextField name="password" label="Password" type="password" error={Boolean(fields.password)} helperText={fields.password} autoComplete={register ? 'new-password' : 'current-password'} />
+        <TextField
+          name="username"
+          label="Username"
+          error={Boolean(fields.username)}
+          helperText={fields.username}
+          autoComplete="username"
+        />
+        <TextField
+          name="password"
+          label="Password"
+          type="password"
+          error={Boolean(fields.password)}
+          helperText={fields.password}
+          autoComplete={register ? 'new-password' : 'current-password'}
+        />
         {error && <Alert severity="error">{error}</Alert>}
-        <Button variant="contained" size="large" type="submit">{register ? 'Register' : 'Log in'}</Button>
+        <Button variant="contained" size="large" type="submit">
+          {register ? 'Register' : 'Log in'}
+        </Button>
       </Stack>
-      <Link to={register ? '/login' : '/register'}>{register ? 'Already have an account? Log in' : 'Need an account? Register'}</Link>
-      {!register && <Button component="a" href="/auth/login" variant="outlined">Continue with Google</Button>}
+      <Link to={register ? '/login' : '/register'}>
+        {register
+          ? 'Already have an account? Log in'
+          : 'Need an account? Register'}
+      </Link>
+      {!register && (
+        <Button component="a" href="/auth/login" variant="outlined">
+          Continue with Google
+        </Button>
+      )}
     </Stack>
   )
 }
