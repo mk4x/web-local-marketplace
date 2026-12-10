@@ -73,7 +73,7 @@ export default function ListingPage() {
             }}
           >
             <Typography color="text.secondary">
-              No photos for this listing
+              No photo for this listing
             </Typography>
           </Paper>
         )}

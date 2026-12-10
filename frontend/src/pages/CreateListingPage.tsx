@@ -262,7 +262,7 @@ export default function CreateListingPage({
           <Card>
             <CardContent>
               <Stack spacing={2.5}>
-                <Typography variant="h6">Photos</Typography>
+                <Typography variant="h6">Photo</Typography>
                 <Box
                   onDragOver={(e) => {
                     e.preventDefault()
@@ -283,12 +283,12 @@ export default function CreateListingPage({
                     bgcolor: isDragging ? 'action.hover' : 'background.default',
                   }}
                 >
-                  <Typography>Drag and drop photos here</Typography>
+                  <Typography>Drag and drop photo here</Typography>
                   <Typography variant="body2" color="text.secondary">
-                    JPEG or PNG - one image - 12 MB and 4096 x 4096 pixels
+                    JPEG or PNG - 12 MB and 4096 x 4096 pixels
                   </Typography>
                   <Button component="label" variant="outlined" sx={{ mt: 2 }}>
-                    Choose photos
+                    Choose photo
                     <input
                       hidden
                       type="file"
