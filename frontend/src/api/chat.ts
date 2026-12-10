@@ -7,75 +7,91 @@ const url = window.location.origin + '/graphql'
 const socket = createClient({ url: url.replace(/^http/, 'ws') })
 
 export type Message = {
-    id: string
-    senderId: string
-    conversationId: string
-    body: string
-    createdAt: string
+  id: string
+  senderId: string
+  conversationId: string
+  body: string
+  createdAt: string
 }
 
 export type Conversation = {
+  id: string
+  listing: {
     id: string
-    listing: { id: string; title: string; price: string | null }
-    buyer: { id: string; displayName: string }
-    seller: { id: string; displayName: string }
-    lastMessage: Message | null
+    title: string
+    price: string | null
+    imageUrls?: string[]
+  }
+  buyer: { id: string; displayName: string }
+  seller: { id: string; displayName: string }
+  lastMessage: Message | null
 }
 
 const message = `id senderId conversationId body createdAt`
 const conversation = `id listing { id title price } buyer { id displayName } seller { id displayName } lastMessage { ${message} }`
 
 export async function getConversations(userId: string) {
-    const data = await request<{ conversations: Conversation[] }>(
-        url,
-        `query ($userId: ID!) { conversations(userId: $userId) { ${conversation} } }`,
-        { userId },
-    )
-    return data.conversations
+  const data = await request<{ conversations: Conversation[] }>(
+    url,
+    `query ($userId: ID!) { conversations(userId: $userId) { ${conversation} } }`,
+    { userId },
+  )
+  return data.conversations
 }
 
 export async function getMessages(conversationId: string) {
-    const data = await request<{ conversation: { messages: Message[] } | null }>(
-        url,
-        `query ($id: ID!) { conversation(id: $id) { messages { ${message} } } }`,
-        { id: conversationId },
-    )
-    return data.conversation?.messages ?? []
+  const data = await request<{ conversation: { messages: Message[] } | null }>(
+    url,
+    `query ($id: ID!) { conversation(id: $id) { messages { ${message} } } }`,
+    { id: conversationId },
+  )
+  return data.conversation?.messages ?? []
 }
 
-export async function startConversation(listingId: string, buyerId: string, body: string) {
-    const data = await request<{ startConversation: { id: string } }>(
-        url,
-        `mutation ($listingId: ID!, $buyerId: ID!, $body: String!) {
+export async function startConversation(
+  listingId: string,
+  buyerId: string,
+  body: string,
+) {
+  const data = await request<{ startConversation: { id: string } }>(
+    url,
+    `mutation ($listingId: ID!, $buyerId: ID!, $body: String!) {
       startConversation(listingId: $listingId, buyerId: $buyerId, body: $body) { id }
     }`,
-        { listingId, buyerId, body },
-    )
-    return data.startConversation.id
+    { listingId, buyerId, body },
+  )
+  return data.startConversation.id
 }
 
-export async function sendMessage(conversationId: string, senderId: string, body: string) {
-    const data = await request<{ sendMessage: Message }>(
-        url,
-        `mutation ($conversationId: ID!, $senderId: ID!, $body: String!) {
+export async function sendMessage(
+  conversationId: string,
+  senderId: string,
+  body: string,
+) {
+  const data = await request<{ sendMessage: Message }>(
+    url,
+    `mutation ($conversationId: ID!, $senderId: ID!, $body: String!) {
       sendMessage(conversationId: $conversationId, senderId: $senderId, body: $body) { ${message} }
     }`,
-        { conversationId, senderId, body },
-    )
-    return data.sendMessage
+    { conversationId, senderId, body },
+  )
+  return data.sendMessage
 }
 
 // calls onMessage for every new message in my conversations, returns a function that stops it
-export function subscribeMessages(userId: string, onMessage: (m: Message) => void) {
-    return socket.subscribe<{ messageAdded: Message }>(
-        {
-            query: `subscription ($userId: ID!) { messageAdded(userId: $userId) { ${message} } }`,
-            variables: { userId },
-        },
-        {
-            next: (result) => result.data && onMessage(result.data.messageAdded),
-            error: console.error,
-            complete: () => {},
-        },
-    )
+export function subscribeMessages(
+  userId: string,
+  onMessage: (m: Message) => void,
+) {
+  return socket.subscribe<{ messageAdded: Message }>(
+    {
+      query: `subscription ($userId: ID!) { messageAdded(userId: $userId) { ${message} } }`,
+      variables: { userId },
+    },
+    {
+      next: (result) => result.data && onMessage(result.data.messageAdded),
+      error: console.error,
+      complete: () => {},
+    },
+  )
 }
