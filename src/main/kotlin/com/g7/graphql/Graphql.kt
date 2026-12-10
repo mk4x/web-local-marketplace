@@ -53,11 +53,14 @@ import graphql.schema.idl.TypeRuntimeWiring.newTypeWiring
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.application.install
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.pingPeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.reactive.asPublisher
@@ -69,6 +72,7 @@ import org.jooq.EnumType
 import org.slf4j.LoggerFactory
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import kotlin.time.Duration.Companion.seconds
 
 private const val MAX_LIMIT = 100
 private const val USERS = "users"
@@ -76,7 +80,7 @@ private const val LISTINGS = "listings"
 
 private val log = LoggerFactory.getLogger("graphql")
 
-private val mapper: ObjectMapper =
+internal val mapper: ObjectMapper =
     JsonMapper()
         .registerModule(
             KotlinModule
@@ -85,7 +89,7 @@ private val mapper: ObjectMapper =
                 .build(),
         ).configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 
-private data class GraphQlRequest(
+internal data class GraphQlRequest(
     val query: String,
     val variables: Map<String, Any?>? = null,
     val operationName: String? = null,
@@ -100,7 +104,9 @@ fun Application.graphQl(
             .newGraphQL(schema(db, bus))
             .defaultDataFetcherExceptionHandler(errors)
             .build()
+    install(WebSockets) { pingPeriod = 30.seconds }
     routing {
+        graphQlSocket(engine, db)
         post("/graphql") {
             val request =
                 parse(call.receiveText())
@@ -121,7 +127,7 @@ private fun parse(body: String): GraphQlRequest? =
     runCatching { mapper.readValue(body, GraphQlRequest::class.java) }
         .getOrNull()
 
-private fun GraphQlRequest.toInput(db: DSLContext): ExecutionInput =
+internal fun GraphQlRequest.toInput(db: DSLContext): ExecutionInput =
     ExecutionInput
         .newExecutionInput()
         .query(query)
