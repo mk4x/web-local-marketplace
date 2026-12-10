@@ -285,7 +285,7 @@ export default function CreateListingPage({
                 >
                   <Typography>Drag and drop photo here</Typography>
                   <Typography variant="body2" color="text.secondary">
-                    JPEG or PNG - 12 MB and 4096 x 4096 pixels
+                    JPEG or PNG - Up to 12 MB and 4096 x 4096 pixels
                   </Typography>
                   <Button component="label" variant="outlined" sx={{ mt: 2 }}>
                     Choose photo
