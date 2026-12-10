@@ -56,7 +56,7 @@ function App() {
         </Routes>
       </Box>
     </>
-  );
+  )
 }
 
-export default App;
+export default App
