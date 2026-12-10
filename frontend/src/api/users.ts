@@ -1,5 +1,4 @@
 import { request } from 'graphql-request'
-import { authHeaders } from './auth'
 
 const url = window.location.origin + '/graphql'
 
@@ -12,7 +11,6 @@ export async function getUser(userId: string) {
     }
   }`,
     { userId },
-    authHeaders(),
   )
   return data.user
 }
@@ -24,7 +22,6 @@ export async function editProfile(input: ProfileEdit) {
       editProfile(input: $input) { id version displayName phone bio avatarUrl }
     }`,
     { input },
-    authHeaders(),
   )
   return data.editProfile
 }

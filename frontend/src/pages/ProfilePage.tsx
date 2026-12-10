@@ -61,8 +61,8 @@ export default function ProfilePage() {
     return (
       <p>
         Please{' '}
-        <a href="/auth/login" className="text-blue-600">
-          log in with Google
+        <a href="/auth" className="text-blue-600">
+          log in or register
         </a>{' '}
         to view your profile.
       </p>

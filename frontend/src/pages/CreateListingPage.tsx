@@ -30,8 +30,8 @@ export default function CreateListingPage({
     return (
       <p>
         Please{' '}
-        <a href="/auth/login" className="text-blue-600">
-          log in with Google
+        <a href="/auth" className="text-blue-600">
+          log in or register
         </a>{' '}
         to sell an item.
       </p>

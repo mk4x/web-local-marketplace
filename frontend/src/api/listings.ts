@@ -1,5 +1,4 @@
 import { request } from 'graphql-request'
-import { authHeaders } from './auth'
 
 // gql-request needs a full url, a relative one throws
 const url = window.location.origin + '/graphql'
@@ -14,7 +13,6 @@ export async function getListing(id: string) {
     }
   }`,
     { id },
-    authHeaders(),
   )
   return data.listing
 }
@@ -22,7 +20,7 @@ export async function getListing(id: string) {
 export async function getCategories() {
   const data = await request<{
     categories: { path: string; label: string }[]
-  }>(url, `{ categories { path label } }`, {}, authHeaders())
+  }>(url, `{ categories { path label } }`)
   return data.categories
 }
 
@@ -78,7 +76,6 @@ export async function searchListings(text: string, filters: Filters) {
         maxPrice: filters.maxPrice || null,
       },
     },
-    authHeaders(),
   )
   return data.searchListings
 }
@@ -99,7 +96,6 @@ export async function createListing(input: NewListing, sellerId: string) {
         city: 'Odense',
       },
     },
-    authHeaders(),
   )
   return data.createListing.id
 }
