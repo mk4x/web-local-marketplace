@@ -37,6 +37,7 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.0")
     implementation("com.graphql-java:graphql-java:26.2")
     implementation("io.ktor:ktor-server-auth")
+    implementation("com.auth0:java-jwt:4.5.0")
     implementation("io.ktor:ktor-server-sessions")
     implementation("io.ktor:ktor-client-cio")
     implementation("io.ktor:ktor-client-content-negotiation")

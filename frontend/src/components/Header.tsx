@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { CurrentUser } from '../api/auth'
+import { logout } from '../api/auth'
 
 type Props = { onSearch: (text: string) => void; user: CurrentUser | null }
 
@@ -37,13 +38,22 @@ export default function Header({ onSearch, user }: Props) {
         Sell
       </Link>
       {user ? (
-        <Link to="/profile" className={buttonClass}>
-          {user.displayName}
-        </Link>
+        <>
+          <Link to="/profile" className={buttonClass}>
+            {user.displayName}
+          </Link>
+          <button
+            className={buttonClass}
+            onClick={async () => {
+              await logout()
+              window.location.href = '/'
+            }}
+          >
+            Log out
+          </button>
+        </>
       ) : (
-        <a href="/auth/login" className={buttonClass}>
-          Log in with Google
-        </a>
+        <Link to="/auth" className={buttonClass}>Log in / Register</Link>
       )}
     </header>
   )
