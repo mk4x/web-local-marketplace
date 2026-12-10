@@ -122,6 +122,37 @@ export default function BrowsePage({ search, user }: Props) {
     queryKey: ['categories'],
     queryFn: getCategories,
   })
+  const hasSale = filters.kinds.includes('sale')
+  const hasWanted = filters.kinds.includes('wanted')
+  const showPrice = filters.kinds.length === 0 || hasSale || hasWanted
+  const wantedOnly = hasWanted && !hasSale
+  const browseQuery = params.toString()
+  const setFilter = <K extends keyof FilterState>(
+    key: K,
+    value: FilterState[K],
+  ) => {
+    const nextFilters = { ...filters, [key]: value }
+    if (
+      key === 'kinds' &&
+      !(value as string[]).includes('sale') &&
+      !(value as string[]).includes('wanted')
+    ) {
+      nextFilters.minPrice = ''
+      nextFilters.maxPrice = ''
+    }
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      ;['type', 'category', 'minPrice', 'maxPrice', 'sort'].forEach((name) =>
+        next.delete(name),
+      )
+      nextFilters.kinds.forEach((item) => next.append('type', item))
+      nextFilters.categories.forEach((item) => next.append('category', item))
+      if (nextFilters.minPrice) next.set('minPrice', nextFilters.minPrice)
+      if (nextFilters.maxPrice) next.set('maxPrice', nextFilters.maxPrice)
+      if (nextFilters.sort !== 'relevance') next.set('sort', nextFilters.sort)
+      return next
+    })
+  }
 
   const queryClient = useQueryClient()
   useEffect(() => {

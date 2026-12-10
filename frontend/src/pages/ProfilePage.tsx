@@ -119,12 +119,14 @@ export default function ProfilePage({
       URL.revokeObjectURL(objectUrl)
       if (image.width > 4096 || image.height > 4096) {
         setError(
-          `Profile pictures must be 4096 × 4096 pixels or smaller. This image is ${image.width} × ${image.height}.`,
+          `Profile pictures must be 4096 x 4096 pixels or smaller. ` +
+            `This image is ${image.width} x ${image.height}.`,
         )
         return
       }
       setSelectedFile(file)
       setPreviewUrl(URL.createObjectURL(file))
+      setRemoveAvatar(false)
     }
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl)
