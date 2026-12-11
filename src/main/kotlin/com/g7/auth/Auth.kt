@@ -109,11 +109,11 @@ fun hashPassword(password: String): String {
             ).generateSecret(spec)
             .encoded
     val encoder = Base64.getUrlEncoder().withoutPadding()
-    return $$"""pbkdf2-sha256\$$$PBKDF2_ITERATIONS\$$${
+    return $$"""pbkdf2-sha256$$$PBKDF2_ITERATIONS$$${
         encoder.encodeToString(
             salt,
         )
-    }$${encoder.encodeToString(hash)}"""
+    }$$${encoder.encodeToString(hash)}"""
 }
 
 private fun verifyPassword(
