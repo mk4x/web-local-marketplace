@@ -15,9 +15,9 @@ import {
 } from '@mui/material'
 import ChatIcon from '@mui/icons-material/ChatBubbleOutlined'
 
-type Props = { user: CurrentUser | null; onMessages: () => void }
+type Props = { user: CurrentUser | null }
 
-export default function Header({ user, onMessages }: Props) {
+export default function Header({ user }: Props) {
   // whats typed right now, app only gets it on submit
   const [text, setText] = useState('')
   const navigate = useNavigate()
@@ -59,9 +59,10 @@ export default function Header({ user, onMessages }: Props) {
         {user ? (
           <>
             <Button
+              component={Link}
+              to="/messages"
               color="inherit"
               startIcon={<ChatIcon />}
-              onClick={onMessages}
             >
               Messages
             </Button>

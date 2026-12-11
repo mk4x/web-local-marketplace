@@ -1,4 +1,4 @@
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   Box,
@@ -31,7 +31,7 @@ export default function ListingPage() {
     queryFn: () => getListing(id!),
   })
   const [text, setText] = useState('')
-  const [sent, setSent] = useState(false)
+  const navigate = useNavigate()
   const { data: user } = useQuery({
     queryKey: ['current-user'],
     queryFn: getCurrentUser,
@@ -43,7 +43,7 @@ export default function ListingPage() {
     queryFn: () => getConversations(ME!),
     enabled: !!ME,
   })
-  const hasChat = sent || convs?.some((c) => c.listing.id === id)
+  const chat = convs?.find((c) => c.listing.id === id)
 
   if (isPending) {
     return (
@@ -141,7 +141,7 @@ export default function ListingPage() {
             <Typography color="text.secondary">
               Listed by {data.sellerName}
             </Typography>
-            {ME && data.sellerId !== ME && !hasChat && (
+            {ME && data.sellerId !== ME && !chat && (
               <Stack
                 component="form"
                 direction="row"
@@ -149,9 +149,9 @@ export default function ListingPage() {
                 onSubmit={async (e) => {
                   e.preventDefault()
                   if (!text) return
-                  await startConversation(data.id, ME, text)
-                  setText('')
-                  setSent(true)
+                  // go straight to the new chat
+                  const chatId = await startConversation(data.id, ME, text)
+                  navigate(`/messages/${chatId}`)
                 }}
               >
                 <TextField
@@ -166,10 +166,14 @@ export default function ListingPage() {
                 </Button>
               </Stack>
             )}
-            {hasChat && (
-              <Typography color="text.secondary">
-                You have a chat about this, see Messages
-              </Typography>
+            {chat && (
+              <Button
+                component={Link}
+                to={`/messages/${chat.id}`}
+                variant="outlined"
+              >
+                Open your chat with the seller
+              </Button>
             )}
           </Stack>
           <Card>
