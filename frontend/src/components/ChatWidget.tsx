@@ -1,6 +1,23 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import {
+  Avatar,
+  Box,
+  Button,
+  Divider,
+  IconButton,
+  List,
+  ListItemAvatar,
+  ListItemButton,
+  ListItemText,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import CloseIcon from '@mui/icons-material/Close'
+import {
   type Conversation,
   getConversations,
   getMessages,
@@ -11,8 +28,10 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { getCurrentUser } from '../api/auth'
 
-export default function ChatWidget() {
-  const [open, setOpen] = useState(false)
+type Props = { open: boolean; onClose: () => void }
+
+// opened from the Messages button in the header
+export default function ChatWidget({ open, onClose }: Props) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [current, setCurrent] = useState<Conversation>()
   const [messages, setMessages] = useState<Message[]>([])
@@ -41,110 +60,132 @@ export default function ChatWidget() {
     })
   }, [current, ME])
 
-  if (!ME) return null // not logged in, no chat
+  if (!ME || !open) return null // not logged in or closed, no chat
 
-  if (!open) {
-    return (
-      <button
-        className="fixed right-6 bottom-6 cursor-pointer rounded-full bg-blue-500 p-3 shadow-lg hover:bg-blue-600"
-        onClick={() => setOpen(true)}
-      >
-        <img src="/chat.png" alt="Messages" className="h-8 w-8" />
-      </button>
-    )
-  }
-
+  // under the header, so it does not cover the create listing button
   return (
-    <div className="fixed right-6 bottom-6 w-80 rounded-xl border bg-white p-3 shadow-lg">
-      <div className="flex justify-between text-sm text-gray-500">
-        {current ? (
-          <button
-            className="cursor-pointer hover:text-black"
+    <Paper
+      elevation={8}
+      sx={{
+        position: 'fixed',
+        top: 72,
+        right: 24,
+        width: 360,
+        zIndex: (theme) => theme.zIndex.modal,
+      }}
+    >
+      <Stack direction="row" sx={{ alignItems: 'center', px: 1, py: 0.5 }}>
+        {current && (
+          <IconButton
+            aria-label="Back to conversations"
             onClick={() => setCurrent(undefined)}
           >
-            ← Back
-          </button>
-        ) : (
-          <span className="font-bold text-black">Messages</span>
+            <ArrowBackIcon />
+          </IconButton>
         )}
-        <button
-          className="cursor-pointer hover:text-black"
-          onClick={() => setOpen(false)}
-        >
-          ✕
-        </button>
-      </div>
+        <Typography variant="h6" sx={{ flex: 1, px: 1 }} noWrap>
+          {current ? current.listing.title : 'Messages'}
+        </Typography>
+        <IconButton aria-label="Close messages" onClick={onClose}>
+          <CloseIcon />
+        </IconButton>
+      </Stack>
+      <Divider />
 
-      {!current &&
-        conversations.map((c) => (
-          <button
-            key={c.id}
-            className="flex w-full cursor-pointer items-center gap-2 border-b p-2 text-left hover:bg-gray-100"
-            onClick={() => setCurrent(c)}
-          >
-            <Picture listing={c.listing} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-bold">{c.listing.title}</p>
-              <p className="text-sm text-gray-500">
-                {(c.buyer.id === ME ? c.seller : c.buyer).displayName}
-              </p>
-            </div>
-            <p className="max-w-24 truncate text-sm text-gray-500">
-              {c.lastMessage?.body}
-            </p>
-          </button>
-        ))}
+      {!current && (
+        <List disablePadding sx={{ maxHeight: 420, overflowY: 'auto' }}>
+          {conversations.length === 0 && (
+            <Typography color="text.secondary" sx={{ p: 2 }}>
+              No messages yet
+            </Typography>
+          )}
+          {conversations.map((c) => (
+            <ListItemButton key={c.id} divider onClick={() => setCurrent(c)}>
+              <ListItemAvatar>
+                <Picture listing={c.listing} />
+              </ListItemAvatar>
+              <ListItemText
+                primary={c.listing.title}
+                secondary={`${(c.buyer.id === ME ? c.seller : c.buyer).displayName}: ${c.lastMessage?.body ?? ''}`}
+                slotProps={{
+                  primary: { noWrap: true },
+                  secondary: { noWrap: true },
+                }}
+              />
+            </ListItemButton>
+          ))}
+        </List>
+      )}
 
       {current && (
-        <div>
-          <Link
+        <Box>
+          <Button
+            component={Link}
             to={`/listings/${current.listing.id}`}
-            className="flex items-center gap-2 border-b py-2 font-bold hover:underline"
+            size="small"
+            sx={{ m: 1 }}
           >
-            <Picture listing={current.listing} />
-            {current.listing.title}
-          </Link>
-          <div className="flex max-h-80 flex-col gap-1 overflow-y-auto py-2">
+            View listing
+          </Button>
+          <Divider />
+          <Stack spacing={1} sx={{ p: 1.5, maxHeight: 320, overflowY: 'auto' }}>
             {messages.map((m) => (
-              <p
+              <Typography
                 key={m.id}
-                className={`rounded-lg px-3 py-1 ${m.senderId === ME ? 'self-end bg-blue-500 text-white' : 'self-start bg-gray-100'}`}
+                variant="body2"
+                sx={{
+                  px: 1.5,
+                  py: 0.75,
+                  maxWidth: '80%',
+                  borderRadius: 1,
+                  alignSelf: m.senderId === ME ? 'flex-end' : 'flex-start',
+                  bgcolor: m.senderId === ME ? 'primary.main' : 'action.hover',
+                  color:
+                    m.senderId === ME ? 'primary.contrastText' : 'text.primary',
+                  whiteSpace: 'pre-wrap',
+                }}
               >
                 {m.body}
-              </p>
+              </Typography>
             ))}
-          </div>
-          <form
-            className="flex gap-2"
+          </Stack>
+          <Divider />
+          <Stack
+            component="form"
+            direction="row"
+            spacing={1}
+            sx={{ p: 1.5 }}
             onSubmit={(e) => {
               e.preventDefault()
               if (text) sendMessage(current.id, ME, text)
               setText('')
             }}
           >
-            <input
-              className="flex-1 rounded border px-2 py-1"
+            <TextField
+              size="small"
+              fullWidth
+              placeholder="Write a message"
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
-            <button className="cursor-pointer rounded bg-blue-500 px-3 py-1 text-white hover:bg-blue-600">
+            <Button type="submit" variant="contained">
               Send
-            </button>
-          </form>
-        </div>
+            </Button>
+          </Stack>
+        </Box>
       )}
-    </div>
+    </Paper>
   )
 }
 
 // first picture of the listing, gray box if it has none
 function Picture({ listing }: { listing: Conversation['listing'] }) {
   const url = listing.imageUrls?.[0]
-  if (!url) return <div className="h-10 w-10 shrink-0 rounded bg-gray-200" />
   return (
-    <img
-      src={'/images/' + url}
-      className="h-10 w-10 shrink-0 rounded object-cover"
+    <Avatar
+      variant="rounded"
+      src={url ? '/images/' + url : undefined}
+      alt={listing.title}
     />
   )
 }

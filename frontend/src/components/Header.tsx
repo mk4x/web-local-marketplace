@@ -13,10 +13,11 @@ import {
   Toolbar,
   Tooltip,
 } from '@mui/material'
+import ChatIcon from '@mui/icons-material/ChatBubbleOutlined'
 
-type Props = { user: CurrentUser | null }
+type Props = { user: CurrentUser | null; onMessages: () => void }
 
-export default function Header({ user }: Props) {
+export default function Header({ user, onMessages }: Props) {
   // whats typed right now, app only gets it on submit
   const [text, setText] = useState('')
   const navigate = useNavigate()
@@ -57,6 +58,13 @@ export default function Header({ user }: Props) {
 
         {user ? (
           <>
+            <Button
+              color="inherit"
+              startIcon={<ChatIcon />}
+              onClick={onMessages}
+            >
+              Messages
+            </Button>
             <Tooltip title={user.displayName}>
               <IconButton
                 aria-label="Open profile menu"
