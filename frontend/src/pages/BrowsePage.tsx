@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
   Box,
@@ -16,9 +16,17 @@ import {
   SpeedDialIcon,
   Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { getCategories, searchListings } from '../api/listings'
+import {
+  getCategories,
+  type Listing,
+  matchesSearch,
+  type NewListingEvent,
+  searchListings,
+  subscribeListings,
+  toHit,
+} from '../api/listings'
 import CategoryTree from '../components/CategoryTree'
 import CreateListingPage from './CreateListingPage'
 import ListingCard from '../components/ListingCard'
@@ -37,13 +45,17 @@ const typeOptions = [
 export default function BrowsePage({ search, user }: Props) {
   const [createOpen, setCreateOpen] = useState(false)
   const [params, setParams] = useSearchParams()
-  const filters: FilterState = {
-    kinds: params.getAll('type'),
-    categories: params.getAll('category'),
-    minPrice: params.get('minPrice') ?? '',
-    maxPrice: params.get('maxPrice') ?? '',
-    sort: (params.get('sort') as FilterState['sort']) || 'relevance',
-  }
+  // useMemo so filters only changes when the url does (for socket)
+  const filters: FilterState = useMemo(
+    () => ({
+      kinds: params.getAll('type'),
+      categories: params.getAll('category'),
+      minPrice: params.get('minPrice') ?? '',
+      maxPrice: params.get('maxPrice') ?? '',
+      sort: (params.get('sort') as FilterState['sort']) || 'relevance',
+    }),
+    [params],
+  )
   const [location, setLocation] = useState({ lon: 10.39, lat: 55.4 })
   const [locationMessage, setLocationMessage] = useState('')
   useEffect(() => {
@@ -73,6 +85,30 @@ export default function BrowsePage({ search, user }: Props) {
     queryKey: ['categories'],
     queryFn: getCategories,
   })
+
+
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    // on price or distance sort it would not belong on top, so those
+    // lists just get it next time they load
+    const newestFirst =
+      filters.sort === 'newest' || filters.sort === 'relevance'
+    if (!newestFirst) return
+
+    function addToList(listing: NewListingEvent) {
+      if (!matchesSearch(listing, search, filters)) return
+
+      const key = ['listings', search, filters, location]
+      const list = queryClient.getQueryData<Listing[]>(key)
+      if (!list) return
+      if (list.some((l) => l.id === listing.id)) return // already there
+
+      queryClient.setQueryData(key, [toHit(listing, location), ...list])
+    }
+
+    const stopListening = subscribeListings(addToList)
+    return stopListening // when the search changes or the page closes
+  }, [queryClient, search, filters, location])
   const hasSale = filters.kinds.includes('sale')
   const hasWanted = filters.kinds.includes('wanted')
   const showPrice = filters.kinds.length === 0 || hasSale || hasWanted
