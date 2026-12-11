@@ -1,15 +1,24 @@
+@file:Suppress("TooManyFunctions")
+
 package com.g7
 
 import com.fasterxml.jackson.databind.json.JsonMapper
+import com.fasterxml.jackson.module.kotlin.KotlinModule
+import com.g7.auth.Login
+import com.g7.auth.Registration
 import com.g7.auth.Session
 import com.g7.auth.appPrincipal
 import com.g7.auth.googleUser
+import com.g7.auth.isGoogleUser
+import com.g7.auth.loginUser
+import com.g7.auth.registerUser
 import com.g7.auth.userForGoogle
 import com.g7.db.Database
 import com.g7.graphql.graphQl
 import com.g7.image.FileSystemImageStore
 import com.g7.image.ImageStore
 import com.g7.image.images
+import com.g7.user.UserProfile
 import com.g7.user.findUsers
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -18,6 +27,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.jackson.jackson
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.OAuthAccessTokenResponse
@@ -28,40 +38,54 @@ import io.ktor.server.auth.principal
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.sessions.SessionTransportTransformerMessageAuthentication
 import io.ktor.server.sessions.Sessions
+import io.ktor.server.sessions.clear
 import io.ktor.server.sessions.cookie
 import io.ktor.server.sessions.sessions
 import io.ktor.server.sessions.set
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.flywaydb.core.Flyway
 import org.jooq.DSLContext
+import org.postgresql.util.PSQLException
 import java.nio.file.Path
 
 private const val DEFAULT_PORT = 8080
-private val json = JsonMapper()
+private val json =
+    JsonMapper
+        .builder()
+        .addModule(
+            KotlinModule.Builder().build(),
+        ).build()
+
+private data class AuthResponse(
+    val user: Map<String, Any?>,
+)
 
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: DEFAULT_PORT
     val database = Database()
-    val imageStore: ImageStore =
+    val store: ImageStore =
         FileSystemImageStore(Path.of("images").toAbsolutePath().normalize())
     Flyway
         .configure()
         .dataSource(database.dataSource)
         .load()
         .migrate()
-
     embeddedServer(Netty, port = port, host = "0.0.0.0") {
-        install(ContentNegotiation) {
-            jackson()
-        }
+        install(ContentNegotiation) { jackson() }
         configureSessions()
         configureAuthentication(port)
-        configureRouting(database.dsl, imageStore)
+        configureRouting(database.dsl, store)
     }.start(wait = true)
 }
 
@@ -69,6 +93,7 @@ private fun Application.configureSessions() {
     install(Sessions) {
         cookie<Session>("APP_SESSION") {
             cookie.httpOnly = true
+            cookie.path = "/"
             cookie.secure = System.getenv("APP_ENV") == "production"
             cookie.extensions["SameSite"] = "Lax"
             transform(
@@ -84,13 +109,12 @@ private fun Application.configureAuthentication(port: Int) {
     install(Authentication) {
         oauth("google") {
             client = HttpClient(CIO)
-            urlProvider = {
-                "${
-                    System.getenv(
+            urlProvider =
+                {
+                    "${System.getenv(
                         "APP_ORIGIN",
-                    ) ?: "http://localhost:$port"
-                }/auth/callback"
-            }
+                    ) ?: "http://localhost:$port"}/auth/callback"
+                }
             settings =
                 OAuthServerSettings.OAuth2ServerSettings(
                     name = "google",
@@ -112,62 +136,152 @@ private fun Application.configureRouting(
 ) {
     routing {
         images(imageStore)
+        authRoutes(db)
         get("/api/me") {
-            val principal = call.appPrincipal
-            if (principal == null) {
+            val id = call.appPrincipal?.userId
+            val profile = id?.let { db.findUsers(listOf(it)).singleOrNull() }
+            if (profile ==
+                null
+            ) {
                 call.respondText("", status = HttpStatusCode.Unauthorized)
-                return@get
-            }
-
-            val profile = db.findUsers(listOf(principal.userId)).singleOrNull()
-            if (profile == null) {
-                call.respondText("", status = HttpStatusCode.Unauthorized)
-                return@get
-            }
-
-            call.respondText(
-                json.writeValueAsString(
-                    mapOf(
-                        "id" to profile.id,
-                        "email" to profile.email.address,
-                        "displayName" to profile.displayName,
-                    ),
-                ),
-                ContentType.Application.Json,
-            )
-        }
-
-        authenticate("google") {
-            get("/auth/login") {}
-            get("/auth/callback") {
-                val token =
-                    call.principal<OAuthAccessTokenResponse.OAuth2>()
-                if (token == null) {
-                    call.respondText(
-                        text = "",
-                        contentType = ContentType.Text.Plain,
-                        status = HttpStatusCode.Unauthorized,
-                    )
-                    return@get
-                }
-
-                val profile = db.userForGoogle(googleUser(token))
-                call.sessions.set(Session(profile.id.toString()))
-                call.respondRedirect("/")
+            } else {
+                call.respondProfile(profile, db.isGoogleUser(profile.id))
             }
         }
-
         get("/api/hello") {
             call.respondText(
                 """{"message":"Hello from Ktor"}""",
                 ContentType.Application.Json,
             )
         }
+        authenticate("google") {
+            get("/auth/login") {}
+            get("/auth/callback") {
+                val token = call.principal<OAuthAccessTokenResponse.OAuth2>()
+                if (token ==
+                    null
+                ) {
+                    call.respondText(
+                        "",
+                        status = HttpStatusCode.Unauthorized,
+                    )
+                } else {
+                    val profile = db.userForGoogle(googleUser(token))
+                    call.sessions.set(Session(profile.id.toString()))
+                    call.respondRedirect("/")
+                }
+            }
+        }
     }
-
     graphQl(db)
+}
+
+private fun Route.authRoutes(db: DSLContext) {
+    post("/api/auth/logout") {
+        call.sessions.clear<Session>()
+        call.respondText("", status = HttpStatusCode.NoContent)
+    }
+    post("/api/auth/register") {
+        val input = call.receiveJson<Registration>() ?: return@post
+        val result =
+            runCatching { db.registerUser(input) }.getOrElse {
+                call.respondRegistrationError(it)
+                return@post
+            }
+        call.sessions.set(Session(result.userId.toString()))
+        call.respondProfile(db.findUsers(listOf(result.userId)).single(), false)
+    }
+    post("/api/auth/login") {
+        val input = call.receiveJson<Login>() ?: return@post
+        val result = db.loginUser(input)
+        if (result ==
+            null
+        ) {
+            call.respondText(
+                "{\"error\":\"Invalid username or password\"}",
+                status = HttpStatusCode.Unauthorized,
+            )
+            return@post
+        }
+        call.sessions.set(Session(result.userId.toString()))
+        call.respondProfile(db.findUsers(listOf(result.userId)).single(), false)
+    }
+}
+
+private suspend inline fun <reified T> ApplicationCall.receiveJson(): T? =
+    runCatching { json.readValue(receiveText(), T::class.java) }
+        .onFailure {
+            if (it is CancellationException) {
+                currentCoroutineContext()
+                    .ensureActive()
+            }
+        }.getOrElse {
+            respondText(
+                "{\"error\":\"Invalid request\"}",
+                status = HttpStatusCode.BadRequest,
+            )
+            null
+        }
+
+private suspend fun ApplicationCall.respondProfile(
+    profile: UserProfile,
+    google: Boolean,
+) {
+    respondText(
+        json.writeValueAsString(
+            AuthResponse(
+                mapOf(
+                    "id" to profile.id,
+                    "version" to profile.version,
+                    "email" to profile.email.address,
+                    "displayName" to profile.displayName,
+                    "bio" to profile.bio,
+                    "avatarUrl" to profile.avatarUrl,
+                    "isGoogleUser" to google,
+                ),
+            ),
+        ),
+        ContentType.Application.Json,
+    )
+}
+
+private suspend fun ApplicationCall.respondRegistrationError(error: Throwable) {
+    val message = registrationError(error)
+    respondText(
+        "{\"error\":\"$message\"}",
+        status =
+            if (message ==
+                "Registration failed"
+            ) {
+                HttpStatusCode.BadRequest
+            } else {
+                HttpStatusCode.Conflict
+            },
+    )
 }
 
 private fun requireEnv(name: String): String =
     System.getenv(name)?.takeIf(String::isNotBlank)
         ?: error("Missing required environment variable: $name")
+
+private fun registrationError(error: Throwable): String {
+    var cause: Throwable? = error
+    while (cause != null) {
+        if (cause is PSQLException &&
+            cause.sqlState == "23505"
+        ) {
+            return when (cause.serverErrorMessage?.constraint) {
+                "users_current_email_key" -> "Email is already in use"
+                "user_credentials_username_key" -> "Username is already in use"
+                else -> "Email or username is already in use"
+            }
+        }
+        cause = cause.cause
+    }
+    return error.message?.takeIf {
+        it.contains("Password") ||
+            it.contains("username", true) ||
+            it.contains("email", true)
+    }
+        ?: "Registration failed"
+}

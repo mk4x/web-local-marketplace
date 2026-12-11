@@ -13,8 +13,17 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "@mui/x-tree-view": "^9.19.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.4",
+    "@types/google.maps": "^3.67.1",
+    "@vis.gl/react-google-maps": "^1.10.2",
+    "file-type": "^22.3.0",
+    "framer-motion": "^15.0.2",
     "graphql-request": "^7.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

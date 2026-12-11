@@ -1,91 +1,302 @@
 import { useQuery } from '@tanstack/react-query'
+import {
+  Alert,
+  Box,
+  FormControl,
+  InputLabel,
+  MenuItem,
+  Paper,
+  Select,
+  Skeleton,
+  Stack,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  SpeedDial,
+  SpeedDialIcon,
+  Typography,
+} from '@mui/material'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { getCategories, searchListings } from '../api/listings'
+import CategoryTree from '../components/CategoryTree'
+import CreateListingPage from './CreateListingPage'
 import ListingCard from '../components/ListingCard'
-import { useState } from 'react'
+import type { CurrentUser } from '../api/auth'
 
-type Props = { search: string }
+type Props = { search: string; user: CurrentUser | null }
+type FilterState = Parameters<typeof searchListings>[1]
 
-const inputClass = 'rounded border border-gray-300 px-3 py-2'
+const typeOptions = [
+  { value: 'sale', label: 'For sale' },
+  { value: 'free', label: 'Free' },
+  { value: 'wanted', label: 'Wanted' },
+  { value: 'trade', label: 'Trade' },
+]
 
-export default function BrowsePage({ search }: Props) {
-  const [filters, setFilters] = useState({
-    kind: '',
-    category: '',
-    maxPrice: '',
-  })
-
+export default function BrowsePage({ search, user }: Props) {
+  const [createOpen, setCreateOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const filters: FilterState = {
+    kinds: params.getAll('type'),
+    categories: params.getAll('category'),
+    minPrice: params.get('minPrice') ?? '',
+    maxPrice: params.get('maxPrice') ?? '',
+    sort: (params.get('sort') as FilterState['sort']) || 'relevance',
+  }
+  const [location, setLocation] = useState({ lon: 10.39, lat: 55.4 })
+  const [locationMessage, setLocationMessage] = useState('')
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      setLocationMessage('Showing listings near the default location.')
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) =>
+        setLocation({
+          lon: position.coords.longitude,
+          lat: position.coords.latitude,
+        }),
+      () =>
+        setLocationMessage(
+          'Location permission was not available; showing listings near ' +
+            'the default location.',
+        ),
+      { timeout: 8000 },
+    )
+  }, [])
   const { data, isPending, error } = useQuery({
-    queryKey: ['listings', search, filters],
-    queryFn: () => searchListings(search, filters),
+    queryKey: ['listings', search, filters, location],
+    queryFn: () => searchListings(search, filters, location),
   })
-
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: getCategories,
   })
+  const hasSale = filters.kinds.includes('sale')
+  const hasWanted = filters.kinds.includes('wanted')
+  const showPrice = filters.kinds.length === 0 || hasSale || hasWanted
+  const wantedOnly = hasWanted && !hasSale
+  const browseQuery = params.toString()
+  const setFilter = <K extends keyof FilterState>(
+    key: K,
+    value: FilterState[K],
+  ) => {
+    const nextFilters = { ...filters, [key]: value }
+    if (
+      key === 'kinds' &&
+      !(value as string[]).includes('sale') &&
+      !(value as string[]).includes('wanted')
+    ) {
+      nextFilters.minPrice = ''
+      nextFilters.maxPrice = ''
+    }
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      ;['type', 'category', 'minPrice', 'maxPrice', 'sort'].forEach((name) =>
+        next.delete(name),
+      )
+      nextFilters.kinds.forEach((item) => next.append('type', item))
+      nextFilters.categories.forEach((item) => next.append('category', item))
+      if (nextFilters.minPrice) next.set('minPrice', nextFilters.minPrice)
+      if (nextFilters.maxPrice) next.set('maxPrice', nextFilters.maxPrice)
+      if (nextFilters.sort !== 'relevance') next.set('sort', nextFilters.sort)
+      return next
+    })
+  }
 
   return (
-    <div>
-      <h1 className="mb-4 text-2xl font-bold">Browse</h1>
-      <div className="flex gap-6">
-        <div id="filter-section" className="flex w-1/4 flex-col gap-3">
-          <select
-            className={inputClass}
-            value={filters.kind}
-            onChange={(event) =>
-              setFilters({ ...filters, kind: event.target.value })
-            }
-          >
-            <option value="">Any type</option>
-            <option value="sale">For sale</option>
-            <option value="free">Free</option>
-            <option value="wanted">Wanted</option>
-            <option value="trade">Trade</option>
-          </select>
-          <select
-            className={inputClass}
-            value={filters.category}
-            onChange={(event) =>
-              setFilters({ ...filters, category: event.target.value })
-            }
-          >
-            <option value="">Any category</option>
-            {categories?.map((c) => (
-              <option key={c.path} value={c.path}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-          <input
-            type="number"
-            placeholder="Max price"
-            className={inputClass}
-            value={filters.maxPrice}
-            onChange={(event) =>
-              setFilters({ ...filters, maxPrice: event.target.value })
-            }
-          />
-        </div>
-        <div id="items-section" className="flex-1">
-          {isPending && <p>Loading...</p>}
-          {error && <p>{error.message}</p>}
-          {data && data.length === 0 && <p>No listings found.</p>}
+    <Box>
+      <Typography variant="h4" component="h1" gutterBottom>
+        Browse listings
+      </Typography>
+      {locationMessage && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {locationMessage}
+        </Alert>
+      )}
+      <Stack
+        direction={{ xs: 'column', md: 'row' }}
+        spacing={3}
+        sx={{ alignItems: 'flex-start' }}
+      >
+        <Paper
+          component="section"
+          id="filter-section"
+          sx={{ p: 2, width: { xs: '100%', md: 360 }, flexShrink: 0 }}
+        >
+          <Typography variant="h6" gutterBottom>
+            Filter and sort
+          </Typography>
+          <Stack spacing={2}>
+            <Box>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Listing type
+              </Typography>
+              <ToggleButtonGroup
+                value={filters.kinds}
+                onChange={(_, values: string[]) => setFilter('kinds', values)}
+                aria-label="Listing type"
+                sx={{ display: 'flex', flexWrap: 'wrap' }}
+              >
+                {typeOptions.map((option) => (
+                  <ToggleButton
+                    key={option.value}
+                    value={option.value}
+                    size="small"
+                  >
+                    {option.label}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Box>
+            {showPrice && (
+              <Stack direction="row" spacing={1}>
+                {!wantedOnly && (
+                  <TextField
+                    fullWidth
+                    label="Minimum price"
+                    type="text"
+                    value={filters.minPrice}
+                    onChange={(event) => {
+                      if (/^\d*$/.test(event.target.value))
+                        setFilter('minPrice', event.target.value)
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key.length === 1 &&
+                        !/\d/.test(event.key) &&
+                        !event.ctrlKey &&
+                        !event.metaKey
+                      )
+                        event.preventDefault()
+                    }}
+                    onBeforeInput={(event) => {
+                      const data = (event.nativeEvent as InputEvent).data
+                      if (data && /\D/.test(data)) event.preventDefault()
+                    }}
+                    slotProps={{
+                      htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' },
+                    }}
+                  />
+                )}
+                <TextField
+                  fullWidth
+                  label={wantedOnly ? 'Maximum wanted price' : 'Maximum price'}
+                  type="text"
+                  value={filters.maxPrice}
+                  onChange={(event) => {
+                    if (/^\d*$/.test(event.target.value))
+                      setFilter('maxPrice', event.target.value)
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key.length === 1 &&
+                      !/\d/.test(event.key) &&
+                      !event.ctrlKey &&
+                      !event.metaKey
+                    )
+                      event.preventDefault()
+                  }}
+                  onBeforeInput={(event) => {
+                    const data = (event.nativeEvent as InputEvent).data
+                    if (data && /\D/.test(data)) event.preventDefault()
+                  }}
+                  slotProps={{
+                    htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' },
+                  }}
+                />
+              </Stack>
+            )}
+            <FormControl fullWidth>
+              <InputLabel id="listing-sort-label">Sort by</InputLabel>
+              <Select
+                labelId="listing-sort-label"
+                value={filters.sort}
+                label="Sort by"
+                onChange={(event) =>
+                  setFilter('sort', event.target.value as FilterState['sort'])
+                }
+              >
+                <MenuItem value="relevance">Relevance</MenuItem>
+                <MenuItem value="newest">Newest</MenuItem>
+                <MenuItem value="distance">Distance</MenuItem>
+                <MenuItem value="price_asc">Price: low to high</MenuItem>
+                <MenuItem value="price_desc">Price: high to low</MenuItem>
+              </Select>
+            </FormControl>
+            <CategoryTree
+              categories={categories}
+              selectedItems={filters.categories}
+              onChange={(items) => setFilter('categories', items)}
+            />
+          </Stack>
+        </Paper>
+        <Box
+          component="section"
+          id="items-section"
+          sx={{ flex: 1, width: '100%' }}
+        >
+          {isPending && (
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: '1fr',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(4, minmax(0, 1fr))',
+                },
+                gap: 2,
+              }}
+            >
+              {Array.from({ length: 8 }, (_, index) => (
+                <Skeleton
+                  key={index}
+                  variant="rounded"
+                  animation="wave"
+                  height={280}
+                />
+              ))}
+            </Box>
+          )}
+          {error && <Alert severity="error">{error.message}</Alert>}
+          {data && data.length === 0 && (
+            <Typography>No listings found.</Typography>
+          )}
           {data && (
-            <div className="grid grid-cols-3 gap-4">
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: '1fr',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(4, minmax(0, 1fr))',
+                },
+                gap: 2,
+              }}
+            >
               {data.map((listing) => (
                 <ListingCard
                   key={listing.id}
-                  id={listing.id}
-                  title={listing.title}
-                  price={listing.price}
-                  distanceM={listing.distanceM}
-                  thumbnail={listing.thumbnail}
+                  {...listing}
+                  query={browseQuery}
                 />
               ))}
-            </div>
+            </Box>
           )}
-        </div>
-      </div>
-    </div>
+        </Box>
+      </Stack>
+      <SpeedDial
+        ariaLabel="Create a listing"
+        icon={<SpeedDialIcon />}
+        onClick={() => setCreateOpen(true)}
+        sx={{ position: 'fixed', right: 24, bottom: 24 }}
+      />
+      <CreateListingPage
+        user={user}
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+      />
+    </Box>
   )
 }
