@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Box } from '@mui/material'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
@@ -38,7 +38,10 @@ function App() {
   })
   return (
     <>
-      <Header user={user ?? null} />
+      <Header
+        user={user ?? null}
+        onMessages={() => setChatOpen((open) => !open)}
+      />
       <Box component="main" sx={{ p: { xs: 2, md: 3 } }}>
         <Routes>
           <Route
