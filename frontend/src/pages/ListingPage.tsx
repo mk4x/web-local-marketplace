@@ -1,18 +1,35 @@
-import { useParams, Link } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import {
+  Box,
+  Breadcrumbs,
+  Card,
+  CardContent,
+  Chip,
+  Divider,
+  Button,
+  ImageList,
+  ImageListItem,
+  Paper,
+  Stack,
+  Skeleton,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { getListing } from '../api/listings'
 import { useState } from 'react'
 import { getConversations, startConversation } from '../api/chat'
 import { getCurrentUser } from '../api/auth'
+import { GoogleLocationMap } from '../components/GoogleLocationPicker'
 
 export default function ListingPage() {
   const { id } = useParams()
-
+  const location = useLocation()
+  const browseUrl = location.search ? `/${location.search}` : '/'
   const { data, isPending, error } = useQuery({
     queryKey: ['listing', id],
     queryFn: () => getListing(id!),
   })
-
   const [text, setText] = useState('')
   const [sent, setSent] = useState(false)
   const { data: user } = useQuery({
@@ -28,70 +45,157 @@ export default function ListingPage() {
   })
   const hasChat = sent || convs?.some((c) => c.listing.id === id)
 
-  if (isPending) return <p>Loading...</p>
-  if (error) return <p>{error.message}</p>
-  if (!data) return <p>Listing not found</p>
+  if (isPending) {
+    return (
+      <Stack spacing={2}>
+        <Skeleton variant="rounded" animation="wave" height={360} />
+        <Skeleton variant="text" animation="wave" width="55%" height={54} />
+        <Skeleton variant="text" animation="wave" width="30%" height={42} />
+        <Skeleton variant="rounded" animation="wave" height={120} />
+      </Stack>
+    )
+  }
+  if (error) return <Typography color="error">{error.message}</Typography>
+  if (!data) return <Typography>Listing not found</Typography>
 
+  const categoryParts = data.category.split('.').filter(Boolean)
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4">
-      <Link to="/" className="text-sm text-blue-600">
-        Back
-      </Link>
-
-      {data.imageUrls.length > 0 ? (
-        <div className="grid grid-cols-2 gap-4">
-          {data.imageUrls.map((url) => (
-            <img
-              key={url}
-              src={'/images/' + url}
-              alt={data.title}
-              className="h-64 w-full rounded object-contain bg-gray-100"
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="h-64 rounded bg-gray-200" />
-      )}
-
-      <h1 className="text-2xl font-bold">{data.title}</h1>
-      <p className="text-xl">{data.price ? data.price + ' kr' : 'Free'}</p>
-
-      <div className="flex gap-2 text-sm">
-        <span className="rounded bg-gray-100 px-2 py-1">{data.kind}</span>
-        <span className="rounded bg-gray-100 px-2 py-1">{data.status}</span>
-        <span className="rounded bg-gray-100 px-2 py-1">{data.category}</span>
-      </div>
-
-      <p>{data.description || 'No description'}</p>
-      <p className="text-sm text-gray-600">Sold by {data.sellerName}</p>
-
-      {ME && data.sellerId !== ME && !hasChat && (
-        <form
-          className="flex gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            if (!text) return
-            await startConversation(data.id, ME, text)
-            setText('')
-            setSent(true)
-          }}
-        >
-          <input
-            className="flex-1 rounded border px-2"
-            placeholder="Write to the seller"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button className="cursor-pointer rounded bg-blue-500 px-3 py-2 text-white hover:bg-blue-600">
-            Send message
-          </button>
-        </form>
-      )}
-      {hasChat && (
-        <p className="text-sm text-gray-600">
-          You have a chat about this, see Messages
-        </p>
-      )}
-    </div>
+    <Box sx={{ maxWidth: 1100, mx: 'auto' }}>
+      <Button component={Link} to={browseUrl} sx={{ mb: 2 }}>
+        Back to browse
+      </Button>
+      <Stack spacing={3}>
+        {data.imageUrls.length > 0 ? (
+          <ImageList
+            cols={2}
+            gap={12}
+            sx={{ m: 0, borderRadius: 2, overflow: 'hidden' }}
+          >
+            {data.imageUrls.map((url) => (
+              <ImageListItem key={url} sx={{ bgcolor: 'action.hover' }}>
+                <img
+                  src={`/images/${url}`}
+                  alt={data.title}
+                  loading="lazy"
+                  style={{ height: 360, objectFit: 'cover' }}
+                />
+              </ImageListItem>
+            ))}
+          </ImageList>
+        ) : (
+          <Paper
+            sx={{
+              height: 360,
+              display: 'grid',
+              placeItems: 'center',
+              bgcolor: 'action.hover',
+            }}
+          >
+            <Typography color="text.secondary">
+              No photo for this listing
+            </Typography>
+          </Paper>
+        )}
+        <Stack spacing={3}>
+          <Stack spacing={2} sx={{ minWidth: 0 }}>
+            <Stack
+              direction="row"
+              spacing={1}
+              sx={{ flexWrap: 'wrap', gap: 1 }}
+            >
+              <Chip label={data.kind} color="primary" />
+              <Chip label={data.status} variant="outlined" />
+            </Stack>
+            <Typography variant="h3" component="h1">
+              {data.title}
+            </Typography>
+            <Typography variant="h4" color="primary.main">
+              {data.kind === 'free'
+                ? 'Free'
+                : data.kind === 'trade'
+                  ? 'Trade'
+                  : data.kind === 'wanted'
+                    ? data.price
+                      ? `Max price: ${data.price} kr`
+                      : 'No maximum price'
+                    : data.price
+                      ? `${data.price} kr`
+                      : 'Price on request'}
+            </Typography>
+            <Divider />
+            <Breadcrumbs aria-label="Listing category">
+              {categoryParts.map((part) => (
+                <Typography
+                  key={part}
+                  color="text.secondary"
+                  sx={{ textTransform: 'capitalize' }}
+                >
+                  {part.replaceAll('_', ' ')}
+                </Typography>
+              ))}
+            </Breadcrumbs>
+            <Typography variant="h6">Description</Typography>
+            <Typography sx={{ whiteSpace: 'pre-wrap' }}>
+              {data.description || 'No description provided.'}
+            </Typography>
+            <Typography color="text.secondary">
+              Listed by {data.sellerName}
+            </Typography>
+            {ME && data.sellerId !== ME && !hasChat && (
+              <Stack
+                component="form"
+                direction="row"
+                spacing={1}
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  if (!text) return
+                  await startConversation(data.id, ME, text)
+                  setText('')
+                  setSent(true)
+                }}
+              >
+                <TextField
+                  size="small"
+                  fullWidth
+                  placeholder="Write to the seller"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+                <Button type="submit" variant="contained">
+                  Send message
+                </Button>
+              </Stack>
+            )}
+            {hasChat && (
+              <Typography color="text.secondary">
+                You have a chat about this, see Messages
+              </Typography>
+            )}
+          </Stack>
+          <Card>
+            <CardContent>
+              <Stack spacing={2}>
+                <Typography variant="h6">Item location</Typography>
+                {data.lat !== null && data.lon !== null ? (
+                  <>
+                    <GoogleLocationMap
+                      value={{ lat: data.lat, lng: data.lon }}
+                    />
+                    <Typography variant="caption" color="text.secondary">
+                      Approximate location: {data.lat.toFixed(5)},{' '}
+                      {data.lon.toFixed(5)}
+                    </Typography>
+                  </>
+                ) : (
+                  <Typography color="text.secondary">
+                    Location unavailable.
+                  </Typography>
+                )}
+              </Stack>
+            </CardContent>
+          </Card>
+        </Stack>
+      </Stack>
+    </Box>
   )
 }

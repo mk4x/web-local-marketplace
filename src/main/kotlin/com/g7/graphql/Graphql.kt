@@ -9,6 +9,8 @@ import com.fasterxml.jackson.module.kotlin.KotlinFeature
 import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.g7.auth.AppPrincipal
 import com.g7.auth.appPrincipal
+import com.g7.auth.isGoogleUser
+import com.g7.auth.updatePassword
 import com.g7.category.categories
 import com.g7.chat.MessageBus
 import com.g7.chat.conversation
@@ -245,6 +247,15 @@ private fun mutations(
             val principal = env.principal()
             val input = env.input(ProfileEdit::class.java)
             require(input.userId == principal.userId) { "Forbidden" }
+            if (db.isGoogleUser(principal.userId)) {
+                require(input.email == null) {
+                    "Google accounts cannot change their email address"
+                }
+                require(input.password == null) {
+                    "Google accounts cannot change their password"
+                }
+            }
+            input.password?.let { db.updatePassword(principal.userId, it) }
             db.editProfile(input)
         }.dataFetcher("createListing") { env ->
             val principal = env.principal()

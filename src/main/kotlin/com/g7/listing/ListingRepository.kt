@@ -72,8 +72,11 @@ data class SearchFilter(
     val text: String? = null,
     val category: CategoryPath? = null,
     val kind: ListingKind? = null,
+    val categories: List<CategoryPath> = emptyList(),
+    val kinds: List<ListingKind> = emptyList(),
     val minPrice: BigDecimal? = null,
     val maxPrice: BigDecimal? = null,
+    val sort: String = "relevance",
     val radiusM: Int? = null,
     val limit: Int = 30,
     val offset: Int = 0,
@@ -105,6 +108,7 @@ data class Listing(
 data class ListingHit(
     val id: UUID,
     val title: String,
+    val kind: ListingKind,
     val price: BigDecimal?,
     val currency: String?,
     val thumbnail: String?,
@@ -400,8 +404,11 @@ with p as (
         q text,
         category category_path,
         kind listing_kind,
+        categories category_path[],
+        kinds listing_kind[],
         min_price numeric,
         max_price numeric,
+        sort_order text,
         radius_m integer,
         page_size integer,
         page_offset integer
@@ -415,6 +422,7 @@ with p as (
 select
     l.listing_id,
     l.title,
+    cast(l.kind as text) as kind,
     (l.price).amount as price_amount,
     (l.price).currency as price_currency,
     cast(l.image_urls[1] as text) as thumbnail,
@@ -426,10 +434,21 @@ where
     and (o.tsq is null or l.search_vector @@ o.tsq)
     and (p.category is null or l.category <@ p.category)
     and (p.kind is null or l.kind = p.kind)
+    and (coalesce(cardinality(p.categories), 0) = 0
+        or exists (select 1 from unnest(p.categories) c where l.category <@ c))
+    and (coalesce(cardinality(p.kinds), 0) = 0 or l.kind = any(p.kinds))
     and (p.min_price is null or (l.price).amount >= p.min_price)
     and (p.max_price is null or (l.price).amount <= p.max_price)
     and (p.radius_m is null or st_dwithin(l.location, o.pt, p.radius_m))
-order by ts_rank(l.search_vector, o.tsq) desc, l.location <-> o.pt
+order by
+    case when p.sort_order = 'price_asc'
+        then coalesce((l.price).amount, 999999999999) end asc,
+    case when p.sort_order = 'price_desc'
+        then coalesce((l.price).amount, -1) end desc,
+    case when p.sort_order = 'newest' then l.updated_at end desc,
+    case when p.sort_order = 'distance' then l.location <-> o.pt end asc,
+    ts_rank(l.search_vector, o.tsq) desc,
+    l.location <-> o.pt
 limit (select page_size from p) offset (select page_offset from p)
 """
 
@@ -497,8 +516,11 @@ private fun SearchFilter.toRow() =
         "q" to text,
         "category" to category?.toString(),
         "kind" to kind?.literal,
+        "categories" to categories.map { it.toString() }.ifEmpty { null },
+        "kinds" to kinds.map { it.literal }.ifEmpty { null },
         "min_price" to minPrice,
         "max_price" to maxPrice,
+        "sort_order" to sort,
         "radius_m" to radiusM,
         "page_size" to limit,
         "page_offset" to offset,
@@ -556,6 +578,7 @@ private fun Record.toListingHit() =
     ListingHit(
         id = read(LISTINGS_CURRENT.LISTING_ID),
         title = read(LISTINGS_CURRENT.TITLE),
+        kind = enumEntries<ListingKind>().first { it.literal == read(KIND) },
         price = read(PRICE),
         currency = read(CURRENCY),
         thumbnail = read(THUMBNAIL),

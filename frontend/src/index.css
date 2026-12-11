@@ -1,1 +1,7 @@
 @import 'tailwindcss';
+
+.google-place-autocomplete {
+  color-scheme: light;
+  background: white;
+  border-radius: 4px;
+}
