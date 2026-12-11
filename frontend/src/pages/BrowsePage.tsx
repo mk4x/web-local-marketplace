@@ -123,7 +123,6 @@ export default function BrowsePage({ search, user }: Props) {
     queryFn: getCategories,
   })
 
-
   const queryClient = useQueryClient()
   useEffect(() => {
     // on price or distance sort it would not belong on top, so those
