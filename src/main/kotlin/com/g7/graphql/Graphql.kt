@@ -16,6 +16,7 @@ import com.g7.chat.MessageBus
 import com.g7.chat.conversation
 import com.g7.chat.conversationFor
 import com.g7.chat.conversationsFor
+import com.g7.chat.markRead
 import com.g7.chat.messagesIn
 import com.g7.chat.sendMessage
 import com.g7.chat.startConversation
@@ -283,6 +284,11 @@ private fun mutations(
             db
                 .sendMessage(conv.id, userId, env.string("body"))
                 .also { bus.publish(it) }
+        }.dataFetcher("markRead") { env ->
+            val userId = env.principal().userId
+            val conv = db.conversationFor(env.uuid("conversationId"), userId)
+            requireNotNull(conv) { "Forbidden" }
+            db.markRead(conv, userId).also { bus.publishRead(it) }
         }
 
 private fun subscriptions(
@@ -290,14 +296,21 @@ private fun subscriptions(
     bus: MessageBus,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
-    type.dataFetcher("messageAdded") { env ->
-        val userId = env.principal().userId
-        bus.messages
-            .filter { msg ->
-                val c = db.conversation(msg.conversationId)
-                c != null && (c.buyerId == userId || c.sellerId == userId)
-            }.asPublisher()
-    }
+    type
+        .dataFetcher("messageAdded") { env ->
+            val userId = env.principal().userId
+            bus.messages
+                .filter { msg ->
+                    val c = db.conversation(msg.conversationId)
+                    c != null && (c.buyerId == userId || c.sellerId == userId)
+                }.asPublisher()
+        }.dataFetcher("conversationRead") { env ->
+            // only convs the user is in
+            val userId = env.principal().userId
+            bus.reads
+                .filter { c -> c.buyerId == userId || c.sellerId == userId }
+                .asPublisher()
+        }
 
 private fun DataFetchingEnvironment.principal(): AppPrincipal =
     when (
@@ -328,6 +341,15 @@ private fun nestedConversation(
         .dataFetcher(
             "lastMessage",
         ) { env -> db.messagesIn(env.source().id).lastOrNull() }
+        .dataFetcher("otherLastReadAt") { env ->
+            // if the user is the buyer, the other one is the seller, and the other way
+            val conv = env.source()
+            if (conv.buyerId == env.principal().userId) {
+                conv.sellerLastReadAt?.toString()
+            } else {
+                conv.buyerLastReadAt?.toString()
+            }
+        }
 
 private fun nestedListing(
     type: TypeRuntimeWiring.Builder,
