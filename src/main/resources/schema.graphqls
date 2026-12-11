@@ -187,4 +187,5 @@ type Mutation {
 
 type Subscription {
   messageAdded(userId: ID!): Message!
+  listingAdded: Listing!
 }
