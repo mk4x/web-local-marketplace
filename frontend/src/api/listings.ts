@@ -1,4 +1,5 @@
 import { request } from 'graphql-request'
+import { socket } from './chat'
 
 // gql-request needs a full url, a relative one throws
 const url = window.location.origin + '/graphql'
@@ -137,4 +138,84 @@ export async function uploadImages(
     throw new Error(data.error ?? `Upload failed (${response.status})`)
   }
   return data.paths as string[]
+}
+
+// what the socket sends when someone creates a listing
+export type NewListingEvent = {
+  id: string
+  title: string
+  description: string
+  category: string
+  kind: string
+  price: string | null
+  imageUrls: string[]
+  lon: number | null
+  lat: number | null
+}
+
+// calls onNew with the listing every time someone creates one
+export function subscribeListings(onNew: (l: NewListingEvent) => void) {
+  return socket.subscribe<{ listingAdded: NewListingEvent }>(
+    {
+      query: `subscription { listingAdded {
+        id title description category kind price imageUrls lon lat
+      } }`,
+    },
+    {
+      next: (r) => r.data && onNew(r.data.listingAdded),
+      error: console.error,
+      complete: () => {},
+    },
+  )
+}
+
+// does the new listing fit the search the user is looking at?
+// same filters as the backend search, but the text check is simpler:
+// every word just has to be in the title or description
+export function matchesSearch(
+  l: NewListingEvent,
+  text: string,
+  filters: Filters,
+) {
+  const words = text.toLowerCase().split(' ')
+  const where = (l.title + ' ' + l.description).toLowerCase()
+  if (!words.every((w) => where.includes(w))) return false
+
+  if (filters.kinds.length > 0 && !filters.kinds.includes(l.kind)) {
+    return false
+  }
+  if (
+    filters.categories.length > 0 &&
+    !filters.categories.some((c) => l.category.startsWith(c))
+  ) {
+    return false
+  }
+
+  const price = Number(l.price)
+  if (filters.minPrice && (!l.price || price < Number(filters.minPrice))) {
+    return false
+  }
+  if (filters.maxPrice && (!l.price || price > Number(filters.maxPrice))) {
+    return false
+  }
+  return true
+}
+
+// same shape as a search result, so ListingCard can show it
+export function toHit(
+  l: NewListingEvent,
+  me: { lon: number; lat: number },
+): Listing {
+  // rough distance, fine for "x km away": a degree is about 111 km, and in
+  // denmark a degree east-west is only about 0.57 of that
+  const dLat = ((l.lat ?? me.lat) - me.lat) * 111000
+  const dLon = ((l.lon ?? me.lon) - me.lon) * 111000 * 0.57
+  return {
+    id: l.id,
+    title: l.title,
+    kind: l.kind,
+    price: l.price,
+    distanceM: Math.sqrt(dLat * dLat + dLon * dLon),
+    thumbnail: l.imageUrls[0] ?? null,
+  }
 }
