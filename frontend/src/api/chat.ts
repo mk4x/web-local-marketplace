@@ -25,10 +25,11 @@ export type Conversation = {
   buyer: { id: string; displayName: string }
   seller: { id: string; displayName: string }
   lastMessage: Message | null
+  otherLastReadAt: string | null
 }
 
 const message = `id senderId conversationId body createdAt`
-const conversation = `id listing { id title price imageUrls } buyer { id displayName } seller { id displayName } lastMessage { ${message} }`
+const conversation = `id listing { id title price imageUrls } buyer { id displayName } seller { id displayName } lastMessage { ${message} } otherLastReadAt`
 
 export async function getConversations(userId: string) {
   const data = await request<{ conversations: Conversation[] }>(
@@ -90,6 +91,34 @@ export function subscribeMessages(
     },
     {
       next: (result) => result.data && onMessage(result.data.messageAdded),
+      error: console.error,
+      complete: () => {},
+    },
+  )
+}
+
+// the message is read, tell other over socket
+export async function markRead(conversationId: string) {
+  await request(
+    url,
+    `mutation ($conversationId: ID!) { markRead(conversationId: $conversationId) { id } }`,
+    { conversationId },
+  )
+}
+
+export function subscribeReads(
+  userId: string,
+  onRead: (c: { id: string; otherLastReadAt: string | null }) => void,
+) {
+  return socket.subscribe<{
+    conversationRead: { id: string; otherLastReadAt: string | null }
+  }>(
+    {
+      query: `subscription ($userId: ID!) { conversationRead(userId: $userId) { id otherLastReadAt } }`,
+      variables: { userId },
+    },
+    {
+      next: (result) => result.data && onRead(result.data.conversationRead),
       error: console.error,
       complete: () => {},
     },
