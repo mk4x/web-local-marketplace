@@ -122,6 +122,30 @@ export default function BrowsePage({ search, user }: Props) {
     queryKey: ['categories'],
     queryFn: getCategories,
   })
+
+
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    // on price or distance sort it would not belong on top, so those
+    // lists just get it next time they load
+    const newestFirst =
+      filters.sort === 'newest' || filters.sort === 'relevance'
+    if (!newestFirst) return
+
+    function addToList(listing: NewListingEvent) {
+      if (!matchesSearch(listing, search, filters)) return
+
+      const key = ['listings', search, filters, location]
+      const list = queryClient.getQueryData<Listing[]>(key)
+      if (!list) return
+      if (list.some((l) => l.id === listing.id)) return // already there
+
+      queryClient.setQueryData(key, [toHit(listing, location), ...list])
+    }
+
+    const stopListening = subscribeListings(addToList)
+    return stopListening // when the search changes or the page closes
+  }, [queryClient, search, filters, location])
   const hasSale = filters.kinds.includes('sale')
   const hasWanted = filters.kinds.includes('wanted')
   const showPrice = filters.kinds.length === 0 || hasSale || hasWanted
