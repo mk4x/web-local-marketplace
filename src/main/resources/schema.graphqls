@@ -157,6 +157,8 @@ type Conversation {
   seller: User
   lastMessage: Message
   messages(limit: Int, before: String): [Message!]!
+  # when the other person last opened the conv, for "Seen"
+  otherLastReadAt: String
 }
 
 type Message {
@@ -183,9 +185,11 @@ type Mutation {
   editListing(input: ListingEditInput!): Listing
   startConversation(listingId: ID!, buyerId: ID!, body: String!): Conversation!
   sendMessage(conversationId: ID!, senderId: ID!, body: String!): Message!
+  markRead(conversationId: ID!): Conversation!
 }
 
 type Subscription {
   messageAdded(userId: ID!): Message!
+  conversationRead(userId: ID!): Conversation!
   listingAdded: Listing!
 }

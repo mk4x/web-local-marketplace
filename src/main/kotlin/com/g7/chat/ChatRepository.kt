@@ -6,6 +6,7 @@ import com.g7.database.jooq.tables.Conversations.CONVERSATIONS
 import com.g7.database.jooq.tables.pojos.Conversations
 import com.g7.database.jooq.tables.pojos.Messages
 import org.jooq.DSLContext
+import java.time.OffsetDateTime
 import java.util.UUID
 
 fun DSLContext.sendMessage(
@@ -74,3 +75,21 @@ fun DSLContext.messagesIn(conversationId: UUID): List<Messages> =
         .where(MESSAGES.CONVERSATION_ID.eq(conversationId))
         .orderBy(MESSAGES.CREATED_AT)
         .fetchInto(Messages::class.java)
+
+// the user has read everything in the conv up to now
+fun DSLContext.markRead(
+    conv: Conversations,
+    userId: UUID,
+): Conversations {
+    val column =
+        if (conv.buyerId == userId) {
+            CONVERSATIONS.BUYER_LAST_READ_AT
+        } else {
+            CONVERSATIONS.SELLER_LAST_READ_AT
+        }
+    return update(CONVERSATIONS)
+        .set(column, OffsetDateTime.now())
+        .where(CONVERSATIONS.ID.eq(conv.id))
+        .returning()
+        .fetchSingleInto(Conversations::class.java)
+}
