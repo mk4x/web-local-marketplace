@@ -80,6 +80,7 @@ export default function BrowsePage({ search, user }: Props) {
   const { data, isPending, error } = useQuery({
     queryKey: ['listings', search, filters, location],
     queryFn: () => searchListings(search, filters, location),
+    staleTime: 5 * 60 * 1000,
   })
   const { data: categories } = useQuery({
     queryKey: ['categories'],
