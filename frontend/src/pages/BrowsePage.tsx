@@ -135,11 +135,15 @@ export default function BrowsePage({ search, user }: Props) {
       if (!matchesSearch(listing, search, filters)) return
 
       const key = ['listings', search, filters, location]
-      const list = queryClient.getQueryData<Listing[]>(key)
-      if (!list) return
-      if (list.some((l) => l.id === listing.id)) return // already there
+      const old = queryClient.getQueryData<InfiniteData<Listing[], number>>(key)
+      if (!old) return
+      if (old.pages.some((p) => p.some((l) => l.id === listing.id))) return
 
-      queryClient.setQueryData(key, [toHit(listing, location), ...list])
+      const [first = [], ...rest] = old.pages
+      queryClient.setQueryData(key, {
+        ...old,
+        pages: [[toHit(listing, location), ...first], ...rest],
+      })
     }
 
     const stopListening = subscribeListings(addToList)
