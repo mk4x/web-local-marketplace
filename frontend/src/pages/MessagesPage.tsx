@@ -21,6 +21,7 @@ import {
   getConversations,
   getMessages,
   markRead,
+  MESSAGE_PAGE,
   type Message,
   sendMessage,
   subscribeMessages,
@@ -46,18 +47,36 @@ export default function MessagesPage() {
     if (ME) getConversations(ME).then(setConversations)
   }, [ME])
 
+  const [hasOlder, setHasOlder] = useState(false)
+
   useEffect(() => {
     if (!id) return
-    getMessages(id).then(setMessages)
+    let stale = false
+    getMessages(id).then((page) => {
+      if (stale) return
+      setMessages(page)
+      setHasOlder(page.length === MESSAGE_PAGE)
+    })
     markRead(id)
+    return () => {
+      stale = true
+    }
   }, [id])
+
+  async function loadOlder() {
+    const oldest = messages[0]
+    if (!id || !oldest) return
+    const page = await getMessages(id, oldest.id)
+    setMessages((old) => (old[0]?.id === oldest.id ? [...page, ...old] : old))
+    setHasOlder(page.length === MESSAGE_PAGE)
+  }
 
   useEffect(() => {
     if (!ME) return
     return subscribeMessages(ME, (m) => {
       getConversations(ME).then(setConversations)
       if (m.conversationId !== id) return
-      setMessages((old) => [...old, m])
+      setMessages((old) => (old.some((o) => o.id === m.id) ? old : [...old, m]))
       if (m.senderId !== ME) markRead(id)
     })
   }, [id, ME])
@@ -165,6 +184,11 @@ export default function MessagesPage() {
             </Stack>
             <Divider />
             <Stack spacing={1} sx={{ p: 2, flex: 1, overflowY: 'auto' }}>
+              {hasOlder && (
+                <Button size="small" onClick={loadOlder}>
+                  Load older messages
+                </Button>
+              )}
               {messages.map((m, i) => {
                 const mine = m.senderId === ME
                 return (

@@ -40,11 +40,15 @@ export async function getConversations(userId: string) {
   return data.conversations
 }
 
-export async function getMessages(conversationId: string) {
+export const MESSAGE_PAGE = 50
+
+export async function getMessages(conversationId: string, before?: string) {
   const data = await request<{ conversation: { messages: Message[] } | null }>(
     url,
-    `query ($id: ID!) { conversation(id: $id) { messages { ${message} } } }`,
-    { id: conversationId },
+    `query ($id: ID!, $limit: Int, $before: ID) {
+      conversation(id: $id) { messages(limit: $limit, before: $before) { ${message} } }
+    }`,
+    { id: conversationId, limit: MESSAGE_PAGE, before },
   )
   return data.conversation?.messages ?? []
 }
