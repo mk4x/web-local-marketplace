@@ -5,6 +5,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { getCurrentUser } from './api/auth'
 import Header from './components/Header'
 import BrowsePage from './pages/BrowsePage'
+import MyListingsPage from './pages/MyListingsPage'
 import ListingPage from './pages/ListingPage'
 import NotFoundPage from './pages/NotFoundPage'
 import ProfilePage from './pages/ProfilePage'
@@ -29,7 +30,9 @@ function App() {
                 ? 'Listing Details'
                 : location.pathname.startsWith('/messages')
                   ? 'Messages'
-                  : 'Page Not Found'
+                  : location.pathname.startsWith('/mylistings')
+                    ? 'My Listings'
+                    : 'Page not found'
     document.title = `${title} | Local Marketplace`
   }, [location.pathname])
   const { data: user } = useQuery({
@@ -45,6 +48,7 @@ function App() {
             path="/"
             element={<BrowsePage search={search} user={user ?? null} />}
           />
+          <Route path = "/mylistings" element={<MyListingsPage />} />
           <Route path="/listings/:id" element={<ListingPage />} />
           <Route path="/messages" element={<MessagesPage />} />
           <Route path="/messages/:id" element={<MessagesPage />} />

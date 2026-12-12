@@ -104,6 +104,19 @@ export async function searchListings(
   return data.searchListings
 }
 
+export async function getMyListings() {
+  const data = await request<{ myListings: ListingDetail[] }>(
+    url,
+    `query {
+      myListings {
+        id sellerId sellerName version title description
+        category kind status price imageUrls lon lat
+      }
+    }`,
+  )
+  return data.myListings
+}
+
 export async function createListing(input: NewListing, sellerId: string) {
   const data = await request<{ createListing: { id: string } }>(
     url,
