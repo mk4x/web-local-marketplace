@@ -72,12 +72,24 @@ export default function ListingPage() {
             sx={{ m: 0, borderRadius: 2, overflow: 'hidden' }}
           >
             {data.imageUrls.map((url) => (
-              <ImageListItem key={url} sx={{ bgcolor: 'action.hover' }}>
+              <ImageListItem
+                key={url}
+                sx={{
+                  bgcolor: 'action.hover',
+                  borderRadius: 2,
+                  overflow: 'hidden',
+                }}
+              >
                 <img
                   src={`/images/${url}`}
                   alt={data.title}
                   loading="lazy"
-                  style={{ height: 360, objectFit: 'cover' }}
+                  style={{
+                    width: '100%',
+                    height: 360,
+                    objectFit: 'cover',
+                    display: 'block',
+                  }}
                 />
               </ImageListItem>
             ))}
@@ -162,7 +174,7 @@ export default function ListingPage() {
                   onChange={(e) => setText(e.target.value)}
                 />
                 <Button type="submit" variant="contained">
-                  Send message
+                  Send
                 </Button>
               </Stack>
             )}
