@@ -79,6 +79,8 @@ import org.slf4j.LoggerFactory
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration.Companion.seconds
+import com.g7.listing.SellerListingsFilter
+import com.g7.listing.listingsBySeller
 
 private const val MAX_LIMIT = 100
 private const val MESSAGE_PAGE = 50
@@ -240,6 +242,16 @@ private fun queries(
         .dataFetcher("conversation") { env ->
             db.conversationFor(env.id(), env.principal().userId)
         }
+        .dataFetcher("myListings") { env ->
+            db.listingsBySeller(
+                SellerListingsFilter(
+                    sellerId = env.principal().userId,
+                    limit = env.getArgument<Int>("limit") ?: 30,
+                    offset = env.getArgument<Int>("offset") ?: 0,
+
+                )
+            )
+        }
 
 private fun mutations(
     db: DSLContext,
@@ -398,6 +410,11 @@ private fun <T> DataFetchingEnvironment.input(
 ): T = mapper.convertValue(getArgument<Any>(name), type)
 
 private fun SearchFilter.capped() =
+    copy(
+        limit = limit.coerceIn(1, MAX_LIMIT),
+        offset = offset.coerceAtLeast(0),
+    )
+private fun SellerListingsFilter.capped() =
     copy(
         limit = limit.coerceIn(1, MAX_LIMIT),
         offset = offset.coerceAtLeast(0),

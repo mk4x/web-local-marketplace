@@ -82,6 +82,12 @@ data class SearchFilter(
     val offset: Int = 0,
 )
 
+data class SellerListingsFilter(
+    val sellerId: UUID,
+    val limit: Int = 30,
+    val offset: Int = 0,
+)
+
 data class Listing(
     val id: UUID,
     val sellerId: UUID,
@@ -132,6 +138,9 @@ fun DSLContext.editListings(edits: List<ListingEdit>) =
 
 fun DSLContext.findListings(ids: List<UUID>): List<Listing> =
     fetchRows(SELECT, mapOf("ids" to ids)).map { it.toListing() }
+
+fun DSLContext.listingsBySeller(filter: SellerListingsFilter): List<Listing> =
+    fetchRows(BY_SELLER, filter.toRow()).map { it.toListing() }
 
 fun DSLContext.searchListings(filter: SearchFilter): List<ListingHit> =
     fetchRows(SEARCH, filter.toRow()).map { it.toListingHit() }
@@ -367,11 +376,7 @@ from v
 where c.listing_id = v.listing_id
 """
 
-private const val SELECT = """
-with p as (
-    select * from jsonb_to_record(cast(? as jsonb)) as p(ids uuid[])
-)
-select
+private const val LISTING_COLUMNS = """
     l.listing_id,
     l.seller_id,
     u.display_name as seller_name,
@@ -391,9 +396,35 @@ select
     cast(l.delivery as text[]) as delivery,
     st_x(cast(l.location as geometry)) as lon,
     st_y(cast(l.location as geometry)) as lat
+"""
+
+private const val SELECT = """
+with p as (
+    select * from jsonb_to_record(cast(? as jsonb)) as p(ids uuid[])
+)
+select
+    $LISTING_COLUMNS
 from current_listings l
 join current_users u on u.user_id = l.seller_id
 where l.listing_id in (select unnest(ids) from p)
+"""
+
+private const val BY_SELLER = """
+with p as (
+    select * from jsonb_to_record(cast(? as jsonb)) as p(
+        seller_id uuid,
+        page_size integer,
+        page_offset integer
+    )
+)
+select
+    $LISTING_COLUMNS
+from listings_current l
+join current_users u on u.user_id = l.seller_id
+where l.seller_id = (select seller_id from p)
+  and not l.is_deleted
+order by l.updated_at desc
+limit (select page_size from p) offset (select page_offset from p)
 """
 
 private const val SEARCH = """
@@ -523,6 +554,13 @@ private fun SearchFilter.toRow() =
         "max_price" to maxPrice,
         "sort_order" to sort,
         "radius_m" to radiusM,
+        "page_size" to limit,
+        "page_offset" to offset,
+    )
+
+private fun SellerListingsFilter.toRow() =
+    mapOf(
+        "seller_id" to sellerId,
         "page_size" to limit,
         "page_offset" to offset,
     )
