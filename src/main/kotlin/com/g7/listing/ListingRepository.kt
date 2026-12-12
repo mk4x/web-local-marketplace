@@ -448,7 +448,8 @@ order by
     case when p.sort_order = 'newest' then l.updated_at end desc,
     case when p.sort_order = 'distance' then l.location <-> o.pt end asc,
     ts_rank(l.search_vector, o.tsq) desc,
-    l.location <-> o.pt
+    l.location <-> o.pt,
+    l.listing_id
 limit (select page_size from p) offset (select page_offset from p)
 """
 
