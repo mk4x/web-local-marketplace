@@ -1,7 +1,13 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   Alert,
   Box,
+  Button,
   FormControl,
   InputLabel,
   MenuItem,
@@ -16,13 +22,14 @@ import {
   SpeedDialIcon,
   Typography,
 } from '@mui/material'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
   getCategories,
   type Listing,
   matchesSearch,
   type NewListingEvent,
+  SEARCH_PAGE,
   searchListings,
   subscribeListings,
   toHit,
@@ -77,10 +84,40 @@ export default function BrowsePage({ search, user }: Props) {
       { timeout: 8000 },
     )
   }, [])
-  const { data, isPending, error } = useQuery({
+  const {
+    data: pages,
+    isPending,
+    error,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ['listings', search, filters, location],
-    queryFn: () => searchListings(search, filters, location),
+    queryFn: ({ pageParam }) =>
+      searchListings(search, filters, location, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) =>
+      last.length < SEARCH_PAGE ? undefined : all.flat().length,
   })
+  const data = useMemo(() => {
+    const seen = new Set<string>()
+    return pages?.pages.flat().filter((l) => {
+      if (seen.has(l.id)) return false
+      seen.add(l.id)
+      return true
+    })
+  }, [pages])
+
+  const bottomRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const bottom = bottomRef.current
+    if (!bottom || !hasNextPage || isFetchingNextPage) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) fetchNextPage()
+    })
+    observer.observe(bottom)
+    return () => observer.disconnect()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: getCategories,
@@ -98,11 +135,15 @@ export default function BrowsePage({ search, user }: Props) {
       if (!matchesSearch(listing, search, filters)) return
 
       const key = ['listings', search, filters, location]
-      const list = queryClient.getQueryData<Listing[]>(key)
-      if (!list) return
-      if (list.some((l) => l.id === listing.id)) return // already there
+      const old = queryClient.getQueryData<InfiniteData<Listing[], number>>(key)
+      if (!old) return
+      if (old.pages.some((p) => p.some((l) => l.id === listing.id))) return
 
-      queryClient.setQueryData(key, [toHit(listing, location), ...list])
+      const [first = [], ...rest] = old.pages
+      queryClient.setQueryData(key, {
+        ...old,
+        pages: [[toHit(listing, location), ...first], ...rest],
+      })
     }
 
     const stopListening = subscribeListings(addToList)
@@ -317,6 +358,16 @@ export default function BrowsePage({ search, user }: Props) {
                   query={browseQuery}
                 />
               ))}
+            </Box>
+          )}
+          {hasNextPage && (
+            <Box ref={bottomRef} sx={{ textAlign: 'center', py: 2 }}>
+              <Button
+                onClick={() => fetchNextPage()}
+                disabled={isFetchingNextPage}
+              >
+                {isFetchingNextPage ? 'Loading...' : 'Load more'}
+              </Button>
             </Box>
           )}
         </Box>

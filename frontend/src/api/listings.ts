@@ -71,10 +71,13 @@ export type Filters = {
   sort: 'relevance' | 'newest' | 'distance' | 'price_asc' | 'price_desc'
 }
 
+export const SEARCH_PAGE = 50
+
 export async function searchListings(
   text: string,
   filters: Filters,
   location = { lon: 10.39, lat: 55.4 },
+  offset = 0,
 ) {
   const data = await request<{ searchListings: Listing[] }>(
     url,
@@ -88,7 +91,8 @@ export async function searchListings(
         lon: location.lon,
         lat: location.lat,
         text: text || null,
-        limit: 50,
+        limit: SEARCH_PAGE,
+        offset,
         kinds: filters.kinds.length ? filters.kinds : null,
         categories: filters.categories.length ? filters.categories : null,
         minPrice: filters.minPrice || null,
