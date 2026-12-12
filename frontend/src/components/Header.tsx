@@ -124,9 +124,9 @@ export default function Header({ user }: Props) {
                 Edit profile
               </MenuItem>
               <MenuItem
-                onClick = {() => {
+                onClick={() => {
                   setMenuAnchor(null)
-                  navigate("/mylistings")
+                  navigate('/mylistings')
                 }}
               >
                 My listings

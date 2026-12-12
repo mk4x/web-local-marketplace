@@ -48,7 +48,7 @@ function App() {
             path="/"
             element={<BrowsePage search={search} user={user ?? null} />}
           />
-          <Route path = "/mylistings" element={<MyListingsPage />} />
+          <Route path="/mylistings" element={<MyListingsPage />} />
           <Route path="/listings/:id" element={<ListingPage />} />
           <Route path="/messages" element={<MessagesPage />} />
           <Route path="/messages/:id" element={<MessagesPage />} />

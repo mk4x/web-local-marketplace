@@ -34,16 +34,16 @@ export default function MyListingsPage() {
     enabled: !!ME,
   })
 
-    if (!ME) {
-      return (
-        <Stack spacing={2}>
-          <Typography variant="h4">My listings</Typography>
-          <Typography color="text.secondary">
-            Log in to see your listings.
-          </Typography>
-        </Stack>
-      )
-    }
+  if (!ME) {
+    return (
+      <Stack spacing={2}>
+        <Typography variant="h4">My listings</Typography>
+        <Typography color="text.secondary">
+          Log in to see your listings.
+        </Typography>
+      </Stack>
+    )
+  }
 
   if (isPending) {
     return (
@@ -75,7 +75,11 @@ export default function MyListingsPage() {
   return (
     <Box sx={{ maxWidth: 1100, mx: 'auto' }}>
       <Stack spacing={2}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Stack
+          direction="row"
+          justifyContent="space-between"
+          alignItems="center"
+        >
           <Typography variant="h4">My listings</Typography>
         </Stack>
         <Divider />
@@ -108,9 +112,17 @@ export default function MyListingsPage() {
                 <Stack spacing={1}>
                   <Stack direction="row" spacing={1}>
                     <Chip size="small" label={listing.kind} color="primary" />
-                    <Chip size="small" label={listing.status} variant="outlined" />
+                    <Chip
+                      size="small"
+                      label={listing.status}
+                      variant="outlined"
+                    />
                   </Stack>
-                  <Typography variant="h6" component={Link} to={`/listings/${listing.id}`}>
+                  <Typography
+                    variant="h6"
+                    component={Link}
+                    to={`/listings/${listing.id}`}
+                  >
                     {listing.title}
                   </Typography>
                   <Typography variant="body2" color="primary.main">
@@ -123,7 +135,11 @@ export default function MyListingsPage() {
                           : 'Price on request'}
                   </Typography>
                   <Stack direction="row" spacing={1}>
-                    <Button size="small" component={Link} to={`/listings/${listing.id}`}>
+                    <Button
+                      size="small"
+                      component={Link}
+                      to={`/listings/${listing.id}`}
+                    >
                       View
                     </Button>
                     <Button
