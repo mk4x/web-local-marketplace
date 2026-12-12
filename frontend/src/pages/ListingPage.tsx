@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   Box,
@@ -24,8 +24,6 @@ import { GoogleLocationMap } from '../components/GoogleLocationPicker'
 
 export default function ListingPage() {
   const { id } = useParams()
-  const location = useLocation()
-  const browseUrl = location.search ? `/${location.search}` : '/'
   const { data, isPending, error } = useQuery({
     queryKey: ['listing', id],
     queryFn: () => getListing(id!),
@@ -61,7 +59,7 @@ export default function ListingPage() {
   const categoryParts = data.category.split('.').filter(Boolean)
   return (
     <Box sx={{ maxWidth: 1100, mx: 'auto' }}>
-      <Button component={Link} to={browseUrl} sx={{ mb: 2 }}>
+      <Button onClick={() => navigate(-1)} sx={{ mb: 2 }}>
         Back to browse
       </Button>
       <Stack spacing={3}>
