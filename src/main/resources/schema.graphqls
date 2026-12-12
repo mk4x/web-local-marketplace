@@ -209,4 +209,5 @@ type Subscription {
   messageAdded(userId: ID!): Message!
   conversationRead(userId: ID!): Conversation!
   listingAdded: Listing!
+  recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
 }
