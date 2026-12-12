@@ -321,12 +321,22 @@ export default function BrowsePage({ search, user }: Props) {
           )}
         </Box>
       </Stack>
-      <SpeedDial
-        ariaLabel="Create a listing"
-        icon={<SpeedDialIcon />}
-        onClick={() => setCreateOpen(true)}
-        sx={{ position: 'fixed', right: 24, bottom: 24 }}
-      />
+      {user && (
+        <SpeedDial
+          ariaLabel="Create a listing"
+          icon={
+            <SpeedDialIcon
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            />
+          }
+          onClick={() => setCreateOpen(true)}
+          sx={{ position: 'fixed', right: 24, bottom: 24 }}
+        />
+      )}
       <CreateListingPage
         user={user}
         open={createOpen}
