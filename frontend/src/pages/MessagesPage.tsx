@@ -16,6 +16,9 @@ import {
   Typography,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import CircleIcon from '@mui/icons-material/Circle'
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
+import TaskAltIcon from '@mui/icons-material/TaskAlt'
 import {
   type Conversation,
   getConversations,
@@ -86,12 +89,48 @@ export default function MessagesPage() {
     return subscribeReads(ME, () => getConversations(ME).then(setConversations))
   }, [ME])
 
-  const last = messages[messages.length - 1]
   const seenAt = current?.otherLastReadAt
-  const seen =
-    last?.senderId === ME &&
-    !!seenAt &&
-    Date.parse(seenAt) >= Date.parse(last.createdAt)
+  function lastActivity(c: Conversation) {
+    if (!c.lastMessage) return 0
+    return Date.parse(c.lastMessage.createdAt)
+  }
+  const sorted = [...conversations]
+  sorted.sort((a, b) => lastActivity(b) - lastActivity(a))
+
+  function weight(c: Conversation) {
+    if (c.unreadCount > 0) return 'bold'
+    return 'normal'
+  }
+
+  function statusIcon(m: Message) {
+    if (m.id.startsWith('sending-')) {
+      return <RadioButtonUncheckedIcon sx={{ fontSize: 14 }} />
+    }
+    if (seenAt && Date.parse(seenAt) >= Date.parse(m.createdAt)) {
+      return <CircleIcon sx={{ fontSize: 14 }} color="primary" />
+    }
+    return <TaskAltIcon sx={{ fontSize: 14 }} />
+  }
+
+  function send(conversationId: string) {
+    const temp = {
+      id: 'sending-' + Date.now(),
+      senderId: ME,
+      conversationId,
+      body: text,
+      createdAt: new Date().toISOString(),
+    }
+    setMessages((old) => [...old, temp])
+    setText('')
+    sendMessage(conversationId, ME, temp.body).then((real) => {
+      setMessages((old) => {
+        const withoutTemp = old.filter((o) => o.id !== temp.id)
+        const alreadyThere = withoutTemp.some((o) => o.id === real.id)
+        if (alreadyThere) return withoutTemp
+        return [...withoutTemp, real]
+      })
+    })
+  }
 
   if (!user) {
     return <Typography>Log in to see your messages</Typography>
@@ -118,7 +157,7 @@ export default function MessagesPage() {
               No messages yet
             </Typography>
           )}
-          {conversations.map((c) => (
+          {sorted.map((c) => (
             <ListItemButton
               key={c.id}
               divider
@@ -139,8 +178,14 @@ export default function MessagesPage() {
                 primary={c.listing.title}
                 secondary={`${(c.buyer.id === ME ? c.seller : c.buyer).displayName}: ${c.lastMessage?.body ?? ''}`}
                 slotProps={{
-                  primary: { noWrap: true },
-                  secondary: { noWrap: true },
+                  primary: {
+                    noWrap: true,
+                    sx: { fontWeight: weight(c) },
+                  },
+                  secondary: {
+                    noWrap: true,
+                    sx: { fontWeight: weight(c) },
+                  },
                 }}
               />
             </ListItemButton>
@@ -202,34 +247,35 @@ export default function MessagesPage() {
                         {when(m.createdAt)}
                       </Typography>
                     )}
-                    <Typography
-                      variant="body2"
-                      title={when(m.createdAt)}
+                    <Stack
+                      direction="row"
+                      spacing={0.5}
                       sx={{
-                        px: 1.5,
-                        py: 0.75,
-                        maxWidth: '70%',
-                        borderRadius: 1,
+                        alignItems: 'flex-end',
                         alignSelf: mine ? 'flex-end' : 'flex-start',
-                        bgcolor: mine ? 'primary.main' : 'action.hover',
-                        color: mine ? 'primary.contrastText' : 'text.primary',
-                        whiteSpace: 'pre-wrap',
+                        maxWidth: '70%',
+                        color: 'text.secondary',
                       }}
                     >
-                      {m.body}
-                    </Typography>
+                      <Typography
+                        variant="body2"
+                        title={when(m.createdAt)}
+                        sx={{
+                          px: 1.5,
+                          py: 0.75,
+                          borderRadius: 1,
+                          bgcolor: mine ? 'primary.main' : 'action.hover',
+                          color: mine ? 'primary.contrastText' : 'text.primary',
+                          whiteSpace: 'pre-wrap',
+                        }}
+                      >
+                        {m.body}
+                      </Typography>
+                      {mine && statusIcon(m)}
+                    </Stack>
                   </Fragment>
                 )
               })}
-              {seen && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ alignSelf: 'flex-end' }}
-                >
-                  Seen
-                </Typography>
-              )}
             </Stack>
             <Divider />
             <Stack
@@ -239,8 +285,7 @@ export default function MessagesPage() {
               sx={{ p: 1.5 }}
               onSubmit={(e) => {
                 e.preventDefault()
-                if (text) sendMessage(current.id, ME, text)
-                setText('')
+                if (text) send(current.id)
               }}
             >
               <TextField
