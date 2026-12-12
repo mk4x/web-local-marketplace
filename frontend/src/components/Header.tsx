@@ -13,6 +13,7 @@ import {
   Toolbar,
   Tooltip,
 } from '@mui/material'
+import ChatIcon from '@mui/icons-material/ChatBubbleOutlined'
 
 type Props = { user: CurrentUser | null }
 
@@ -57,6 +58,14 @@ export default function Header({ user }: Props) {
 
         {user ? (
           <>
+            <Button
+              component={Link}
+              to="/messages"
+              color="inherit"
+              startIcon={<ChatIcon />}
+            >
+              Messages
+            </Button>
             <Tooltip title={user.displayName}>
               <IconButton
                 aria-label="Open profile menu"

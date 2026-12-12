@@ -5,14 +5,17 @@ package com.g7.database.jooq;
 
 
 import com.g7.database.jooq.tables.Categories;
+import com.g7.database.jooq.tables.Conversations;
 import com.g7.database.jooq.tables.CurrentListings;
 import com.g7.database.jooq.tables.CurrentUsers;
 import com.g7.database.jooq.tables.FlywaySchemaHistory;
 import com.g7.database.jooq.tables.GeographyColumns;
 import com.g7.database.jooq.tables.GeometryColumns;
+import com.g7.database.jooq.tables.ListingInteractions;
 import com.g7.database.jooq.tables.ListingVersions;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
+import com.g7.database.jooq.tables.Messages;
 import com.g7.database.jooq.tables.OauthIdentities;
 import com.g7.database.jooq.tables.PostgisSrs;
 import com.g7.database.jooq.tables.PostgisSrsAll;
@@ -27,6 +30,7 @@ import com.g7.database.jooq.tables.StFromflatgeobuf;
 import com.g7.database.jooq.tables.StHexagongrid;
 import com.g7.database.jooq.tables.StSquaregrid;
 import com.g7.database.jooq.tables.StSubdivide;
+import com.g7.database.jooq.tables.UserCredentials;
 import com.g7.database.jooq.tables.UserVersions;
 import com.g7.database.jooq.tables.Users;
 import com.g7.database.jooq.tables.records.PostgisSrsAllRecord;
@@ -56,6 +60,11 @@ public class Tables {
     public static final Categories CATEGORIES = Categories.CATEGORIES;
 
     /**
+     * The table <code>public.conversations</code>.
+     */
+    public static final Conversations CONVERSATIONS = Conversations.CONVERSATIONS;
+
+    /**
      * The table <code>public.current_listings</code>.
      */
     public static final CurrentListings CURRENT_LISTINGS = CurrentListings.CURRENT_LISTINGS;
@@ -81,6 +90,11 @@ public class Tables {
     public static final GeometryColumns GEOMETRY_COLUMNS = GeometryColumns.GEOMETRY_COLUMNS;
 
     /**
+     * The table <code>public.listing_interactions</code>.
+     */
+    public static final ListingInteractions LISTING_INTERACTIONS = ListingInteractions.LISTING_INTERACTIONS;
+
+    /**
      * The table <code>public.listing_versions</code>.
      */
     public static final ListingVersions LISTING_VERSIONS = ListingVersions.LISTING_VERSIONS;
@@ -94,6 +108,11 @@ public class Tables {
      * The table <code>public.listings_current</code>.
      */
     public static final ListingsCurrent LISTINGS_CURRENT = ListingsCurrent.LISTINGS_CURRENT;
+
+    /**
+     * The table <code>public.messages</code>.
+     */
+    public static final Messages MESSAGES = Messages.MESSAGES;
 
     /**
      * The table <code>public.oauth_identities</code>.
@@ -760,6 +779,11 @@ public class Tables {
             gridsize
         );
     }
+
+    /**
+     * The table <code>public.user_credentials</code>.
+     */
+    public static final UserCredentials USER_CREDENTIALS = UserCredentials.USER_CREDENTIALS;
 
     /**
      * The table <code>public.user_versions</code>.

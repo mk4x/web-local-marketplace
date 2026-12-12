@@ -5,21 +5,29 @@ package com.g7.database.jooq;
 
 
 import com.g7.database.jooq.tables.Categories;
+import com.g7.database.jooq.tables.Conversations;
 import com.g7.database.jooq.tables.FlywaySchemaHistory;
+import com.g7.database.jooq.tables.ListingInteractions;
 import com.g7.database.jooq.tables.ListingVersions;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
+import com.g7.database.jooq.tables.Messages;
 import com.g7.database.jooq.tables.OauthIdentities;
 import com.g7.database.jooq.tables.SpatialRefSys;
+import com.g7.database.jooq.tables.UserCredentials;
 import com.g7.database.jooq.tables.UserVersions;
 import com.g7.database.jooq.tables.Users;
 import com.g7.database.jooq.tables.records.CategoriesRecord;
+import com.g7.database.jooq.tables.records.ConversationsRecord;
 import com.g7.database.jooq.tables.records.FlywaySchemaHistoryRecord;
+import com.g7.database.jooq.tables.records.ListingInteractionsRecord;
 import com.g7.database.jooq.tables.records.ListingVersionsRecord;
 import com.g7.database.jooq.tables.records.ListingsCurrentRecord;
 import com.g7.database.jooq.tables.records.ListingsRecord;
+import com.g7.database.jooq.tables.records.MessagesRecord;
 import com.g7.database.jooq.tables.records.OauthIdentitiesRecord;
 import com.g7.database.jooq.tables.records.SpatialRefSysRecord;
+import com.g7.database.jooq.tables.records.UserCredentialsRecord;
 import com.g7.database.jooq.tables.records.UserVersionsRecord;
 import com.g7.database.jooq.tables.records.UsersRecord;
 
@@ -43,14 +51,20 @@ public class Keys {
     // -------------------------------------------------------------------------
 
     public static final UniqueKey<CategoriesRecord> CATEGORIES_PKEY = Internal.createUniqueKey(Categories.CATEGORIES, DSL.name("categories_pkey"), new TableField[] { Categories.CATEGORIES.PATH }, true);
+    public static final UniqueKey<ConversationsRecord> CONVERSATIONS_LISTING_ID_BUYER_ID_KEY = Internal.createUniqueKey(Conversations.CONVERSATIONS, DSL.name("conversations_listing_id_buyer_id_key"), new TableField[] { Conversations.CONVERSATIONS.LISTING_ID, Conversations.CONVERSATIONS.BUYER_ID }, true);
+    public static final UniqueKey<ConversationsRecord> CONVERSATIONS_PKEY = Internal.createUniqueKey(Conversations.CONVERSATIONS, DSL.name("conversations_pkey"), new TableField[] { Conversations.CONVERSATIONS.ID }, true);
     public static final UniqueKey<FlywaySchemaHistoryRecord> FLYWAY_SCHEMA_HISTORY_PK = Internal.createUniqueKey(FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY, DSL.name("flyway_schema_history_pk"), new TableField[] { FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY.INSTALLED_RANK }, true);
+    public static final UniqueKey<ListingInteractionsRecord> LISTING_INTERACTIONS_PKEY = Internal.createUniqueKey(ListingInteractions.LISTING_INTERACTIONS, DSL.name("listing_interactions_pkey"), new TableField[] { ListingInteractions.LISTING_INTERACTIONS.ID }, true);
     public static final UniqueKey<ListingVersionsRecord> LISTING_VERSIONS_LISTING_ID_PREV_VERSION_KEY = Internal.createUniqueKey(ListingVersions.LISTING_VERSIONS, DSL.name("listing_versions_listing_id_prev_version_key"), new TableField[] { ListingVersions.LISTING_VERSIONS.LISTING_ID, ListingVersions.LISTING_VERSIONS.PREV_VERSION }, true);
     public static final UniqueKey<ListingVersionsRecord> LISTING_VERSIONS_PKEY = Internal.createUniqueKey(ListingVersions.LISTING_VERSIONS, DSL.name("listing_versions_pkey"), new TableField[] { ListingVersions.LISTING_VERSIONS.LISTING_ID, ListingVersions.LISTING_VERSIONS.VERSION }, true);
     public static final UniqueKey<ListingsRecord> LISTINGS_PKEY = Internal.createUniqueKey(Listings.LISTINGS, DSL.name("listings_pkey"), new TableField[] { Listings.LISTINGS.ID }, true);
     public static final UniqueKey<ListingsCurrentRecord> LISTINGS_CURRENT_PKEY = Internal.createUniqueKey(ListingsCurrent.LISTINGS_CURRENT, DSL.name("listings_current_pkey"), new TableField[] { ListingsCurrent.LISTINGS_CURRENT.LISTING_ID }, true);
+    public static final UniqueKey<MessagesRecord> MESSAGES_PKEY = Internal.createUniqueKey(Messages.MESSAGES, DSL.name("messages_pkey"), new TableField[] { Messages.MESSAGES.ID }, true);
     public static final UniqueKey<OauthIdentitiesRecord> OAUTH_IDENTITIES_PKEY = Internal.createUniqueKey(OauthIdentities.OAUTH_IDENTITIES, DSL.name("oauth_identities_pkey"), new TableField[] { OauthIdentities.OAUTH_IDENTITIES.ISSUER, OauthIdentities.OAUTH_IDENTITIES.SUBJECT }, true);
     public static final UniqueKey<OauthIdentitiesRecord> OAUTH_IDENTITIES_USER_ID_ISSUER_KEY = Internal.createUniqueKey(OauthIdentities.OAUTH_IDENTITIES, DSL.name("oauth_identities_user_id_issuer_key"), new TableField[] { OauthIdentities.OAUTH_IDENTITIES.USER_ID, OauthIdentities.OAUTH_IDENTITIES.ISSUER }, true);
     public static final UniqueKey<SpatialRefSysRecord> SPATIAL_REF_SYS_PKEY = Internal.createUniqueKey(SpatialRefSys.SPATIAL_REF_SYS, DSL.name("spatial_ref_sys_pkey"), new TableField[] { SpatialRefSys.SPATIAL_REF_SYS.SRID }, true);
+    public static final UniqueKey<UserCredentialsRecord> USER_CREDENTIALS_PKEY = Internal.createUniqueKey(UserCredentials.USER_CREDENTIALS, DSL.name("user_credentials_pkey"), new TableField[] { UserCredentials.USER_CREDENTIALS.USER_ID }, true);
+    public static final UniqueKey<UserCredentialsRecord> USER_CREDENTIALS_USERNAME_KEY = Internal.createUniqueKey(UserCredentials.USER_CREDENTIALS, DSL.name("user_credentials_username_key"), new TableField[] { UserCredentials.USER_CREDENTIALS.USERNAME }, true);
     public static final UniqueKey<UserVersionsRecord> USER_VERSIONS_PKEY = Internal.createUniqueKey(UserVersions.USER_VERSIONS, DSL.name("user_versions_pkey"), new TableField[] { UserVersions.USER_VERSIONS.USER_ID, UserVersions.USER_VERSIONS.VERSION }, true);
     public static final UniqueKey<UserVersionsRecord> USER_VERSIONS_USER_ID_PREV_VERSION_KEY = Internal.createUniqueKey(UserVersions.USER_VERSIONS, DSL.name("user_versions_user_id_prev_version_key"), new TableField[] { UserVersions.USER_VERSIONS.USER_ID, UserVersions.USER_VERSIONS.PREV_VERSION }, true);
     public static final UniqueKey<UserVersionsRecord> USER_VERSIONS_USER_ID_VERSION_EMAIL_IS_DELETED_KEY = Internal.createUniqueKey(UserVersions.USER_VERSIONS, DSL.name("user_versions_user_id_version_email_is_deleted_key"), new TableField[] { UserVersions.USER_VERSIONS.USER_ID, UserVersions.USER_VERSIONS.VERSION, UserVersions.USER_VERSIONS.EMAIL, UserVersions.USER_VERSIONS.IS_DELETED }, true);
@@ -61,6 +75,11 @@ public class Keys {
     // -------------------------------------------------------------------------
 
     public static final ForeignKey<CategoriesRecord, CategoriesRecord> CATEGORIES__CATEGORIES_PARENT_FKEY = Internal.createForeignKey(Categories.CATEGORIES, DSL.name("categories_parent_fkey"), new TableField[] { Categories.CATEGORIES.PARENT }, Keys.CATEGORIES_PKEY, new TableField[] { Categories.CATEGORIES.PATH }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ConversationsRecord, UsersRecord> CONVERSATIONS__CONVERSATIONS_BUYER_ID_FKEY = Internal.createForeignKey(Conversations.CONVERSATIONS, DSL.name("conversations_buyer_id_fkey"), new TableField[] { Conversations.CONVERSATIONS.BUYER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ConversationsRecord, ListingsRecord> CONVERSATIONS__CONVERSATIONS_LISTING_ID_FKEY = Internal.createForeignKey(Conversations.CONVERSATIONS, DSL.name("conversations_listing_id_fkey"), new TableField[] { Conversations.CONVERSATIONS.LISTING_ID }, Keys.LISTINGS_PKEY, new TableField[] { Listings.LISTINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ConversationsRecord, UsersRecord> CONVERSATIONS__CONVERSATIONS_SELLER_ID_FKEY = Internal.createForeignKey(Conversations.CONVERSATIONS, DSL.name("conversations_seller_id_fkey"), new TableField[] { Conversations.CONVERSATIONS.SELLER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ListingInteractionsRecord, ListingsRecord> LISTING_INTERACTIONS__LISTING_INTERACTIONS_LISTING_ID_FKEY = Internal.createForeignKey(ListingInteractions.LISTING_INTERACTIONS, DSL.name("listing_interactions_listing_id_fkey"), new TableField[] { ListingInteractions.LISTING_INTERACTIONS.LISTING_ID }, Keys.LISTINGS_PKEY, new TableField[] { Listings.LISTINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ListingInteractionsRecord, UsersRecord> LISTING_INTERACTIONS__LISTING_INTERACTIONS_USER_ID_FKEY = Internal.createForeignKey(ListingInteractions.LISTING_INTERACTIONS, DSL.name("listing_interactions_user_id_fkey"), new TableField[] { ListingInteractions.LISTING_INTERACTIONS.USER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ListingVersionsRecord, CategoriesRecord> LISTING_VERSIONS__LISTING_VERSIONS_CATEGORY_FKEY = Internal.createForeignKey(ListingVersions.LISTING_VERSIONS, DSL.name("listing_versions_category_fkey"), new TableField[] { ListingVersions.LISTING_VERSIONS.CATEGORY }, Keys.CATEGORIES_PKEY, new TableField[] { Categories.CATEGORIES.PATH }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ListingVersionsRecord, UsersRecord> LISTING_VERSIONS__LISTING_VERSIONS_CREATED_BY_FKEY = Internal.createForeignKey(ListingVersions.LISTING_VERSIONS, DSL.name("listing_versions_created_by_fkey"), new TableField[] { ListingVersions.LISTING_VERSIONS.CREATED_BY }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ListingVersionsRecord, ListingsRecord> LISTING_VERSIONS__LISTING_VERSIONS_LISTING_ID_FKEY = Internal.createForeignKey(ListingVersions.LISTING_VERSIONS, DSL.name("listing_versions_listing_id_fkey"), new TableField[] { ListingVersions.LISTING_VERSIONS.LISTING_ID }, Keys.LISTINGS_PKEY, new TableField[] { Listings.LISTINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
@@ -70,7 +89,10 @@ public class Keys {
     public static final ForeignKey<ListingsCurrentRecord, ListingsRecord> LISTINGS_CURRENT__LISTINGS_CURRENT_LISTING_ID_FKEY = Internal.createForeignKey(ListingsCurrent.LISTINGS_CURRENT, DSL.name("listings_current_listing_id_fkey"), new TableField[] { ListingsCurrent.LISTINGS_CURRENT.LISTING_ID }, Keys.LISTINGS_PKEY, new TableField[] { Listings.LISTINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ListingsCurrentRecord, ListingVersionsRecord> LISTINGS_CURRENT__LISTINGS_CURRENT_LISTING_ID_VERSION_FKEY = Internal.createForeignKey(ListingsCurrent.LISTINGS_CURRENT, DSL.name("listings_current_listing_id_version_fkey"), new TableField[] { ListingsCurrent.LISTINGS_CURRENT.LISTING_ID, ListingsCurrent.LISTINGS_CURRENT.VERSION }, Keys.LISTING_VERSIONS_PKEY, new TableField[] { ListingVersions.LISTING_VERSIONS.LISTING_ID, ListingVersions.LISTING_VERSIONS.VERSION }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ListingsCurrentRecord, UsersRecord> LISTINGS_CURRENT__LISTINGS_CURRENT_SELLER_ID_FKEY = Internal.createForeignKey(ListingsCurrent.LISTINGS_CURRENT, DSL.name("listings_current_seller_id_fkey"), new TableField[] { ListingsCurrent.LISTINGS_CURRENT.SELLER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<MessagesRecord, ConversationsRecord> MESSAGES__MESSAGES_CONVERSATION_ID_FKEY = Internal.createForeignKey(Messages.MESSAGES, DSL.name("messages_conversation_id_fkey"), new TableField[] { Messages.MESSAGES.CONVERSATION_ID }, Keys.CONVERSATIONS_PKEY, new TableField[] { Conversations.CONVERSATIONS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<MessagesRecord, UsersRecord> MESSAGES__MESSAGES_SENDER_ID_FKEY = Internal.createForeignKey(Messages.MESSAGES, DSL.name("messages_sender_id_fkey"), new TableField[] { Messages.MESSAGES.SENDER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<OauthIdentitiesRecord, UsersRecord> OAUTH_IDENTITIES__OAUTH_IDENTITIES_USER_ID_FKEY = Internal.createForeignKey(OauthIdentities.OAUTH_IDENTITIES, DSL.name("oauth_identities_user_id_fkey"), new TableField[] { OauthIdentities.OAUTH_IDENTITIES.USER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<UserCredentialsRecord, UsersRecord> USER_CREDENTIALS__USER_CREDENTIALS_USER_ID_FKEY = Internal.createForeignKey(UserCredentials.USER_CREDENTIALS, DSL.name("user_credentials_user_id_fkey"), new TableField[] { UserCredentials.USER_CREDENTIALS.USER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<UserVersionsRecord, UsersRecord> USER_VERSIONS__USER_VERSIONS_CREATED_BY_FKEY = Internal.createForeignKey(UserVersions.USER_VERSIONS, DSL.name("user_versions_created_by_fkey"), new TableField[] { UserVersions.USER_VERSIONS.CREATED_BY }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<UserVersionsRecord, UsersRecord> USER_VERSIONS__USER_VERSIONS_USER_ID_FKEY = Internal.createForeignKey(UserVersions.USER_VERSIONS, DSL.name("user_versions_user_id_fkey"), new TableField[] { UserVersions.USER_VERSIONS.USER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<UserVersionsRecord, UserVersionsRecord> USER_VERSIONS__USER_VERSIONS_USER_ID_PREV_VERSION_FKEY = Internal.createForeignKey(UserVersions.USER_VERSIONS, DSL.name("user_versions_user_id_prev_version_fkey"), new TableField[] { UserVersions.USER_VERSIONS.USER_ID, UserVersions.USER_VERSIONS.PREV_VERSION }, Keys.USER_VERSIONS_PKEY, new TableField[] { UserVersions.USER_VERSIONS.USER_ID, UserVersions.USER_VERSIONS.VERSION }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);

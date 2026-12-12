@@ -5,14 +5,17 @@ package com.g7.database.jooq;
 
 
 import com.g7.database.jooq.tables.Categories;
+import com.g7.database.jooq.tables.Conversations;
 import com.g7.database.jooq.tables.CurrentListings;
 import com.g7.database.jooq.tables.CurrentUsers;
 import com.g7.database.jooq.tables.FlywaySchemaHistory;
 import com.g7.database.jooq.tables.GeographyColumns;
 import com.g7.database.jooq.tables.GeometryColumns;
+import com.g7.database.jooq.tables.ListingInteractions;
 import com.g7.database.jooq.tables.ListingVersions;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
+import com.g7.database.jooq.tables.Messages;
 import com.g7.database.jooq.tables.OauthIdentities;
 import com.g7.database.jooq.tables.PostgisSrs;
 import com.g7.database.jooq.tables.PostgisSrsAll;
@@ -27,6 +30,7 @@ import com.g7.database.jooq.tables.StFromflatgeobuf;
 import com.g7.database.jooq.tables.StHexagongrid;
 import com.g7.database.jooq.tables.StSquaregrid;
 import com.g7.database.jooq.tables.StSubdivide;
+import com.g7.database.jooq.tables.UserCredentials;
 import com.g7.database.jooq.tables.UserVersions;
 import com.g7.database.jooq.tables.Users;
 import com.g7.database.jooq.tables.records.PostgisSrsAllRecord;
@@ -77,6 +81,11 @@ public class Public extends SchemaImpl {
     public final Categories CATEGORIES = Categories.CATEGORIES;
 
     /**
+     * The table <code>public.conversations</code>.
+     */
+    public final Conversations CONVERSATIONS = Conversations.CONVERSATIONS;
+
+    /**
      * The table <code>public.current_listings</code>.
      */
     public final CurrentListings CURRENT_LISTINGS = CurrentListings.CURRENT_LISTINGS;
@@ -102,6 +111,11 @@ public class Public extends SchemaImpl {
     public final GeometryColumns GEOMETRY_COLUMNS = GeometryColumns.GEOMETRY_COLUMNS;
 
     /**
+     * The table <code>public.listing_interactions</code>.
+     */
+    public final ListingInteractions LISTING_INTERACTIONS = ListingInteractions.LISTING_INTERACTIONS;
+
+    /**
      * The table <code>public.listing_versions</code>.
      */
     public final ListingVersions LISTING_VERSIONS = ListingVersions.LISTING_VERSIONS;
@@ -115,6 +129,11 @@ public class Public extends SchemaImpl {
      * The table <code>public.listings_current</code>.
      */
     public final ListingsCurrent LISTINGS_CURRENT = ListingsCurrent.LISTINGS_CURRENT;
+
+    /**
+     * The table <code>public.messages</code>.
+     */
+    public final Messages MESSAGES = Messages.MESSAGES;
 
     /**
      * The table <code>public.oauth_identities</code>.
@@ -783,6 +802,11 @@ public class Public extends SchemaImpl {
     }
 
     /**
+     * The table <code>public.user_credentials</code>.
+     */
+    public final UserCredentials USER_CREDENTIALS = UserCredentials.USER_CREDENTIALS;
+
+    /**
      * The table <code>public.user_versions</code>.
      */
     public final UserVersions USER_VERSIONS = UserVersions.USER_VERSIONS;
@@ -809,14 +833,17 @@ public class Public extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             Categories.CATEGORIES,
+            Conversations.CONVERSATIONS,
             CurrentListings.CURRENT_LISTINGS,
             CurrentUsers.CURRENT_USERS,
             FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY,
             GeographyColumns.GEOGRAPHY_COLUMNS,
             GeometryColumns.GEOMETRY_COLUMNS,
+            ListingInteractions.LISTING_INTERACTIONS,
             ListingVersions.LISTING_VERSIONS,
             Listings.LISTINGS,
             ListingsCurrent.LISTINGS_CURRENT,
+            Messages.MESSAGES,
             OauthIdentities.OAUTH_IDENTITIES,
             PostgisSrs.POSTGIS_SRS,
             PostgisSrsAll.POSTGIS_SRS_ALL,
@@ -831,6 +858,7 @@ public class Public extends SchemaImpl {
             StHexagongrid.ST_HEXAGONGRID,
             StSquaregrid.ST_SQUAREGRID,
             StSubdivide.ST_SUBDIVIDE,
+            UserCredentials.USER_CREDENTIALS,
             UserVersions.USER_VERSIONS,
             Users.USERS
         );

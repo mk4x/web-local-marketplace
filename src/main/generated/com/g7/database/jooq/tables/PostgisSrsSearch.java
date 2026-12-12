@@ -15,6 +15,7 @@ import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -99,7 +100,7 @@ public class PostgisSrsSearch extends TableImpl<PostgisSrsSearchRecord> {
     }
 
     private PostgisSrsSearch(Name alias, Table<PostgisSrsSearchRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.function(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.function(), where);
     }
 
     /**
@@ -140,7 +141,7 @@ public class PostgisSrsSearch extends TableImpl<PostgisSrsSearchRecord> {
 
     @Override
     public PostgisSrsSearch as(Table<?> alias) {
-        return new PostgisSrsSearch(alias.getQualifiedName(), this, parameters);
+        return new PostgisSrsSearch(alias.getUnqualifiedName(), this, parameters);
     }
 
     /**

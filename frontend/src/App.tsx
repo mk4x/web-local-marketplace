@@ -9,6 +9,7 @@ import ListingPage from './pages/ListingPage'
 import NotFoundPage from './pages/NotFoundPage'
 import ProfilePage from './pages/ProfilePage'
 import AuthPage from './pages/AuthPage'
+import MessagesPage from './pages/MessagesPage'
 
 function App() {
   // lives here so header can set it and browse page can read it
@@ -26,14 +27,15 @@ function App() {
               ? 'Register'
               : location.pathname.startsWith('/listings/')
                 ? 'Listing Details'
-                : 'Page Not Found'
+                : location.pathname.startsWith('/messages')
+                  ? 'Messages'
+                  : 'Page Not Found'
     document.title = `${title} | Local Marketplace`
   }, [location.pathname])
   const { data: user } = useQuery({
     queryKey: ['current-user'],
     queryFn: getCurrentUser,
   })
-
   return (
     <>
       <Header user={user ?? null} />
@@ -44,6 +46,8 @@ function App() {
             element={<BrowsePage search={search} user={user ?? null} />}
           />
           <Route path="/listings/:id" element={<ListingPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/messages/:id" element={<MessagesPage />} />
           <Route path="/profile" element={<ProfilePage user={user} />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/register" element={<AuthPage />} />

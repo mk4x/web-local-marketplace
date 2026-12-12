@@ -39,6 +39,7 @@ import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.jooq.types.YearToSecond;
@@ -134,7 +135,7 @@ public class ListingVersions extends TableImpl<ListingVersionsRecord> {
     /**
      * The column <code>public.listing_versions.image_urls</code>.
      */
-    public final TableField<ListingVersionsRecord, Object[]> IMAGE_URLS = createField(DSL.name("image_urls"), DefaultDataType.getDefaultDataType("\"public\".\"url_list\"").array().nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::http_url[]"), org.jooq.impl.SQLDataType.OTHER.array())), this, "");
+    public final TableField<ListingVersionsRecord, Object[]> IMAGE_URLS = createField(DSL.name("image_urls"), DefaultDataType.getDefaultDataType("\"public\".\"image_path_list\"").array().nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::image_path[]"), org.jooq.impl.SQLDataType.OTHER.array())), this, "");
 
     /**
      * The column <code>public.listing_versions.kind</code>.
@@ -246,7 +247,7 @@ public class ListingVersions extends TableImpl<ListingVersionsRecord> {
     }
 
     private ListingVersions(Name alias, Table<ListingVersionsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -318,7 +319,7 @@ public class ListingVersions extends TableImpl<ListingVersionsRecord> {
 
     @Override
     public ListingVersions as(Table<?> alias) {
-        return new ListingVersions(alias.getQualifiedName(), this);
+        return new ListingVersions(alias.getUnqualifiedName(), this);
     }
 
     /**

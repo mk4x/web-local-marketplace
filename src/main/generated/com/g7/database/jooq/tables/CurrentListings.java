@@ -33,6 +33,7 @@ import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.jooq.types.YearToSecond;
@@ -107,7 +108,7 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
     /**
      * The column <code>public.current_listings.image_urls</code>.
      */
-    public final TableField<CurrentListingsRecord, Object[]> IMAGE_URLS = createField(DSL.name("image_urls"), DefaultDataType.getDefaultDataType("\"public\".\"url_list\"").array(), this, "");
+    public final TableField<CurrentListingsRecord, Object[]> IMAGE_URLS = createField(DSL.name("image_urls"), DefaultDataType.getDefaultDataType("\"public\".\"image_path_list\"").array(), this, "");
 
     /**
      * The column <code>public.current_listings.kind</code>.
@@ -230,7 +231,7 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
     }
 
     private CurrentListings(Name alias, Table<CurrentListingsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.view("""
+        super(alias, aliased == null ? new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.view("""
         CREATE VIEW "current_listings" AS  SELECT listing_id,
           seller_id,
           version,
@@ -300,7 +301,7 @@ public class CurrentListings extends TableImpl<CurrentListingsRecord> {
 
     @Override
     public CurrentListings as(Table<?> alias) {
-        return new CurrentListings(alias.getQualifiedName(), this);
+        return new CurrentListings(alias.getUnqualifiedName(), this);
     }
 
     /**

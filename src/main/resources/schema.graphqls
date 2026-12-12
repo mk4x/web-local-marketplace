@@ -150,16 +150,64 @@ input SearchFilterInput {
   offset: Int
 }
 
+type Conversation {
+  id: ID!
+  listing: Listing
+  buyer: User
+  seller: User
+  lastMessage: Message
+  messages(limit: Int, before: String): [Message!]!
+  # when the other person last opened the conv, for "Seen"
+  otherLastReadAt: String
+}
+
+type Message {
+  id: ID!
+  senderId: ID!
+  conversationId: ID!
+  body: String!
+  createdAt: String!
+}
+
+enum InteractionType { view impression search }
+
+input ListingInteractionInput {
+  type: InteractionType!
+  listingId: ID
+  text: String
+  category: String
+  kind: ListingKind
+  minPrice: String
+  maxPrice: String
+}
+
 type Query {
   user(id: ID!): User
   listing(id: ID!): Listing
-  searchListings(filter: SearchFilterInput!): [ListingHit!]!
+  searchListings(
+    filter: SearchFilterInput!
+    personalized: Boolean = false
+  ): [ListingHit!]!
+  recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
   listingHistory(id: ID!): [ListingRevision!]!
   categories: [Category!]!
+  conversations(userId: ID!): [Conversation!]!
+  conversation(id: ID!): Conversation
 }
 
 type Mutation {
   editProfile(input: ProfileEditInput!): User!
   createListing(input: NewListingInput!): Listing!
   editListing(input: ListingEditInput!): Listing
+  startConversation(listingId: ID!, buyerId: ID!, body: String!): Conversation!
+  sendMessage(conversationId: ID!, senderId: ID!, body: String!): Message!
+  markRead(conversationId: ID!): Conversation!
+  recordListingInteraction(input: ListingInteractionInput!): Boolean!
+}
+
+type Subscription {
+  messageAdded(userId: ID!): Message!
+  conversationRead(userId: ID!): Conversation!
+  listingAdded: Listing!
+  recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
 }

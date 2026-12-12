@@ -32,6 +32,8 @@ repositories {
 dependencies {
     implementation("io.ktor:ktor-server-core")
     implementation("io.ktor:ktor-server-netty")
+    implementation("io.ktor:ktor-server-websockets")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactive:1.11.0")
     implementation("io.ktor:ktor-server-content-negotiation")
     implementation("io.ktor:ktor-serialization-jackson")
     implementation("ch.qos.logback:logback-classic:1.6.8")
@@ -111,7 +113,7 @@ jooq {
                         userType = "com.g7.db.types.CategoryPath"
                         converter = "com.g7.db.types.CategoryPathConverter"
                         includeExpression =
-                            ".*(categories\\.(path|parent)|current_listings\\.category|listings_current\\.category|listing_versions\\.category)"
+                            ".*(categories\\.(path|parent)|current_listings\\.category|listings_current\\.category|listing_versions\\.category|listing_interactions\\.search_category)"
                         includeTypes = "(?i:.*)"
                     }
                     forcedType {
@@ -165,12 +167,17 @@ tasks.named("jooqCodegen") {
 ktlint {
     filter {
         exclude("**/generated/**")
+        exclude("**/demo/**")
     }
 }
 
 detekt {
     buildUponDefaultConfig = true
     parallel = true
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    exclude("**/demo/*")
 }
 
 tasks.test {
