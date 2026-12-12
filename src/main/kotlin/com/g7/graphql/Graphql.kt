@@ -79,6 +79,7 @@ import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration.Companion.seconds
 
 private const val MAX_LIMIT = 100
+private const val MESSAGE_PAGE = 50
 private const val USERS = "users"
 private const val LISTINGS = "listings"
 
@@ -275,7 +276,7 @@ private fun mutations(
                     env.principal().userId,
                     env.string("body"),
                 )
-            bus.publish(db.messagesIn(id).last())
+            bus.publish(db.messagesIn(id, 1).last())
             db.conversation(id)
         }.dataFetcher("sendMessage") { env ->
             val userId = env.principal().userId
@@ -337,10 +338,16 @@ private fun nestedConversation(
         .dataFetcher("listing") { env -> env.listing(env.source().listingId) }
         .dataFetcher("buyer") { env -> env.user(env.source().buyerId) }
         .dataFetcher("seller") { env -> env.user(env.source().sellerId) }
-        .dataFetcher("messages") { env -> db.messagesIn(env.source().id) }
-        .dataFetcher(
+        .dataFetcher("messages") { env ->
+            val limit = env.getArgument<Int>("limit") ?: MESSAGE_PAGE
+            db.messagesIn(
+                env.source().id,
+                limit.coerceIn(1, MAX_LIMIT),
+                env.getArgument<String>("before")?.let(UUID::fromString),
+            )
+        }.dataFetcher(
             "lastMessage",
-        ) { env -> db.messagesIn(env.source().id).lastOrNull() }
+        ) { env -> db.messagesIn(env.source().id, 1).lastOrNull() }
         .dataFetcher("otherLastReadAt") { env ->
             // if the user is the buyer, the other one is the seller, and the other way
             val conv = env.source()

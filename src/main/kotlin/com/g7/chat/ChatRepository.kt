@@ -6,6 +6,8 @@ import com.g7.database.jooq.tables.Conversations.CONVERSATIONS
 import com.g7.database.jooq.tables.pojos.Conversations
 import com.g7.database.jooq.tables.pojos.Messages
 import org.jooq.DSLContext
+import org.jooq.impl.DSL.noCondition
+import org.jooq.impl.DSL.row
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -70,11 +72,29 @@ fun DSLContext.conversationFor(
 ): Conversations? =
     conversation(id)?.takeIf { it.buyerId == userId || it.sellerId == userId }
 
-fun DSLContext.messagesIn(conversationId: UUID): List<Messages> =
-    selectFrom(MESSAGES)
+fun DSLContext.messagesIn(
+    conversationId: UUID,
+    limit: Int,
+    beforeId: UUID? = null,
+): List<Messages> {
+    val cursor =
+        beforeId?.let {
+            selectFrom(MESSAGES)
+                .where(MESSAGES.ID.eq(it))
+                .and(MESSAGES.CONVERSATION_ID.eq(conversationId))
+                .fetchOne() ?: return emptyList()
+        }
+    return selectFrom(MESSAGES)
         .where(MESSAGES.CONVERSATION_ID.eq(conversationId))
-        .orderBy(MESSAGES.CREATED_AT)
+        .and(
+            cursor?.let {
+                row(MESSAGES.CREATED_AT, MESSAGES.ID).lt(it.createdAt, it.id)
+            } ?: noCondition(),
+        ).orderBy(MESSAGES.CREATED_AT.desc(), MESSAGES.ID.desc())
+        .limit(limit)
         .fetchInto(Messages::class.java)
+        .reversed()
+}
 
 // the user has read everything in the conv up to now
 fun DSLContext.markRead(
