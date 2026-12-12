@@ -36,7 +36,8 @@ export default function ListingPage() {
       </Stack>
     )
   }
-  if (error) return <Typography color="error">{error.message}</Typography>
+  if (error)
+    return <Typography color="error">Could not load this listing.</Typography>
   if (!data) return <Typography>Listing not found</Typography>
 
   const categoryParts = data.category.split('.').filter(Boolean)
