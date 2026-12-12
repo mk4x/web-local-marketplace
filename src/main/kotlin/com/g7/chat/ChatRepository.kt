@@ -5,6 +5,7 @@ import com.g7.database.jooq.Tables.MESSAGES
 import com.g7.database.jooq.tables.Conversations.CONVERSATIONS
 import com.g7.database.jooq.tables.pojos.Conversations
 import com.g7.database.jooq.tables.pojos.Messages
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.noCondition
 import org.jooq.impl.DSL.row
@@ -94,6 +95,23 @@ fun DSLContext.messagesIn(
         .limit(limit)
         .fetchInto(Messages::class.java)
         .reversed()
+}
+
+fun DSLContext.unreadCount(
+    conv: Conversations,
+    userId: UUID,
+): Int {
+    var readAt = conv.sellerLastReadAt
+    if (conv.buyerId == userId) {
+        readAt = conv.buyerLastReadAt
+    }
+
+    var condition: Condition =
+        MESSAGES.CONVERSATION_ID.eq(conv.id).and(MESSAGES.SENDER_ID.ne(userId))
+    if (readAt != null) {
+        condition = condition.and(MESSAGES.CREATED_AT.gt(readAt))
+    }
+    return fetchCount(MESSAGES, condition)
 }
 
 // the user has read everything in the conv up to now

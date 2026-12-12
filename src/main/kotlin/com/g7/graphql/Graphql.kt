@@ -20,6 +20,7 @@ import com.g7.chat.markRead
 import com.g7.chat.messagesIn
 import com.g7.chat.sendMessage
 import com.g7.chat.startConversation
+import com.g7.chat.unreadCount
 import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
 import com.g7.database.jooq.enums.ListingStatus
@@ -356,6 +357,8 @@ private fun nestedConversation(
             } else {
                 conv.buyerLastReadAt?.toString()
             }
+        }.dataFetcher("unreadCount") { env ->
+            db.unreadCount(env.source(), env.principal().userId)
         }
 
 private fun nestedListing(
