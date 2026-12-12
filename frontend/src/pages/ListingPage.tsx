@@ -1,4 +1,4 @@
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   Box,
@@ -13,9 +13,13 @@ import {
   Paper,
   Stack,
   Skeleton,
+  TextField,
   Typography,
 } from '@mui/material'
 import { getListing } from '../api/listings'
+import { useState } from 'react'
+import { getConversations, startConversation } from '../api/chat'
+import { getCurrentUser } from '../api/auth'
 import { GoogleLocationMap } from '../components/GoogleLocationPicker'
 
 export default function ListingPage() {
@@ -26,6 +30,21 @@ export default function ListingPage() {
     queryKey: ['listing', id],
     queryFn: () => getListing(id!),
   })
+  const [text, setText] = useState('')
+  const navigate = useNavigate()
+  const { data: user } = useQuery({
+    queryKey: ['current-user'],
+    queryFn: getCurrentUser,
+  })
+  const ME = user?.id
+  // if you already have a chat for this listing, dont show the box again
+  const { data: convs } = useQuery({
+    queryKey: ['conversations', ME],
+    queryFn: () => getConversations(ME!),
+    enabled: !!ME,
+  })
+  const chat = convs?.find((c) => c.listing.id === id)
+
   if (isPending) {
     return (
       <Stack spacing={2}>
@@ -122,6 +141,40 @@ export default function ListingPage() {
             <Typography color="text.secondary">
               Listed by {data.sellerName}
             </Typography>
+            {ME && data.sellerId !== ME && !chat && (
+              <Stack
+                component="form"
+                direction="row"
+                spacing={1}
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  if (!text) return
+                  // go straight to the new chat
+                  const chatId = await startConversation(data.id, ME, text)
+                  navigate(`/messages/${chatId}`)
+                }}
+              >
+                <TextField
+                  size="small"
+                  fullWidth
+                  placeholder="Write to the seller"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+                <Button type="submit" variant="contained">
+                  Send message
+                </Button>
+              </Stack>
+            )}
+            {chat && (
+              <Button
+                component={Link}
+                to={`/messages/${chat.id}`}
+                variant="outlined"
+              >
+                Open your chat with the seller
+              </Button>
+            )}
           </Stack>
           <Card>
             <CardContent>

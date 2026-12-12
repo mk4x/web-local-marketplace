@@ -5,6 +5,7 @@ package com.g7.database.jooq;
 
 
 import com.g7.database.jooq.tables.Categories;
+import com.g7.database.jooq.tables.Conversations;
 import com.g7.database.jooq.tables.CurrentListings;
 import com.g7.database.jooq.tables.CurrentUsers;
 import com.g7.database.jooq.tables.FlywaySchemaHistory;
@@ -13,6 +14,7 @@ import com.g7.database.jooq.tables.GeometryColumns;
 import com.g7.database.jooq.tables.ListingVersions;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
+import com.g7.database.jooq.tables.Messages;
 import com.g7.database.jooq.tables.OauthIdentities;
 import com.g7.database.jooq.tables.PostgisSrs;
 import com.g7.database.jooq.tables.PostgisSrsAll;
@@ -56,6 +58,11 @@ public class Tables {
     public static final Categories CATEGORIES = Categories.CATEGORIES;
 
     /**
+     * The table <code>public.conversations</code>.
+     */
+    public static final Conversations CONVERSATIONS = Conversations.CONVERSATIONS;
+
+    /**
      * The table <code>public.current_listings</code>.
      */
     public static final CurrentListings CURRENT_LISTINGS = CurrentListings.CURRENT_LISTINGS;
@@ -94,6 +101,11 @@ public class Tables {
      * The table <code>public.listings_current</code>.
      */
     public static final ListingsCurrent LISTINGS_CURRENT = ListingsCurrent.LISTINGS_CURRENT;
+
+    /**
+     * The table <code>public.messages</code>.
+     */
+    public static final Messages MESSAGES = Messages.MESSAGES;
 
     /**
      * The table <code>public.oauth_identities</code>.

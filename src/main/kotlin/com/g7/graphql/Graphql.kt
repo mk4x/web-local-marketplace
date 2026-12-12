@@ -12,9 +12,19 @@ import com.g7.auth.appPrincipal
 import com.g7.auth.isGoogleUser
 import com.g7.auth.updatePassword
 import com.g7.category.categories
+import com.g7.chat.MessageBus
+import com.g7.chat.conversation
+import com.g7.chat.conversationFor
+import com.g7.chat.conversationsFor
+import com.g7.chat.markRead
+import com.g7.chat.messagesIn
+import com.g7.chat.sendMessage
+import com.g7.chat.startConversation
+import com.g7.chat.unreadCount
 import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
 import com.g7.database.jooq.enums.ListingStatus
+import com.g7.database.jooq.tables.pojos.Conversations
 import com.g7.db.StaleVersionException
 import com.g7.listing.Listing
 import com.g7.listing.ListingEdit
@@ -48,12 +58,17 @@ import graphql.schema.idl.TypeRuntimeWiring.newTypeWiring
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.application.install
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.pingPeriod
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.reactive.asPublisher
 import kotlinx.coroutines.withContext
 import org.dataloader.DataLoaderFactory
 import org.dataloader.DataLoaderRegistry
@@ -62,8 +77,10 @@ import org.jooq.EnumType
 import org.slf4j.LoggerFactory
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import kotlin.time.Duration.Companion.seconds
 
 private const val MAX_LIMIT = 100
+private const val MESSAGE_PAGE = 50
 private const val USERS = "users"
 private const val LISTINGS = "listings"
 
@@ -71,7 +88,7 @@ private object Unauthenticated
 
 private val log = LoggerFactory.getLogger("graphql")
 
-private val mapper: ObjectMapper =
+internal val mapper: ObjectMapper =
     JsonMapper()
         .registerModule(
             KotlinModule
@@ -82,19 +99,24 @@ private val mapper: ObjectMapper =
                 ).build(),
         ).configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 
-private data class GraphQlRequest(
+internal data class GraphQlRequest(
     val query: String,
     val variables: Map<String, Any?>? = null,
     val operationName: String? = null,
 )
 
-fun Application.graphQl(db: DSLContext) {
+fun Application.graphQl(
+    db: DSLContext,
+    bus: MessageBus = MessageBus(),
+) {
     val engine =
         GraphQL
-            .newGraphQL(schema(db))
+            .newGraphQL(schema(db, bus))
             .defaultDataFetcherExceptionHandler(errors)
             .build()
+    install(WebSockets) { pingPeriod = 30.seconds }
     routing {
+        graphQlSocket(engine, db)
         post("/graphql") {
             val request =
                 parse(call.receiveText())
@@ -119,7 +141,7 @@ private fun parse(body: String): GraphQlRequest? =
         )
     }.getOrNull()
 
-private fun GraphQlRequest.toInput(
+internal fun GraphQlRequest.toInput(
     db: DSLContext,
     principal: AppPrincipal?,
 ): ExecutionInput =
@@ -154,27 +176,35 @@ private fun loaders(db: DSLContext): DataLoaderRegistry {
         .build()
 }
 
-private fun schema(db: DSLContext): GraphQLSchema {
+private fun schema(
+    db: DSLContext,
+    bus: MessageBus,
+): GraphQLSchema {
     val sdl =
         checkNotNull(
             GraphQlRequest::class.java.getResource("/schema.graphqls"),
         ).readText()
     return SchemaGenerator().makeExecutableSchema(
         SchemaParser().parse(sdl),
-        wiring(db),
+        wiring(db, bus),
     )
 }
 
-private fun wiring(db: DSLContext): RuntimeWiring =
+private fun wiring(
+    db: DSLContext,
+    bus: MessageBus,
+): RuntimeWiring =
     RuntimeWiring
         .newRuntimeWiring()
         .type(byLiteral<ListingKind>())
         .type(byLiteral<ListingStatus>())
         .type(byLiteral<ListingCondition>())
         .type("Query") { queries(db, it) }
-        .type("Mutation") { mutations(db, it) }
+        .type("Mutation") { mutations(db, bus, it) }
         .type("Listing") { nestedSeller(it) }
+        .type("Conversation") { nestedConversation(db, it) }
         .type("ListingHit") { nestedListing(it) }
+        .type("Subscription") { subscriptions(db, bus, it) }
         .build()
 
 private inline fun <reified E> byLiteral(): TypeRuntimeWiring.Builder
@@ -203,9 +233,16 @@ private fun queries(
             require(listing?.sellerId == principal.userId) { "Forbidden" }
             db.listingHistory(env.id())
         }.dataFetcher("categories") { db.categories() }
+        .dataFetcher(
+            "conversations",
+        ) { env -> db.conversationsFor(env.principal().userId) }
+        .dataFetcher("conversation") { env ->
+            db.conversationFor(env.id(), env.principal().userId)
+        }
 
 private fun mutations(
     db: DSLContext,
+    bus: MessageBus,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
     type
@@ -233,6 +270,48 @@ private fun mutations(
             val input = env.input(ListingEdit::class.java)
             require(input.sellerId == principal.userId) { "Forbidden" }
             db.editListing(input)
+        }.dataFetcher("startConversation") { env ->
+            val id =
+                db.startConversation(
+                    env.uuid("listingId"),
+                    env.principal().userId,
+                    env.string("body"),
+                )
+            bus.publish(db.messagesIn(id, 1).last())
+            db.conversation(id)
+        }.dataFetcher("sendMessage") { env ->
+            val userId = env.principal().userId
+            val conv = db.conversationFor(env.uuid("conversationId"), userId)
+            requireNotNull(conv) { "Forbidden" }
+            db
+                .sendMessage(conv.id, userId, env.string("body"))
+                .also { bus.publish(it) }
+        }.dataFetcher("markRead") { env ->
+            val userId = env.principal().userId
+            val conv = db.conversationFor(env.uuid("conversationId"), userId)
+            requireNotNull(conv) { "Forbidden" }
+            db.markRead(conv, userId).also { bus.publishRead(it) }
+        }
+
+private fun subscriptions(
+    db: DSLContext,
+    bus: MessageBus,
+    type: TypeRuntimeWiring.Builder,
+): TypeRuntimeWiring.Builder =
+    type
+        .dataFetcher("messageAdded") { env ->
+            val userId = env.principal().userId
+            bus.messages
+                .filter { msg ->
+                    val c = db.conversation(msg.conversationId)
+                    c != null && (c.buyerId == userId || c.sellerId == userId)
+                }.asPublisher()
+        }.dataFetcher("conversationRead") { env ->
+            // only convs the user is in
+            val userId = env.principal().userId
+            bus.reads
+                .filter { c -> c.buyerId == userId || c.sellerId == userId }
+                .asPublisher()
         }
 
 private fun DataFetchingEnvironment.principal(): AppPrincipal =
@@ -251,6 +330,36 @@ private fun nestedSeller(
         val listing = checkNotNull(env.getSource<Listing>())
         env.user(listing.sellerId)
     }
+
+private fun nestedConversation(
+    db: DSLContext,
+    type: TypeRuntimeWiring.Builder,
+): TypeRuntimeWiring.Builder =
+    type
+        .dataFetcher("listing") { env -> env.listing(env.source().listingId) }
+        .dataFetcher("buyer") { env -> env.user(env.source().buyerId) }
+        .dataFetcher("seller") { env -> env.user(env.source().sellerId) }
+        .dataFetcher("messages") { env ->
+            val limit = env.getArgument<Int>("limit") ?: MESSAGE_PAGE
+            db.messagesIn(
+                env.source().id,
+                limit.coerceIn(1, MAX_LIMIT),
+                env.getArgument<String>("before")?.let(UUID::fromString),
+            )
+        }.dataFetcher(
+            "lastMessage",
+        ) { env -> db.messagesIn(env.source().id, 1).lastOrNull() }
+        .dataFetcher("otherLastReadAt") { env ->
+            // if the user is the buyer, the other one is the seller, and the other way
+            val conv = env.source()
+            if (conv.buyerId == env.principal().userId) {
+                conv.sellerLastReadAt?.toString()
+            } else {
+                conv.buyerLastReadAt?.toString()
+            }
+        }.dataFetcher("unreadCount") { env ->
+            db.unreadCount(env.source(), env.principal().userId)
+        }
 
 private fun nestedListing(
     type: TypeRuntimeWiring.Builder,
@@ -272,6 +381,15 @@ private fun DataFetchingEnvironment.listing(
 
 private fun DataFetchingEnvironment.id(): UUID =
     UUID.fromString(checkNotNull(getArgument<String>("id")))
+
+private fun DataFetchingEnvironment.uuid(name: String): UUID =
+    UUID.fromString(checkNotNull(getArgument<String>(name)))
+
+private fun DataFetchingEnvironment.string(name: String): String =
+    checkNotNull(getArgument<String>(name))
+
+private fun DataFetchingEnvironment.source(): Conversations =
+    checkNotNull(getSource())
 
 private fun <T> DataFetchingEnvironment.input(
     type: Class<T>,

@@ -15,6 +15,7 @@ import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -64,7 +65,7 @@ public class StSubdivide extends TableImpl<StSubdivideRecord> {
     }
 
     private StSubdivide(Name alias, Table<StSubdivideRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.function(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.function(), where);
     }
 
     /**
@@ -105,7 +106,7 @@ public class StSubdivide extends TableImpl<StSubdivideRecord> {
 
     @Override
     public StSubdivide as(Table<?> alias) {
-        return new StSubdivide(alias.getQualifiedName(), this, parameters);
+        return new StSubdivide(alias.getUnqualifiedName(), this, parameters);
     }
 
     /**
