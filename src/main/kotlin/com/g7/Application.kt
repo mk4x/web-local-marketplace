@@ -14,6 +14,7 @@ import com.g7.auth.loginUser
 import com.g7.auth.registerUser
 import com.g7.auth.userForGoogle
 import com.g7.db.Database
+import com.g7.demo.seedDemoData
 import com.g7.graphql.graphQl
 import com.g7.image.FileSystemImageStore
 import com.g7.image.ImageStore
@@ -81,6 +82,9 @@ fun main() {
         .dataSource(database.dataSource)
         .load()
         .migrate()
+    if (System.getenv("DEMO_DATA").equals("true", ignoreCase = true)) {
+        seedDemoData(database.dsl, store)
+    }
     embeddedServer(Netty, port = port, host = "0.0.0.0") {
         install(ContentNegotiation) { jackson() }
         configureSessions()

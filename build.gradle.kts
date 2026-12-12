@@ -167,12 +167,17 @@ tasks.named("jooqCodegen") {
 ktlint {
     filter {
         exclude("**/generated/**")
+        exclude("**/demo/**")
     }
 }
 
 detekt {
     buildUponDefaultConfig = true
     parallel = true
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    exclude("**/demo/*")
 }
 
 tasks.test {
