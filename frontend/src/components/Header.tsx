@@ -94,8 +94,25 @@ export default function Header({ user }: Props) {
               component={Link}
               to="/messages"
               color="inherit"
+              sx={{
+                alignItems: 'center',
+                paddingBottom: '8px',
+                paddingTop: '6px',
+                '& .MuiButton-startIcon': {
+                  transform: 'translateY(1px)',
+                },
+              }}
               startIcon={
-                <Badge badgeContent={unread} max={9} color="error">
+                <Badge
+                  badgeContent={unread}
+                  max={9}
+                  color="error"
+                  sx={{
+                    '& .MuiBadge-badge': {
+                      paddingBottom: '2px',
+                    },
+                  }}
+                >
                   <ChatIcon />
                 </Badge>
               }
