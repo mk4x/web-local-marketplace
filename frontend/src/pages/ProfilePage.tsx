@@ -90,51 +90,6 @@ export default function ProfilePage({
         e instanceof Error ? e.message : 'Could not update your profile.',
       )
     }
-    if (file.size > maxBytes) {
-      setError('Profile pictures must be 12 MB or smaller.')
-      return
-    }
-    const header = new Uint8Array(await file.slice(0, 4).arrayBuffer())
-    const isPng =
-      header.length === 4 &&
-      header[0] === 0x89 &&
-      header[1] === 0x50 &&
-      header[2] === 0x4e &&
-      header[3] === 0x47
-    const isJpeg =
-      header.length >= 3 &&
-      header[0] === 0xff &&
-      header[1] === 0xd8 &&
-      header[2] === 0xff
-    if (
-      (file.type === 'image/png' && !isPng) ||
-      (file.type === 'image/jpeg' && !isJpeg)
-    ) {
-      setError('This file is not a valid JPEG or PNG image.')
-      return
-    }
-    const objectUrl = URL.createObjectURL(file)
-    const image = new Image()
-    image.onload = () => {
-      URL.revokeObjectURL(objectUrl)
-      if (image.width > 4096 || image.height > 4096) {
-        setError(
-          `Profile pictures must be 4096 x 4096 pixels or smaller. ` +
-            `This image is ${image.width} x ${image.height}.`,
-        )
-        return
-      }
-      setSelectedFile(file)
-      setPreviewUrl(URL.createObjectURL(file))
-      setRemoveAvatar(false)
-    }
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl)
-      setError(
-        'We could not read this image. Please choose a valid JPEG or PNG file.',
-      )
-    }
-    image.src = objectUrl
   }
 
   async function chooseFile(file: File | undefined) {
