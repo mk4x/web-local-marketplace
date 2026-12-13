@@ -106,13 +106,14 @@ export default function ListingPage() {
               spacing={1}
               sx={{ flexWrap: 'wrap', gap: 1 }}
             >
-              <Chip label={data.kind} color="primary" />
-              <Chip label={data.status} variant="outlined" />
               {ME && data.sellerId === ME && (
                 <Button variant="outlined" onClick={() => setEditing(true)}>
                   Edit listing
                 </Button>
               )}
+              <Chip label={data.kind} color="primary" />
+              <Chip label={data.status} variant="outlined" />
+              
             </Stack>
             <Typography variant="h3" component="h1">
               {data.title}
