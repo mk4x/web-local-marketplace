@@ -4,7 +4,7 @@ import { createClient } from 'graphql-ws'
 const url = window.location.origin + '/graphql'
 
 // one socket for the whole app, it connects on the first subscribe
-const socket = createClient({ url: url.replace(/^http/, 'ws') })
+export const socket = createClient({ url: url.replace(/^http/, 'ws') })
 
 export type Message = {
   id: string

@@ -27,6 +27,7 @@ import com.g7.database.jooq.enums.ListingStatus
 import com.g7.database.jooq.tables.pojos.Conversations
 import com.g7.db.StaleVersionException
 import com.g7.listing.Listing
+import com.g7.listing.ListingBus
 import com.g7.listing.ListingEdit
 import com.g7.listing.ListingHit
 import com.g7.listing.NewListing
@@ -264,7 +265,7 @@ private fun mutations(
             val principal = env.principal()
             val input = env.input(NewListing::class.java)
             require(input.sellerId == principal.userId) { "Forbidden" }
-            db.createListing(input)
+            db.createListing(input).also { ListingBus.listings.tryEmit(it) }
         }.dataFetcher("editListing") { env ->
             val principal = env.principal()
             val input = env.input(ListingEdit::class.java)
@@ -312,7 +313,7 @@ private fun subscriptions(
             bus.reads
                 .filter { c -> c.buyerId == userId || c.sellerId == userId }
                 .asPublisher()
-        }
+        }.dataFetcher("listingAdded") { ListingBus.listings.asPublisher() }
 
 private fun DataFetchingEnvironment.principal(): AppPrincipal =
     when (

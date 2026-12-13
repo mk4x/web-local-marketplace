@@ -1,7 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   Alert,
   Box,
+  Button,
   FormControl,
   InputLabel,
   MenuItem,
@@ -16,9 +22,18 @@ import {
   SpeedDialIcon,
   Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { getCategories, searchListings } from '../api/listings'
+import {
+  getCategories,
+  type Listing,
+  matchesSearch,
+  type NewListingEvent,
+  SEARCH_PAGE,
+  searchListings,
+  subscribeListings,
+  toHit,
+} from '../api/listings'
 import CategoryTree from '../components/CategoryTree'
 import CreateListingPage from './CreateListingPage'
 import ListingCard from '../components/ListingCard'
@@ -37,13 +52,17 @@ const typeOptions = [
 export default function BrowsePage({ search, user }: Props) {
   const [createOpen, setCreateOpen] = useState(false)
   const [params, setParams] = useSearchParams()
-  const filters: FilterState = {
-    kinds: params.getAll('type'),
-    categories: params.getAll('category'),
-    minPrice: params.get('minPrice') ?? '',
-    maxPrice: params.get('maxPrice') ?? '',
-    sort: (params.get('sort') as FilterState['sort']) || 'relevance',
-  }
+  // useMemo so filters only changes when the url does (for socket)
+  const filters: FilterState = useMemo(
+    () => ({
+      kinds: params.getAll('type'),
+      categories: params.getAll('category'),
+      minPrice: params.get('minPrice') ?? '',
+      maxPrice: params.get('maxPrice') ?? '',
+      sort: (params.get('sort') as FilterState['sort']) || 'relevance',
+    }),
+    [params],
+  )
   const [location, setLocation] = useState({ lon: 10.39, lat: 55.4 })
   const [locationMessage, setLocationMessage] = useState('')
   useEffect(() => {
@@ -65,14 +84,71 @@ export default function BrowsePage({ search, user }: Props) {
       { timeout: 8000 },
     )
   }, [])
-  const { data, isPending, error } = useQuery({
+  const {
+    data: pages,
+    isPending,
+    error,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ['listings', search, filters, location],
-    queryFn: () => searchListings(search, filters, location),
+    queryFn: ({ pageParam }) =>
+      searchListings(search, filters, location, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) =>
+      last.length < SEARCH_PAGE ? undefined : all.flat().length,
   })
+  const data = useMemo(() => {
+    const seen = new Set<string>()
+    return pages?.pages.flat().filter((l) => {
+      if (seen.has(l.id)) return false
+      seen.add(l.id)
+      return true
+    })
+  }, [pages])
+
+  const bottomRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const bottom = bottomRef.current
+    if (!bottom || !hasNextPage || isFetchingNextPage) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) fetchNextPage()
+    })
+    observer.observe(bottom)
+    return () => observer.disconnect()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: getCategories,
   })
+
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    // on price or distance sort it would not belong on top, so those
+    // lists just get it next time they load
+    const newestFirst =
+      filters.sort === 'newest' || filters.sort === 'relevance'
+    if (!newestFirst) return
+
+    function addToList(listing: NewListingEvent) {
+      if (!matchesSearch(listing, search, filters)) return
+
+      const key = ['listings', search, filters, location]
+      const old = queryClient.getQueryData<InfiniteData<Listing[], number>>(key)
+      if (!old) return
+      if (old.pages.some((p) => p.some((l) => l.id === listing.id))) return
+
+      const [first = [], ...rest] = old.pages
+      queryClient.setQueryData(key, {
+        ...old,
+        pages: [[toHit(listing, location), ...first], ...rest],
+      })
+    }
+
+    const stopListening = subscribeListings(addToList)
+    return stopListening // when the search changes or the page closes
+  }, [queryClient, search, filters, location])
   const hasSale = filters.kinds.includes('sale')
   const hasWanted = filters.kinds.includes('wanted')
   const showPrice = filters.kinds.length === 0 || hasSale || hasWanted
@@ -282,6 +358,16 @@ export default function BrowsePage({ search, user }: Props) {
                   query={browseQuery}
                 />
               ))}
+            </Box>
+          )}
+          {hasNextPage && (
+            <Box ref={bottomRef} sx={{ textAlign: 'center', py: 2 }}>
+              <Button
+                onClick={() => fetchNextPage()}
+                disabled={isFetchingNextPage}
+              >
+                {isFetchingNextPage ? 'Loading...' : 'Load more'}
+              </Button>
             </Box>
           )}
         </Box>
