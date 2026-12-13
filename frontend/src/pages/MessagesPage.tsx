@@ -14,6 +14,7 @@ import {
   ListItemButton,
   ListItemText,
   Paper,
+  Skeleton,
   Stack,
   TextField,
   Typography,
@@ -42,7 +43,9 @@ export default function MessagesPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [conversations, setConversations] = useState<Conversation[]>([])
+  const [loadingConversations, setLoadingConversations] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
+  const [loadingMessages, setLoadingMessages] = useState(false)
   const [pendingMessages, setPendingMessages] = useState<PendingMessage[]>([])
   const [text, setText] = useState('')
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(
@@ -64,25 +67,86 @@ export default function MessagesPage() {
   const displayMessages = [...messages, ...pendingMessages]
 
   useEffect(() => {
-    if (ME) getConversations(ME).then(setConversations)
+    if (!ME) return
+    let active = true
+    let requestInFlight = false
+    let retryTimer: number | undefined
+
+    function loadConversations() {
+      if (requestInFlight) return
+      requestInFlight = true
+      setLoadingConversations(true)
+      getConversations(ME)
+        .then((next) => {
+          if (!active) return
+          setConversations(next)
+          setLoadingConversations(false)
+          if (retryTimer) window.clearTimeout(retryTimer)
+          window.removeEventListener('online', loadConversations)
+        })
+        .catch(() => {
+          // Keep the skeleton visible until data can be loaded.
+          if (active && navigator.onLine) {
+            retryTimer = window.setTimeout(loadConversations, 1000)
+          }
+        })
+        .finally(() => {
+          requestInFlight = false
+        })
+    }
+
+    window.addEventListener('online', loadConversations)
+    loadConversations()
+    return () => {
+      active = false
+      if (retryTimer) window.clearTimeout(retryTimer)
+      window.removeEventListener('online', loadConversations)
+    }
   }, [ME])
 
   const [hasOlder, setHasOlder] = useState(false)
 
   useEffect(() => {
     if (!id) return
+    const conversationId = id
     initialScrollConversationRef.current = id
     setMessages([])
     setPendingMessages([])
-    let stale = false
-    getMessages(id).then((page) => {
-      if (stale) return
-      setMessages(page)
-      setHasOlder(page.length === MESSAGE_PAGE)
-    })
-    markRead(id)
+    setLoadingMessages(true)
+    let active = true
+    let requestInFlight = false
+    let retryTimer: number | undefined
+
+    function loadMessages() {
+      if (requestInFlight) return
+      requestInFlight = true
+      getMessages(conversationId)
+        .then((page) => {
+          if (!active) return
+          setMessages(page)
+          setHasOlder(page.length === MESSAGE_PAGE)
+          setLoadingMessages(false)
+          if (retryTimer) window.clearTimeout(retryTimer)
+          window.removeEventListener('online', loadMessages)
+        })
+        .catch(() => {
+          // Keep the skeleton visible until data can be loaded.
+          if (active && navigator.onLine) {
+            retryTimer = window.setTimeout(loadMessages, 1000)
+          }
+        })
+        .finally(() => {
+          requestInFlight = false
+        })
+    }
+
+    window.addEventListener('online', loadMessages)
+    loadMessages()
+    void markRead(conversationId).catch(() => {})
     return () => {
-      stale = true
+      active = false
+      if (retryTimer) window.clearTimeout(retryTimer)
+      window.removeEventListener('online', loadMessages)
     }
   }, [id])
 
@@ -267,7 +331,20 @@ export default function MessagesPage() {
         </Typography>
         <Divider />
         <List disablePadding>
-          {conversations.length === 0 && (
+          {loadingConversations && (
+            <Stack spacing={1.5} sx={{ p: 2 }}>
+              {Array.from({ length: 4 }, (_, index) => (
+                <Stack key={index} direction="row" spacing={1.5}>
+                  <Skeleton variant="circular" width={48} height={48} />
+                  <Stack spacing={0.5} sx={{ flex: 1 }}>
+                    <Skeleton variant="text" width="75%" />
+                    <Skeleton variant="text" width="55%" />
+                  </Stack>
+                </Stack>
+              ))}
+            </Stack>
+          )}
+          {!loadingConversations && conversations.length === 0 && (
             <Typography color="text.secondary" sx={{ p: 2 }}>
               No messages yet
             </Typography>
@@ -318,7 +395,23 @@ export default function MessagesPage() {
           minHeight: 0,
         }}
       >
-        {!current && (
+        {!current && loadingConversations && (
+          <Stack spacing={2} sx={{ p: 2 }}>
+            <Skeleton variant="rounded" height={56} />
+            <Stack spacing={1} sx={{ flex: 1 }}>
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton
+                  key={index}
+                  variant="rounded"
+                  height={36}
+                  sx={{ alignSelf: index % 2 ? 'flex-end' : 'flex-start' }}
+                  width={index % 2 ? '45%' : '60%'}
+                />
+              ))}
+            </Stack>
+          </Stack>
+        )}
+        {!current && !loadingConversations && (
           <Typography color="text.secondary" sx={{ m: 'auto' }}>
             Pick a conversation
           </Typography>
@@ -393,160 +486,137 @@ export default function MessagesPage() {
               spacing={1}
               sx={{ p: 2, flex: 1, minHeight: 0, overflowY: 'auto' }}
             >
-              {hasOlder && (
+              {loadingMessages &&
+                Array.from({ length: 6 }, (_, index) => (
+                  <Skeleton
+                    key={index}
+                    variant="rounded"
+                    animation="wave"
+                    height={36}
+                    sx={{
+                      alignSelf: index % 2 ? 'flex-end' : 'flex-start',
+                    }}
+                    width={index % 2 ? '45%' : '60%'}
+                  />
+                ))}
+              {!loadingMessages && hasOlder && (
                 <Button size="small" onClick={loadOlder}>
                   Load older messages
                 </Button>
               )}
-              {displayMessages.map((m, i) => {
-                const mine = m.senderId === ME
-                const pendingMessage =
-                  'pending' in m ? (m as PendingMessage) : null
-                const pending = !!pendingMessage
-                const sending = pendingMessage?.showSending ?? false
-                const selected = selectedMessageId === m.id
-                const seenByRecipient =
-                  mine &&
-                  !!seenAt &&
-                  Date.parse(seenAt) >= Date.parse(m.createdAt)
-                const showReadReceipt =
-                  showRecipientReadReceipt && i === lastReadMessageIndex
-                return (
-                  <Fragment key={m.id}>
-                    {newChunk(displayMessages[i - 1], m) && (
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ alignSelf: 'center', pt: 1 }}
-                      >
-                        {when(m.createdAt)}
-                      </Typography>
-                    )}
-                    <Stack
-                      sx={{
-                        position: 'relative',
-                        alignSelf: 'stretch',
-                        width: '100%',
-                      }}
-                    >
-                      <Fade
-                        in={
-                          selected &&
-                          !pending &&
-                          !newChunk(displayMessages[i - 1], m)
-                        }
-                        timeout={350}
-                        unmountOnExit
-                      >
+              {!loadingMessages &&
+                displayMessages.map((m, i) => {
+                  const mine = m.senderId === ME
+                  const pendingMessage =
+                    'pending' in m ? (m as PendingMessage) : null
+                  const pending = !!pendingMessage
+                  const sending = pendingMessage?.showSending ?? false
+                  const selected = selectedMessageId === m.id
+                  const seenByRecipient =
+                    mine &&
+                    !!seenAt &&
+                    Date.parse(seenAt) >= Date.parse(m.createdAt)
+                  const showReadReceipt =
+                    showRecipientReadReceipt && i === lastReadMessageIndex
+                  return (
+                    <Fragment key={m.id}>
+                      {newChunk(displayMessages[i - 1], m) && (
                         <Typography
                           variant="caption"
                           color="text.secondary"
-                          sx={{
-                            position: 'absolute',
-                            bottom: '100%',
-                            left: '50%',
-                            transform: 'translateX(-50%)',
-                            opacity: 0.7,
-                            whiteSpace: 'nowrap',
-                          }}
+                          sx={{ alignSelf: 'center', pt: 1 }}
                         >
                           {when(m.createdAt)}
                         </Typography>
-                      </Fade>
-                      <Box
-                        data-message-bubble
-                        onClick={() =>
-                          setSelectedMessageId((selected) =>
-                            selected === m.id ? null : m.id,
-                          )
-                        }
+                      )}
+                      <Stack
                         sx={{
-                          alignSelf: mine ? 'flex-end' : 'flex-start',
-                          maxWidth: '70%',
                           position: 'relative',
-                          cursor: 'pointer',
-                          transition:
-                            'transform 350ms ease, box-shadow 350ms ease',
-                          transform: selected ? 'translateY(-1px)' : 'none',
-                          boxShadow: selected ? 1 : 0,
+                          alignSelf: 'stretch',
+                          width: '100%',
                         }}
                       >
-                        <Typography
-                          variant="body2"
-                          sx={{
-                            px: 1.5,
-                            py: 0.75,
-                            borderRadius: 1,
-                            bgcolor: pending
-                              ? 'primary.light'
-                              : mine
-                                ? 'primary.main'
-                                : 'action.hover',
-                            color: mine
-                              ? 'primary.contrastText'
-                              : 'text.primary',
-                            whiteSpace: 'pre-wrap',
-                          }}
-                        >
-                          {m.body}
-                        </Typography>
-                      </Box>
-                      {sending && (
-                        <Stack
-                          direction="row"
-                          spacing={0.5}
-                          sx={{
-                            alignSelf: 'flex-end',
-                            alignItems: 'center',
-                            color: 'text.secondary',
-                            opacity: 0.7,
-                          }}
-                        >
-                          <CircularProgress size={12} thickness={5} />
-                          <Typography variant="caption">sending</Typography>
-                        </Stack>
-                      )}
-                      {showReadReceipt ? (
-                        <Stack
-                          direction="row"
-                          spacing={0.5}
-                          sx={{
-                            alignSelf: 'flex-end',
-                            alignItems: 'center',
-                            justifyContent: 'flex-end',
-                            height: 20,
-                            mt: 0.25,
-                          }}
-                        >
-                          <Fade
-                            in={selected && seenByRecipient}
-                            timeout={350}
-                            unmountOnExit
-                          >
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{ opacity: 0.7, whiteSpace: 'nowrap' }}
-                            >
-                              Seen {when(seenAt!)}
-                            </Typography>
-                          </Fade>
-                          {showReadReceipt && recipient && (
-                            <Avatar
-                              src={avatarUrl(recipient.avatarUrl)}
-                              alt={recipient.displayName}
-                              sx={{ width: 20, height: 20, fontSize: 10 }}
-                            />
-                          )}
-                        </Stack>
-                      ) : (
-                        <Collapse
-                          in={selected && seenByRecipient}
+                        <Fade
+                          in={
+                            selected &&
+                            !pending &&
+                            !newChunk(displayMessages[i - 1], m)
+                          }
                           timeout={350}
                           unmountOnExit
                         >
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{
+                              position: 'absolute',
+                              bottom: '100%',
+                              left: '50%',
+                              transform: 'translateX(-50%)',
+                              opacity: 0.7,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {when(m.createdAt)}
+                          </Typography>
+                        </Fade>
+                        <Box
+                          data-message-bubble
+                          onClick={() =>
+                            setSelectedMessageId((selected) =>
+                              selected === m.id ? null : m.id,
+                            )
+                          }
+                          sx={{
+                            alignSelf: mine ? 'flex-end' : 'flex-start',
+                            maxWidth: '70%',
+                            position: 'relative',
+                            cursor: 'pointer',
+                            transition:
+                              'transform 350ms ease, box-shadow 350ms ease',
+                            transform: selected ? 'translateY(-1px)' : 'none',
+                            boxShadow: selected ? 1 : 0,
+                          }}
+                        >
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              px: 1.5,
+                              py: 0.75,
+                              borderRadius: 1,
+                              bgcolor: pending
+                                ? 'primary.light'
+                                : mine
+                                  ? 'primary.main'
+                                  : 'action.hover',
+                              color: mine
+                                ? 'primary.contrastText'
+                                : 'text.primary',
+                              whiteSpace: 'pre-wrap',
+                            }}
+                          >
+                            {m.body}
+                          </Typography>
+                        </Box>
+                        {sending && (
                           <Stack
                             direction="row"
+                            spacing={0.5}
+                            sx={{
+                              alignSelf: 'flex-end',
+                              alignItems: 'center',
+                              color: 'text.secondary',
+                              opacity: 0.7,
+                            }}
+                          >
+                            <CircularProgress size={12} thickness={5} />
+                            <Typography variant="caption">sending</Typography>
+                          </Stack>
+                        )}
+                        {showReadReceipt ? (
+                          <Stack
+                            direction="row"
+                            spacing={0.5}
                             sx={{
                               alignSelf: 'flex-end',
                               alignItems: 'center',
@@ -568,13 +638,50 @@ export default function MessagesPage() {
                                 Seen {when(seenAt!)}
                               </Typography>
                             </Fade>
+                            {showReadReceipt && recipient && (
+                              <Avatar
+                                src={avatarUrl(recipient.avatarUrl)}
+                                alt={recipient.displayName}
+                                sx={{ width: 20, height: 20, fontSize: 10 }}
+                              />
+                            )}
                           </Stack>
-                        </Collapse>
-                      )}
-                    </Stack>
-                  </Fragment>
-                )
-              })}
+                        ) : (
+                          <Collapse
+                            in={selected && seenByRecipient}
+                            timeout={350}
+                            unmountOnExit
+                          >
+                            <Stack
+                              direction="row"
+                              sx={{
+                                alignSelf: 'flex-end',
+                                alignItems: 'center',
+                                justifyContent: 'flex-end',
+                                height: 20,
+                                mt: 0.25,
+                              }}
+                            >
+                              <Fade
+                                in={selected && seenByRecipient}
+                                timeout={350}
+                                unmountOnExit
+                              >
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                  sx={{ opacity: 0.7, whiteSpace: 'nowrap' }}
+                                >
+                                  Seen {when(seenAt!)}
+                                </Typography>
+                              </Fade>
+                            </Stack>
+                          </Collapse>
+                        )}
+                      </Stack>
+                    </Fragment>
+                  )
+                })}
             </Stack>
             <Divider />
             <Stack
