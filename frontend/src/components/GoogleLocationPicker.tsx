@@ -217,7 +217,7 @@ export function GoogleLocationMap({ value }: { value: MapLocation }) {
         mapId="DEMO_MAP_ID"
         gestureHandling="greedy"
         disableDefaultUI
-        className="h-[320px] w-full"
+        className="h-[450px] w-full"
       >
         <AdvancedMarker position={value} />
       </Map>
