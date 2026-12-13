@@ -303,7 +303,7 @@ private fun SearchFilter.toRecommendationRow(userId: UUID) =
         "user_id" to userId,
         "lon" to lon,
         "lat" to lat,
-        "q" to text,
+        "q" to text?.takeIf { it.isNotBlank() },
 >>>>>>> 2d387fb (squash)
         "category" to category?.toString(),
         "kind" to kind?.literal,
@@ -355,3 +355,4 @@ private fun Record.toListingHit() =
         thumbnail = read(THUMBNAIL),
         distanceM = read(DISTANCE),
     )
+

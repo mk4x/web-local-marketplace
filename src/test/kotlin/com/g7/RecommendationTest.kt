@@ -595,6 +595,18 @@ class RecommendationTest : DbTest() {
     }
 
     @Test
+    fun `blank text behaves like no text filter`() {
+        db.createUsers(listOf(viewer, seller))
+        val item = listing("Item", CategoryPath(listOf("home")))
+        db.createListings(listOf(item))
+
+        assertEquals(
+            listOf(item.id),
+            db.recommendedListings(viewer.id, filter(text = "   ")).map { it.id },
+        )
+    }
+
+    @Test
     fun `non search events require a listing`() {
         db.createUsers(listOf(viewer, seller))
 
