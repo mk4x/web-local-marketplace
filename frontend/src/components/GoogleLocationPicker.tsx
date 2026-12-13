@@ -18,7 +18,6 @@ import {
 } from '@mui/material'
 
 export type MapLocation = { lat: number; lng: number }
-const mapStyle = { width: '100%', height: '360px' }
 
 function PlaceAutocomplete({
   onChange,
@@ -140,7 +139,7 @@ function InteractiveMap({
       mapId="DEMO_MAP_ID"
       gestureHandling="greedy"
       disableDefaultUI
-      style={mapStyle}
+      className="h-[360px] w-full"
       onClick={(event) => {
         const point = event.detail.latLng
         if (!point) return
@@ -204,7 +203,7 @@ export function GoogleLocationMap({ value }: { value: MapLocation }) {
         mapId="DEMO_MAP_ID"
         gestureHandling="greedy"
         disableDefaultUI
-        style={{ width: '100%', height: '320px' }}
+        className="h-[320px] w-full"
       >
         <AdvancedMarker position={value} />
       </Map>

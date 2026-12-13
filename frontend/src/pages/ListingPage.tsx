@@ -108,12 +108,7 @@ export default function ListingPage() {
                   src={`/images/${url}`}
                   alt={data.title}
                   loading="lazy"
-                  style={{
-                    width: '100%',
-                    height: 360,
-                    objectFit: 'cover',
-                    display: 'block',
-                  }}
+                  className="block h-[360px] w-full object-cover"
                 />
               </ImageListItem>
             ))}

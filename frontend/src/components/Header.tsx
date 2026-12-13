@@ -73,7 +73,7 @@ export default function Header({ user }: Props) {
         </Button>
 
         <form
-          style={{ flex: 1 }}
+          className="flex-1"
           onSubmit={(event) => {
             event.preventDefault()
             navigate(`/?q=${encodeURIComponent(text)}`)
