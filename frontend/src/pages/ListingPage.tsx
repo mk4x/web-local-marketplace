@@ -113,7 +113,6 @@ export default function ListingPage() {
               )}
               <Chip label={data.kind} color="primary" />
               <Chip label={data.status} variant="outlined" />
-              
             </Stack>
             <Typography variant="h3" component="h1">
               {data.title}
