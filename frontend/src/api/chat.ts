@@ -22,15 +22,15 @@ export type Conversation = {
     price: string | null
     imageUrls: string[]
   }
-  buyer: { id: string; displayName: string }
-  seller: { id: string; displayName: string }
+  buyer: { id: string; displayName: string; avatarUrl: string | null }
+  seller: { id: string; displayName: string; avatarUrl: string | null }
   lastMessage: Message | null
   otherLastReadAt: string | null
   unreadCount: number
 }
 
 const message = `id senderId conversationId body createdAt`
-const conversation = `id listing { id title price imageUrls } buyer { id displayName } seller { id displayName } lastMessage { ${message} } otherLastReadAt unreadCount`
+const conversation = `id listing { id title price imageUrls } buyer { id displayName avatarUrl } seller { id displayName avatarUrl } lastMessage { ${message} } otherLastReadAt unreadCount`
 
 export async function getConversations(userId: string) {
   const data = await request<{ conversations: Conversation[] }>(
