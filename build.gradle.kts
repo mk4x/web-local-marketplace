@@ -167,7 +167,7 @@ tasks.named("jooqCodegen") {
 ktlint {
     filter {
         exclude("**/generated/**")
-        exclude("**/demo/**")
+        exclude("**/demo/*")
     }
 }
 
@@ -177,7 +177,7 @@ detekt {
 }
 
 tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
-    exclude("**/demo/*")
+    exclude("**/demo/**")
 }
 
 tasks.test {

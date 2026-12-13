@@ -306,7 +306,11 @@ class RecommendationTest : DbTest() {
 
         assertEquals(
             listOf(item.id),
-            db.recommendedListings(viewer.id, filter(text = "   ")).map { it.id },
+            db
+                .recommendedListings(
+                    viewer.id,
+                    filter(text = "   "),
+                ).map { it.id },
         )
     }
 
