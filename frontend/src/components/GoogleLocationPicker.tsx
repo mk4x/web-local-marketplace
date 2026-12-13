@@ -21,8 +21,12 @@ export type MapLocation = { lat: number; lng: number }
 
 function PlaceAutocomplete({
   onChange,
+  error,
+  helperText,
 }: {
   onChange: (location: MapLocation, address?: string) => void
+  error?: boolean
+  helperText?: string
 }) {
   const places = useMapsLibrary('places')
   const [query, setQuery] = useState('')
@@ -88,6 +92,8 @@ function PlaceAutocomplete({
       <TextField
         fullWidth
         label="Search for an address or place"
+        error={error}
+        helperText={helperText}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
@@ -174,9 +180,13 @@ function MapCamera({ value }: { value: MapLocation }) {
 export default function GoogleLocationPicker({
   value,
   onChange,
+  error,
+  helperText,
 }: {
   value: MapLocation
   onChange: (location: MapLocation, address?: string) => void
+  error?: boolean
+  helperText?: string
 }) {
   const apiKey = import.meta.env.GOOGLE_API_KEY as string | undefined
   if (!apiKey)
@@ -184,7 +194,11 @@ export default function GoogleLocationPicker({
   return (
     <APIProvider apiKey={apiKey} libraries={['places']}>
       <Stack spacing={2}>
-        <PlaceAutocomplete onChange={onChange} />
+        <PlaceAutocomplete
+          onChange={onChange}
+          error={error}
+          helperText={helperText}
+        />
         <InteractiveMap value={value} onChange={onChange} />
       </Stack>
     </APIProvider>

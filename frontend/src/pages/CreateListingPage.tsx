@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   CardContent,
+  CircularProgress,
   FormControl,
   IconButton,
   InputLabel,
@@ -25,6 +26,12 @@ import AnimatedDrawer from '../components/AnimatedDrawer'
 import GoogleLocationPicker from '../components/GoogleLocationPicker'
 import type { MapLocation } from '../components/GoogleLocationPicker'
 import { validateImageFile } from '../utils/imageValidation'
+
+type FieldErrors = {
+  title?: string
+  price?: string
+  city?: string
+}
 
 export default function CreateListingPage({
   user,
@@ -51,6 +58,10 @@ export default function CreateListingPage({
   const [selectedCategories, setSelectedCategories] = useState(['home'])
   const [preview, setPreview] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [publishState, setPublishState] = useState<'idle' | 'sent'>('idle')
+  const [showPublishProgress, setShowPublishProgress] = useState(false)
+  const publishCleanupRef = useRef<(() => void) | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [locationMessage, setLocationMessage] = useState('')
   const navigate = useNavigate()
@@ -85,11 +96,14 @@ export default function CreateListingPage({
     },
     [preview],
   )
+  useEffect(() => () => publishCleanupRef.current?.(), [])
 
   const updateLocation = useCallback((next: MapLocation, address?: string) => {
     setLocation(next)
-    if (address)
+    if (address) {
       setForm((old) => ({ ...old, city: address.split(',')[0].trim() }))
+      setFieldErrors((old) => ({ ...old, city: undefined }))
+    }
   }, [])
 
   if (!user)
@@ -141,37 +155,71 @@ export default function CreateListingPage({
     }
     event.preventDefault()
     setError('')
-    if (form.title.trim().length < 3) {
-      setError('Title must be at least 3 characters.')
-      return
-    }
-    if (
+    const nextErrors: FieldErrors = {}
+    if (!form.title.trim()) nextErrors.title = 'Title is required.'
+    if (form.kind === 'wanted' && !form.price.trim()) {
+      nextErrors.price = 'Maximum price is required for wanted listings.'
+    } else if (
       form.price &&
       (!Number.isFinite(Number(form.price)) || Number(form.price) < 0)
     ) {
-      setError('Price must be a positive number or zero.')
+      nextErrors.price = 'Enter a positive number or zero.'
+    }
+    if (!form.city.trim()) nextErrors.city = 'Choose a place on the map.'
+    setFieldErrors(nextErrors)
+    if (Object.keys(nextErrors).length > 0) {
       return
     }
-    if (!form.city.trim()) {
-      setError('Choose an address or place on the map first.')
-      return
+
+    publishCleanupRef.current?.()
+    const sellerId = user.id
+    setPublishState('sent')
+    setShowPublishProgress(false)
+    let requestInFlight = false
+    let delivered = false
+    const progressTimer = window.setTimeout(
+      () => setShowPublishProgress(true),
+      2000,
+    )
+
+    async function attemptPublish() {
+      if (requestInFlight || delivered) return
+      requestInFlight = true
+      try {
+        const imageUrls = file ? await uploadImages('listings', [file]) : []
+        const id = await createListing(
+          { ...form, lon: location.lng, lat: location.lat, imageUrls },
+          sellerId,
+        )
+        delivered = true
+        cleanup()
+        setShowPublishProgress(false)
+        setPublishState('idle')
+        navigate(`/listings/${id}`)
+      } catch (e) {
+        requestInFlight = false
+        if (!navigator.onLine) return
+        cleanup()
+        setPublishState('idle')
+        setError(e instanceof Error ? e.message : 'Could not create listing.')
+      }
     }
-    try {
-      const imageUrls = file ? await uploadImages('listings', [file]) : []
-      const id = await createListing(
-        { ...form, lon: location.lng, lat: location.lat, imageUrls },
-        user.id,
-      )
-      navigate(`/listings/${id}`)
-    } catch {
-      setError('Could not create listing.')
+
+    function cleanup() {
+      window.clearTimeout(progressTimer)
+      window.removeEventListener('online', attemptPublish)
+      publishCleanupRef.current = null
     }
+
+    window.addEventListener('online', attemptPublish)
+    publishCleanupRef.current = cleanup
+    void attemptPublish()
   }
 
   return (
     <AnimatedDrawer open={open} onClose={onClose}>
       <Box>
-        <Stack component="form" onSubmit={handleSubmit} spacing={3}>
+        <Stack component="form" onSubmit={handleSubmit} noValidate spacing={3}>
           <Card>
             <CardContent>
               <Stack spacing={2.5}>
@@ -179,7 +227,12 @@ export default function CreateListingPage({
                 <TextField
                   label="Title"
                   value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  error={Boolean(fieldErrors.title)}
+                  helperText={fieldErrors.title}
+                  onChange={(e) => {
+                    setForm({ ...form, title: e.target.value })
+                    setFieldErrors((old) => ({ ...old, title: undefined }))
+                  }}
                   required
                   fullWidth
                 />
@@ -222,10 +275,23 @@ export default function CreateListingPage({
                       label={form.kind === 'wanted' ? 'Maximum price' : 'Price'}
                       type="text"
                       value={form.price}
+                      required={form.kind === 'wanted'}
+                      error={Boolean(fieldErrors.price)}
+                      helperText={
+                        fieldErrors.price ??
+                        (form.kind === 'sale'
+                          ? 'Leave blank for price on request.'
+                          : undefined)
+                      }
                       onChange={(e) => {
                         const value = e.target.value
-                        if (/^\d*$/.test(value))
+                        if (/^\d*$/.test(value)) {
                           setForm({ ...form, price: value })
+                          setFieldErrors((old) => ({
+                            ...old,
+                            price: undefined,
+                          }))
+                        }
                       }}
                       onKeyDown={(event) => {
                         if (
@@ -348,6 +414,8 @@ export default function CreateListingPage({
                 <GoogleLocationPicker
                   value={location}
                   onChange={updateLocation}
+                  error={Boolean(fieldErrors.city)}
+                  helperText={fieldErrors.city}
                 />
                 {locationMessage && (
                   <Alert severity="info">{locationMessage}</Alert>
@@ -356,8 +424,22 @@ export default function CreateListingPage({
             </CardContent>
           </Card>
           {error && <Alert severity="error">{error}</Alert>}
-          <Button type="submit" variant="contained" size="large">
-            Publish listing
+          <Button
+            type="submit"
+            variant="contained"
+            size="large"
+            disabled={publishState !== 'idle'}
+            startIcon={
+              showPublishProgress ? (
+                <CircularProgress color="inherit" size={18} />
+              ) : undefined
+            }
+          >
+            {showPublishProgress
+              ? 'Sending…'
+              : publishState === 'sent'
+                ? 'Sent'
+                : 'Publish listing'}
           </Button>
         </Stack>
       </Box>
