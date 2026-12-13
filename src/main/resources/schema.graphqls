@@ -128,10 +128,14 @@ input ListingEditInput {
   title: String
   description: String
   price: String
+  kind: ListingKind
+  category: String
+  imageUrls: [String!]
+  lon: Float
+  lat: Float
   quantity: Int
   negotiable: Boolean
   status: ListingStatus
-  imageUrls: [String!]
 }
 
 input SearchFilterInput {

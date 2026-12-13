@@ -1,5 +1,6 @@
-import { Link, useNavigate } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Box,
   Button,
@@ -14,9 +15,11 @@ import {
 } from '@mui/material'
 import { getCurrentUser } from '../api/auth'
 import { getMyListings } from '../api/listings'
+import EditListingPage from './EditListingPage'
 
 export default function MyListingsPage() {
-  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   const { data: user } = useQuery({
     queryKey: ['current-user'],
@@ -65,9 +68,6 @@ export default function MyListingsPage() {
         <Typography color="text.secondary">
           You haven't posted any listings yet.
         </Typography>
-        <Button variant="contained" onClick={() => navigate('/listings/new')}>
-          Create a listing
-        </Button>
       </Stack>
     )
   }
@@ -144,8 +144,7 @@ export default function MyListingsPage() {
                     </Button>
                     <Button
                       size="small"
-                      component={Link}
-                      to={`/listings/${listing.id}/edit`}
+                      onClick={() => setEditingId(listing.id)}
                     >
                       Edit
                     </Button>
@@ -156,6 +155,16 @@ export default function MyListingsPage() {
           </Card>
         ))}
       </Stack>
+
+      <EditListingPage
+        user={user ?? null}
+        open={!!editingId}
+        listingId={editingId}
+        onClose={() => {
+          setEditingId(null)
+          qc.invalidateQueries({ queryKey: ['my-listings'] })
+        }}
+      />
     </Box>
   )
 }
