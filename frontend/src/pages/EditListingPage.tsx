@@ -58,7 +58,6 @@ export default function EditListingPage({
   const [file, setFile] = useState<File | null>(null)
   const [selectedCategories, setSelectedCategories] = useState(['home'])
   const [preview, setPreview] = useState<string | null>(null)
-  const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [isDragging, setIsDragging] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -90,7 +89,6 @@ export default function EditListingPage({
     })
     setPreview(listing.imageUrls[0] ? `/images/${listing.imageUrls[0]}` : null)
     setFile(null)
-    setReason('')
     setError('')
   }, [listing])
 
@@ -168,10 +166,6 @@ export default function EditListingPage({
       setError('Price must be a positive number or zero.')
       return
     }
-    if (!reason.trim()) {
-      setError('A reason for the change is required.')
-      return
-    }
     setSaving(true)
     try {
       const imageUrls = file
@@ -181,7 +175,7 @@ export default function EditListingPage({
         listingId: listing.id,
         sellerId: listing.sellerId,
         expectedVersion: listing.version,
-        reason,
+        reason: `User edit`,
         title: form.title !== listing.title ? form.title : undefined,
         description:
           form.description !== listing.description
@@ -408,26 +402,12 @@ export default function EditListingPage({
                 </Stack>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent>
-                <Stack spacing={2}>
-                  <Typography variant="h6">Change reason</Typography>
-                  <TextField
-                    label="Reason for change"
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    required
-                    fullWidth
-                  />
-                </Stack>
-              </CardContent>
-            </Card>
             {error && <Alert severity="error">{error}</Alert>}
             <Button
               type="submit"
               variant="contained"
               size="large"
-              disabled={saving || !reason.trim()}
+              disabled={saving}
             >
               {saving ? 'Saving...' : 'Save changes'}
             </Button>
