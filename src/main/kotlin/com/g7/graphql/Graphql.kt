@@ -316,12 +316,9 @@ private class ClientError(
 private val errors =
     DataFetcherExceptionHandler { params ->
         val cause = params.exception
-        var text = "Internal error"
-        if (cause is StaleVersionException) {
-            text = "This was changed by someone else, reload the page"
-        } else {
-            log.error("Fetch failed", cause)
-        }
+        val text =
+            (cause as? StaleVersionException)?.message
+                ?: "Internal error".also { log.error("Fetch failed", cause) }
 
         val error = ClientError(text, params.path.toList())
 
