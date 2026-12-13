@@ -197,7 +197,7 @@ private fun SearchFilter.toRecommendationRow(userId: UUID) =
         "user_id" to userId,
         "lon" to lon,
         "lat" to lat,
-        "q" to text,
+        "q" to text?.takeIf { it.isNotBlank() },
         "category" to category?.toString(),
         "kind" to kind?.literal,
         "categories" to categories.map { it.toString() },
