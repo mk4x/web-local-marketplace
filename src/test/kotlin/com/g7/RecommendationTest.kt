@@ -22,7 +22,6 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class RecommendationTest : DbTest() {
@@ -85,7 +84,10 @@ class RecommendationTest : DbTest() {
             )
 
         assertEquals(car.id, results.first().id)
-        assertEquals(setOf(car.id, lamp.id), results.map { it.id }.toSet())
+        assertEquals(
+            setOf(bike.id, car.id, lamp.id),
+            results.map { it.id }.toSet(),
+        )
     }
 
     @Test
@@ -130,7 +132,7 @@ class RecommendationTest : DbTest() {
     }
 
     @Test
-    fun `views and impressions are suppressed only while recent`() {
+    fun `recently seen listings are fallback recommendations`() {
         db.createUsers(listOf(viewer, seller))
         val viewed = listing("Viewed", CategoryPath(listOf("vehicles")))
         val impressed = listing("Impressed", CategoryPath(listOf("vehicles")))
@@ -152,7 +154,8 @@ class RecommendationTest : DbTest() {
         )
 
         val recent = db.recommendedListings(viewer.id, filter()).map { it.id }
-        assertEquals(listOf(unseen.id), recent)
+        assertEquals(unseen.id, recent.first())
+        assertEquals(setOf(unseen.id, viewed.id, impressed.id), recent.toSet())
 
         db.execute(
             """
@@ -258,7 +261,7 @@ class RecommendationTest : DbTest() {
         val ids = db.recommendedListings(viewer.id, filter()).map { it.id }
 
         assertEquals(free.id, ids.first())
-        assertFalse(ids.contains(viewedFree.id))
+        assertTrue(ids.contains(viewedFree.id))
 
         db.recordInteraction(
             ListingInteraction(

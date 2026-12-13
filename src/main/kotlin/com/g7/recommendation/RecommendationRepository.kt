@@ -96,6 +96,14 @@ private const val RECOMMEND =
             l.kind,
             l.updated_at,
             l.search_vector,
+            case when exists (
+                select 1
+                from listing_interactions seen
+                where seen.user_id = o.user_id
+                  and seen.listing_id = l.listing_id
+                  and seen.event_type in ('view', 'impression')
+                  and seen.created_at > now() - interval '30 days'
+            ) then 1 else 0 end as recently_seen,
             o.user_id,
             o.tsq,
             o.pt,
@@ -125,14 +133,6 @@ private const val RECOMMEND =
           and (o.min_price is null or (l.price).amount >= o.min_price)
           and (o.max_price is null or (l.price).amount <= o.max_price)
           and (o.radius_m is null or st_dwithin(l.location, o.pt, o.radius_m))
-          and not exists (
-              select 1
-              from listing_interactions seen
-              where seen.user_id = o.user_id
-                and seen.listing_id = l.listing_id
-                and seen.event_type in ('view', 'impression')
-                and seen.created_at > now() - interval '30 days'
-          )
     ), scores as (
         select
             c.*,
@@ -175,6 +175,7 @@ private const val RECOMMEND =
         distance_m
     from scores
     order by
+        case when sort_order = 'relevance' then recently_seen else 0 end asc,
         case when sort_order = 'price_asc'
             then coalesce(price_amount, 999999999999) end asc,
         case when sort_order = 'price_desc'
