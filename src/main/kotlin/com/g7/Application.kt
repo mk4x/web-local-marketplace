@@ -278,10 +278,15 @@ private fun registrationError(error: Throwable): String {
         }
         cause = cause.cause
     }
-    return error.message?.takeIf {
-        it.contains("Password") ||
-            it.contains("username", true) ||
-            it.contains("email", true)
+    val message = error.message
+    // if we cannot distinguish the error message on these 3
+    // just say registration failed
+    var text = "Registration failed"
+    if (message == "Email is invalid" ||
+        message == "Username is invalid" ||
+        message == "Password is too short (minimum 8 characters)"
+    ) {
+        text = message
     }
-        ?: "Registration failed"
+    return text
 }

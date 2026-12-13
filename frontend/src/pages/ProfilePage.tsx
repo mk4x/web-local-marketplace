@@ -85,10 +85,8 @@ export default function ProfilePage({
       if (updated?.avatarUrl) setAvatarUrl(updated.avatarUrl)
       setMessage('Profile updated successfully.')
       window.location.reload()
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : 'Could not update your profile.',
-      )
+    } catch {
+      setError('Could not update your profile.')
     }
   }
 

@@ -163,8 +163,8 @@ export default function CreateListingPage({
         user.id,
       )
       navigate(`/listings/${id}`)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not create listing.')
+    } catch {
+      setError('Could not create listing.')
     }
   }
 
