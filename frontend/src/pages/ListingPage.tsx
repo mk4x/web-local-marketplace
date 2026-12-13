@@ -34,8 +34,16 @@ export default function ListingPage() {
   const [editing, setEditing] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
-  const fromMessages =
-    (location.state as { from?: string } | null)?.from === 'messages'
+  const navigationState = location.state as {
+    from?: string
+    conversationId?: string
+  } | null
+  const fromMessages = navigationState?.from === 'messages'
+  const backPath = fromMessages
+    ? navigationState.conversationId
+      ? `/messages/${navigationState.conversationId}`
+      : '/messages'
+    : `/${location.search}`
   const { data: user } = useQuery({
     queryKey: ['current-user'],
     queryFn: getCurrentUser,
@@ -77,7 +85,7 @@ export default function ListingPage() {
   const categoryParts = data.category.split('.').filter(Boolean)
   return (
     <Box sx={{ maxWidth: 1100, mx: 'auto' }}>
-      <Button onClick={() => navigate(-1)} sx={{ mb: 2 }}>
+      <Button onClick={() => navigate(backPath)} sx={{ mb: 2 }}>
         {fromMessages ? 'Back to messages' : 'Back to browse'}
       </Button>
       <Stack spacing={3}>

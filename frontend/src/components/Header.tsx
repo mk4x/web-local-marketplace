@@ -61,7 +61,7 @@ export default function Header({ user }: Props) {
   }, [user, refetch])
 
   return (
-    <AppBar position="static" color="default" elevation={1}>
+    <AppBar position="sticky" color="default" elevation={1}>
       <Toolbar sx={{ gap: 2 }}>
         <Button
           component={Link}

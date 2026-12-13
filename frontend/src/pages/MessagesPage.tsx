@@ -351,7 +351,7 @@ export default function MessagesPage() {
                 <Box
                   component={Link}
                   to={`/listings/${current.listing.id}`}
-                  state={{ from: 'messages' }}
+                  state={{ from: 'messages', conversationId: id }}
                   sx={{
                     minWidth: 0,
                     color: 'inherit',
