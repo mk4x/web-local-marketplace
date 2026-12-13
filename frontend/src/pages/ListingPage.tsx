@@ -1,12 +1,5 @@
-import { Link, useNavigate, useParams } from 'react-router'
-<<<<<<< HEAD
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-||||||| parent of 2d387fb (squash)
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
-=======
-import { useQuery } from '@tanstack/react-query'
->>>>>>> 2d387fb (squash)
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Box,
   Breadcrumbs,
@@ -32,13 +25,7 @@ import EditListingPage from './EditListingPage'
 
 export default function ListingPage() {
   const { id } = useParams()
-<<<<<<< HEAD
   const qc = useQueryClient()
-||||||| parent of 2d387fb (squash)
-  const location = useLocation()
-  const browseUrl = location.search ? `/${location.search}` : '/'
-=======
->>>>>>> 2d387fb (squash)
   const { data, isPending, error } = useQuery({
     queryKey: ['listing', id],
     queryFn: () => getListing(id!),
@@ -46,6 +33,9 @@ export default function ListingPage() {
   const [text, setText] = useState('')
   const [editing, setEditing] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+  const fromMessages =
+    (location.state as { from?: string } | null)?.from === 'messages'
   const { data: user } = useQuery({
     queryKey: ['current-user'],
     queryFn: getCurrentUser,
@@ -88,7 +78,7 @@ export default function ListingPage() {
   return (
     <Box sx={{ maxWidth: 1100, mx: 'auto' }}>
       <Button onClick={() => navigate(-1)} sx={{ mb: 2 }}>
-        Back to browse
+        {fromMessages ? 'Back to messages' : 'Back to browse'}
       </Button>
       <Stack spacing={3}>
         {data.imageUrls.length > 0 ? (
@@ -257,3 +247,4 @@ export default function ListingPage() {
     </Box>
   )
 }
+

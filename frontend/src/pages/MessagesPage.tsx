@@ -272,39 +272,40 @@ export default function MessagesPage() {
               No messages yet
             </Typography>
           )}
-          {sorted.map((c) => (
-            <ListItemButton
-              key={c.id}
-              divider
-              selected={c.id === id}
-              onClick={() => navigate(`/messages/${c.id}`)}
-            >
-              <ListItemAvatar>
-                <Avatar
-                  variant="rounded"
-                  src={
-                    c.listing.imageUrls?.[0] &&
-                    '/images/' + c.listing.imageUrls[0]
-                  }
-                  alt={c.listing.title}
+          {sorted.map((c) => {
+            const recipient = c.buyer.id === ME ? c.seller : c.buyer
+
+            return (
+              <ListItemButton
+                key={c.id}
+                divider
+                selected={c.id === id}
+                onClick={() => navigate(`/messages/${c.id}`)}
+              >
+                <ListItemAvatar>
+                  <Avatar
+                    src={avatarUrl(recipient.avatarUrl)}
+                    alt={recipient.displayName}
+                    sx={{ width: 48, height: 48 }}
+                  />
+                </ListItemAvatar>
+                <ListItemText
+                  primary={c.listing.title}
+                  secondary={`${recipient.displayName} · ${c.lastMessage ? when(c.lastMessage.createdAt) : 'No messages'}`}
+                  slotProps={{
+                    primary: {
+                      noWrap: true,
+                      sx: { fontWeight: weight(c) },
+                    },
+                    secondary: {
+                      noWrap: true,
+                      sx: { fontWeight: weight(c) },
+                    },
+                  }}
                 />
-              </ListItemAvatar>
-              <ListItemText
-                primary={c.listing.title}
-                secondary={`${(c.buyer.id === ME ? c.seller : c.buyer).displayName}: ${c.lastMessage?.body ?? ''}`}
-                slotProps={{
-                  primary: {
-                    noWrap: true,
-                    sx: { fontWeight: weight(c) },
-                  },
-                  secondary: {
-                    noWrap: true,
-                    sx: { fontWeight: weight(c) },
-                  },
-                }}
-              />
-            </ListItemButton>
-          ))}
+              </ListItemButton>
+            )
+          })}
         </List>
       </Box>
 
@@ -324,7 +325,11 @@ export default function MessagesPage() {
         )}
         {current && (
           <>
-            <Stack direction="row" sx={{ alignItems: 'center', p: 1 }}>
+            <Stack
+              direction="row"
+              spacing={1}
+              sx={{ alignItems: 'center', p: 1 }}
+            >
               <IconButton
                 aria-label="Back to conversations"
                 onClick={() => navigate('/messages')}
@@ -332,16 +337,55 @@ export default function MessagesPage() {
               >
                 <ArrowBackIcon />
               </IconButton>
-              <Typography variant="h6" sx={{ flex: 1, px: 1 }} noWrap>
-                {current.listing.title}
-              </Typography>
-              <Button
-                component={Link}
-                to={`/listings/${current.listing.id}`}
-                size="small"
-              >
-                View listing
-              </Button>
+              {recipient && (
+                <Avatar
+                  src={avatarUrl(recipient.avatarUrl)}
+                  alt={recipient.displayName}
+                  sx={{ width: 56, height: 56 }}
+                />
+              )}
+              <Stack sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="h6" noWrap sx={{ lineHeight: 1.2 }}>
+                  {recipient?.displayName}
+                </Typography>
+                <Box
+                  component={Link}
+                  to={`/listings/${current.listing.id}`}
+                  state={{ from: 'messages' }}
+                  sx={{
+                    minWidth: 0,
+                    color: 'inherit',
+                    textDecoration: 'none',
+                    display: 'inline-block',
+                    alignSelf: 'flex-start',
+                    width: 'fit-content',
+                    maxWidth: '100%',
+                    borderRadius: 1,
+                    px: 1,
+                    py: 0.5,
+                    mx: -1,
+                    my: -0.5,
+                    '&:hover': {
+                      bgcolor: 'action.hover',
+                    },
+                  }}
+                >
+                  <Typography variant="body2" noWrap sx={{ lineHeight: 1.2 }}>
+                    {current.listing.title}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    noWrap
+                    sx={{ display: 'block', lineHeight: 1.2, mt: -0.25 }}
+                  >
+                    {listingSummary(
+                      current.listing.kind,
+                      current.listing.price,
+                    )}
+                  </Typography>
+                </Box>
+              </Stack>
             </Stack>
             <Divider />
             <Stack
@@ -470,7 +514,7 @@ export default function MessagesPage() {
                             alignSelf: 'flex-end',
                             alignItems: 'center',
                             justifyContent: 'flex-end',
-                            height: 16,
+                            height: 20,
                             mt: 0.25,
                           }}
                         >
@@ -491,7 +535,7 @@ export default function MessagesPage() {
                             <Avatar
                               src={avatarUrl(recipient.avatarUrl)}
                               alt={recipient.displayName}
-                              sx={{ width: 16, height: 16, fontSize: 8 }}
+                              sx={{ width: 20, height: 20, fontSize: 10 }}
                             />
                           )}
                         </Stack>
@@ -507,7 +551,7 @@ export default function MessagesPage() {
                               alignSelf: 'flex-end',
                               alignItems: 'center',
                               justifyContent: 'flex-end',
-                              height: 16,
+                              height: 20,
                               mt: 0.25,
                             }}
                           >
@@ -598,4 +642,19 @@ function when(createdAt: string) {
     ' ' +
     time
   )
+}
+
+function avatarUrl(url: string | null) {
+  return url?.startsWith('http') ? url : url ? `/images/${url}` : undefined
+}
+
+function listingSummary(kind: string, price: string | null) {
+  if (kind === 'free') return 'Free'
+  if (kind === 'trade') return 'Trade'
+  if (kind === 'wanted') {
+    return price
+      ? `Wanted · max price: ${price} kr`
+      : 'Wanted · no maximum price'
+  }
+  return price ? `Sale · ${price} kr` : 'Sale · price on request'
 }
