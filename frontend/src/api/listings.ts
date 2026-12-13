@@ -122,6 +122,7 @@ export async function searchListings(
   return data.searchListings
 }
 
+<<<<<<< HEAD
 export async function getMyListings() {
   const data = await request<{ myListings: ListingDetail[] }>(
     url,
@@ -135,6 +136,9 @@ export async function getMyListings() {
   return data.myListings
 }
 
+||||||| parent of 2d387fb (squash)
+=======
+>>>>>>> 2d387fb (squash)
 export type ListingInteraction = {
   type: 'view' | 'impression' | 'search'
   listingId?: string

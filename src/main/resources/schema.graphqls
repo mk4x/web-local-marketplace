@@ -189,6 +189,7 @@ input ListingInteractionInput {
 type Query {
   user(id: ID!): User
   listing(id: ID!): Listing
+<<<<<<< HEAD
   myListings(limit: Int, offset: Int): [Listing!]!
   searchListings(
     filter: SearchFilterInput!
@@ -196,6 +197,15 @@ type Query {
   ): [ListingHit!]!
   recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
 
+||||||| parent of 2d387fb (squash)
+  searchListings(filter: SearchFilterInput!): [ListingHit!]!
+=======
+  searchListings(
+    filter: SearchFilterInput!
+    personalized: Boolean = false
+  ): [ListingHit!]!
+  recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
+>>>>>>> 2d387fb (squash)
   listingHistory(id: ID!): [ListingRevision!]!
   categories: [Category!]!
   conversations(userId: ID!): [Conversation!]!

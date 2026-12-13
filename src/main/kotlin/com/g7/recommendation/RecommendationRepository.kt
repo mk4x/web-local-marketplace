@@ -96,6 +96,7 @@ private const val RECOMMEND =
             l.kind,
             l.updated_at,
             l.search_vector,
+<<<<<<< HEAD
             case when exists (
                 select 1
                 from listing_interactions seen
@@ -199,6 +200,111 @@ private fun SearchFilter.toRecommendationRow(userId: UUID) =
         "lon" to lon,
         "lat" to lat,
         "q" to text?.takeIf { it.isNotBlank() },
+||||||| parent of 2d387fb (squash)
+=======
+            o.user_id,
+            o.tsq,
+            o.pt,
+            o.sort_order,
+            o.page_size,
+            o.page_offset
+        from current_listings l
+        cross join origin o
+        where l.status = 'active'
+          and l.visible_during @> now()
+          and l.seller_id <> o.user_id
+          and (o.tsq is null or l.search_vector @@ o.tsq)
+          and (o.category is null or l.category <@ o.category)
+          and (o.kind is null or l.kind = o.kind)
+          and (
+              coalesce(cardinality(o.categories), 0) = 0
+              or exists (
+                  select 1
+                  from unnest(o.categories) category
+                  where l.category <@ category
+              )
+          )
+          and (
+              coalesce(cardinality(o.kinds), 0) = 0
+              or l.kind = any(o.kinds)
+          )
+          and (o.min_price is null or (l.price).amount >= o.min_price)
+          and (o.max_price is null or (l.price).amount <= o.max_price)
+          and (o.radius_m is null or st_dwithin(l.location, o.pt, o.radius_m))
+          and not exists (
+              select 1
+              from listing_interactions seen
+              where seen.user_id = o.user_id
+                and seen.listing_id = l.listing_id
+                and seen.event_type in ('view', 'impression')
+                and seen.created_at > now() - interval '30 days'
+          )
+    ), scores as (
+        select
+            c.*,
+            coalesce((
+                select sum(case when i.event_type = 'search' then 2 else 1 end)
+                from listing_interactions i
+                left join current_listings viewed
+                on viewed.listing_id = i.listing_id
+                where i.user_id = c.user_id
+                  and i.created_at > now() - interval '90 days'
+                  and (
+                      (i.search_category is not null and (
+                          c.category <@ i.search_category
+                          or i.search_category <@ c.category
+                      ))
+                      or (viewed.category is not null and (
+                          c.category <@ viewed.category
+                          or viewed.category <@ c.category
+                      ))
+                  )
+            ), 0) as category_score,
+            coalesce((
+                select sum(1)
+                from listing_interactions i
+                left join current_listings viewed
+                on viewed.listing_id = i.listing_id
+                where i.user_id = c.user_id
+                  and i.created_at > now() - interval '90 days'
+                  and (i.search_kind = c.kind or viewed.kind = c.kind)
+            ), 0) as kind_score
+        from candidates c
+    )
+    select
+        listing_id,
+        title,
+    cast(kind as text) as kind,
+        price_amount,
+        price_currency,
+        thumbnail,
+        distance_m
+    from scores
+    order by
+        case when sort_order = 'price_asc'
+            then coalesce(price_amount, 999999999999) end asc,
+        case when sort_order = 'price_desc'
+            then coalesce(price_amount, -1) end desc,
+        case when sort_order = 'newest' then updated_at end desc,
+        case when sort_order = 'distance' then distance_m end asc,
+        category_score * 4
+        + kind_score * 2
+        + case when tsq is null then 0 else ts_rank(search_vector, tsq) * 5 end
+        + case when distance_m is null then 0 else 1 / (1 + distance_m / 1000) end
+        + 1 / (1 + extract(epoch from now() - updated_at) / 86400)
+        desc,
+        listing_id
+    limit (select page_size from origin)
+    offset (select page_offset from origin)
+    """.trimIndent()
+
+private fun SearchFilter.toRecommendationRow(userId: UUID) =
+    mapOf(
+        "user_id" to userId,
+        "lon" to lon,
+        "lat" to lat,
+        "q" to text,
+>>>>>>> 2d387fb (squash)
         "category" to category?.toString(),
         "kind" to kind?.literal,
         "categories" to categories.map { it.toString() },

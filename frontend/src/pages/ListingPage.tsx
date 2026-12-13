@@ -1,5 +1,12 @@
 import { Link, useNavigate, useParams } from 'react-router'
+<<<<<<< HEAD
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+||||||| parent of 2d387fb (squash)
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+=======
+import { useQuery } from '@tanstack/react-query'
+>>>>>>> 2d387fb (squash)
 import {
   Box,
   Breadcrumbs,
@@ -25,7 +32,13 @@ import EditListingPage from './EditListingPage'
 
 export default function ListingPage() {
   const { id } = useParams()
+<<<<<<< HEAD
   const qc = useQueryClient()
+||||||| parent of 2d387fb (squash)
+  const location = useLocation()
+  const browseUrl = location.search ? `/${location.search}` : '/'
+=======
+>>>>>>> 2d387fb (squash)
   const { data, isPending, error } = useQuery({
     queryKey: ['listing', id],
     queryFn: () => getListing(id!),

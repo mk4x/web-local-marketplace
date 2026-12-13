@@ -167,7 +167,12 @@ tasks.named("jooqCodegen") {
 ktlint {
     filter {
         exclude("**/generated/**")
+<<<<<<< HEAD
         exclude("**/demo/*")
+||||||| parent of 2d387fb (squash)
+=======
+        exclude("**/demo/**")
+>>>>>>> 2d387fb (squash)
     }
 }
 
@@ -177,7 +182,12 @@ detekt {
 }
 
 tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+<<<<<<< HEAD
     exclude("**/demo/**")
+||||||| parent of 2d387fb (squash)
+=======
+    exclude("**/demo/*")
+>>>>>>> 2d387fb (squash)
 }
 
 tasks.test {
