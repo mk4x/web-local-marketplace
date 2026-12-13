@@ -170,10 +170,26 @@ type Message {
   createdAt: String!
 }
 
+enum InteractionType { view impression search }
+
+input ListingInteractionInput {
+  type: InteractionType!
+  listingId: ID
+  text: String
+  category: String
+  kind: ListingKind
+  minPrice: String
+  maxPrice: String
+}
+
 type Query {
   user(id: ID!): User
   listing(id: ID!): Listing
-  searchListings(filter: SearchFilterInput!): [ListingHit!]!
+  searchListings(
+    filter: SearchFilterInput!
+    personalized: Boolean = false
+  ): [ListingHit!]!
+  recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
   listingHistory(id: ID!): [ListingRevision!]!
   categories: [Category!]!
   conversations(userId: ID!): [Conversation!]!
@@ -187,10 +203,12 @@ type Mutation {
   startConversation(listingId: ID!, buyerId: ID!, body: String!): Conversation!
   sendMessage(conversationId: ID!, senderId: ID!, body: String!): Message!
   markRead(conversationId: ID!): Conversation!
+  recordListingInteraction(input: ListingInteractionInput!): Boolean!
 }
 
 type Subscription {
   messageAdded(userId: ID!): Message!
   conversationRead(userId: ID!): Conversation!
   listingAdded: Listing!
+  recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
 }

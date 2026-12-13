@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   Box,
@@ -16,16 +16,14 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { getListing } from '../api/listings'
-import { useState } from 'react'
+import { getListing, recordListingInteraction } from '../api/listings'
+import { useEffect, useRef, useState } from 'react'
 import { getConversations, startConversation } from '../api/chat'
 import { getCurrentUser } from '../api/auth'
 import { GoogleLocationMap } from '../components/GoogleLocationPicker'
 
 export default function ListingPage() {
   const { id } = useParams()
-  const location = useLocation()
-  const browseUrl = location.search ? `/${location.search}` : '/'
   const { data, isPending, error } = useQuery({
     queryKey: ['listing', id],
     queryFn: () => getListing(id!),
@@ -37,6 +35,17 @@ export default function ListingPage() {
     queryFn: getCurrentUser,
   })
   const ME = user?.id
+  const viewedListing = useRef<string | null>(null)
+  useEffect(() => {
+    if (!ME || !data) return
+    const viewKey = `${ME}:${data.id}`
+    if (viewedListing.current === viewKey) return
+    viewedListing.current = viewKey
+    void recordListingInteraction({
+      type: 'view',
+      listingId: data.id,
+    }).catch(console.error)
+  }, [ME, data])
   // if you already have a chat for this listing, dont show the box again
   const { data: convs } = useQuery({
     queryKey: ['conversations', ME],
@@ -61,7 +70,7 @@ export default function ListingPage() {
   const categoryParts = data.category.split('.').filter(Boolean)
   return (
     <Box sx={{ maxWidth: 1100, mx: 'auto' }}>
-      <Button component={Link} to={browseUrl} sx={{ mb: 2 }}>
+      <Button onClick={() => navigate(-1)} sx={{ mb: 2 }}>
         Back to browse
       </Button>
       <Stack spacing={3}>
@@ -72,12 +81,24 @@ export default function ListingPage() {
             sx={{ m: 0, borderRadius: 2, overflow: 'hidden' }}
           >
             {data.imageUrls.map((url) => (
-              <ImageListItem key={url} sx={{ bgcolor: 'action.hover' }}>
+              <ImageListItem
+                key={url}
+                sx={{
+                  bgcolor: 'action.hover',
+                  borderRadius: 2,
+                  overflow: 'hidden',
+                }}
+              >
                 <img
                   src={`/images/${url}`}
                   alt={data.title}
                   loading="lazy"
-                  style={{ height: 360, objectFit: 'cover' }}
+                  style={{
+                    width: '100%',
+                    height: 360,
+                    objectFit: 'cover',
+                    display: 'block',
+                  }}
                 />
               </ImageListItem>
             ))}
@@ -162,7 +183,7 @@ export default function ListingPage() {
                   onChange={(e) => setText(e.target.value)}
                 />
                 <Button type="submit" variant="contained">
-                  Send message
+                  Send
                 </Button>
               </Stack>
             )}

@@ -54,7 +54,7 @@ export default function CategoryTree({
 }: Props) {
   const items = useMemo(() => treeItems(categories), [categories])
   return (
-    <Paper variant="outlined" sx={{ p: 1, maxHeight: 300, overflow: 'auto' }}>
+    <Paper variant="outlined" sx={{ p: 1 }}>
       <Typography
         variant="body2"
         color="text.secondary"

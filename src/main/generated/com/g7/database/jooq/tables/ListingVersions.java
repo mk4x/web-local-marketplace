@@ -135,7 +135,7 @@ public class ListingVersions extends TableImpl<ListingVersionsRecord> {
     /**
      * The column <code>public.listing_versions.image_urls</code>.
      */
-    public final TableField<ListingVersionsRecord, Object[]> IMAGE_URLS = createField(DSL.name("image_urls"), DefaultDataType.getDefaultDataType("\"public\".\"url_list\"").array().nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::http_url[]"), org.jooq.impl.SQLDataType.OTHER.array())), this, "");
+    public final TableField<ListingVersionsRecord, Object[]> IMAGE_URLS = createField(DSL.name("image_urls"), DefaultDataType.getDefaultDataType("\"public\".\"image_path_list\"").array().nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::image_path[]"), org.jooq.impl.SQLDataType.OTHER.array())), this, "");
 
     /**
      * The column <code>public.listing_versions.kind</code>.

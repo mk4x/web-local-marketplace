@@ -107,7 +107,7 @@ public class UserVersions extends TableImpl<UserVersionsRecord> {
     /**
      * The column <code>public.user_versions.avatar_url</code>.
      */
-    public final TableField<UserVersionsRecord, String> AVATAR_URL = createField(DSL.name("avatar_url"), SQLDataType.VARCHAR, this, "");
+    public final TableField<UserVersionsRecord, String> AVATAR_URL = createField(DSL.name("avatar_url"), SQLDataType.CLOB, this, "");
 
     /**
      * The column <code>public.user_versions.locale</code>.
