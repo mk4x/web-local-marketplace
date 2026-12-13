@@ -1710,30 +1710,32 @@ fun seedDemoData(
     }
     val profiles = db.findUsers(users.map { it.id })
     val avatars =
-        profiles.associate { (val id, val avatarUrl) ->
-            val imageNumber = users.indexOfFirst { it.id == id } + 1
+        profiles.associate { profile ->
+            val imageNumber = users.indexOfFirst { it.id == profile.id } + 1
             val imageUrl = "https://i.pravatar.cc/256?img=$imageNumber"
-            id to (
-                    avatarUrl
-                        ?: downloadCached(
-                            store,
-                            imageCache,
-                            failedImageUrls,
-                            "avatars",
-                            imageUrl,
-                        )
+            profile.id to (
+                profile.avatarUrl
+                    ?: downloadCached(
+                        store,
+                        imageCache,
+                        failedImageUrls,
+                        "avatars",
+                        imageUrl,
                     )
+            )
         }
     db.editProfiles(
         profiles
-            .filter { (val bio, val avatarUrl) ->
-                bio == null ||
-                        avatarUrl == null
+            .filter { profile ->
+                profile.bio == null ||
+                    profile.avatarUrl == null
             }.map {
                 ProfileEdit(
                     it.id,
                     it.version,
-                    bio = "Friendly local seller who values clear communication, fair prices and smooth handovers.",
+                    bio =
+                        "Friendly local seller who values clear communication, " +
+                            "fair prices and smooth handovers.",
                     avatarUrl = it.avatarUrl ?: avatars.getValue(it.id),
                 )
             },
@@ -1772,7 +1774,7 @@ fun seedDemoData(
                 price,
                 description =
                     "${item.description} Pickup in Odense or nearby. " +
-                            "Message me if you would like more details.",
+                        "Message me if you would like more details.",
                 tags = item.tags,
                 imageUrls =
                     listOfNotNull(
@@ -1795,7 +1797,7 @@ fun seedDemoData(
                     } else {
                         ListingCondition.entries[
                             index %
-                                    ListingCondition.entries.size,
+                                ListingCondition.entries.size,
                         ]
                     },
                 negotiable = kind == ListingKind.sale && index % 3 == 0,
@@ -1864,7 +1866,9 @@ fun seedDemoData(
                 )
             }
         }
-        (val category1 = category, val items) = collections[userIndex % collections.size]
+        val collection = collections[userIndex % collections.size]
+        val category1 = collection.category
+        val items = collection.items
         val searchText = items.first().tags.first()
         if (!db.exists(
                 """
