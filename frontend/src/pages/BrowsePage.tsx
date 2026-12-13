@@ -181,64 +181,6 @@ export default function BrowsePage({ search, user }: Props) {
     })
   }
 
-  const queryClient = useQueryClient()
-  useEffect(() => {
-    // on price or distance sort it would not belong on top, so those
-    // lists just get it next time they load
-    const newestFirst =
-      filters.sort === 'newest' || filters.sort === 'relevance'
-    if (!newestFirst) return
-
-    function addToList(listing: NewListingEvent) {
-      if (!matchesSearch(listing, search, filters)) return
-
-      const key = ['listings', search, filters, location]
-      const old = queryClient.getQueryData<InfiniteData<Listing[], number>>(key)
-      if (!old) return
-      if (old.pages.some((p) => p.some((l) => l.id === listing.id))) return
-
-      const [first = [], ...rest] = old.pages
-      queryClient.setQueryData(key, {
-        ...old,
-        pages: [[toHit(listing, location), ...first], ...rest],
-      })
-    }
-
-    const stopListening = subscribeListings(addToList)
-    return stopListening // when the search changes or the page closes
-  }, [queryClient, search, filters, location])
-  const hasSale = filters.kinds.includes('sale')
-  const hasWanted = filters.kinds.includes('wanted')
-  const showPrice = filters.kinds.length === 0 || hasSale || hasWanted
-  const wantedOnly = hasWanted && !hasSale
-  const browseQuery = params.toString()
-  const setFilter = <K extends keyof FilterState>(
-    key: K,
-    value: FilterState[K],
-  ) => {
-    const nextFilters = { ...filters, [key]: value }
-    if (
-      key === 'kinds' &&
-      !(value as string[]).includes('sale') &&
-      !(value as string[]).includes('wanted')
-    ) {
-      nextFilters.minPrice = ''
-      nextFilters.maxPrice = ''
-    }
-    setParams((current) => {
-      const next = new URLSearchParams(current)
-      ;['type', 'category', 'minPrice', 'maxPrice', 'sort'].forEach((name) =>
-        next.delete(name),
-      )
-      nextFilters.kinds.forEach((item) => next.append('type', item))
-      nextFilters.categories.forEach((item) => next.append('category', item))
-      if (nextFilters.minPrice) next.set('minPrice', nextFilters.minPrice)
-      if (nextFilters.maxPrice) next.set('maxPrice', nextFilters.maxPrice)
-      if (nextFilters.sort !== 'relevance') next.set('sort', nextFilters.sort)
-      return next
-    })
-  }
-
   return (
     <Box>
       <Typography variant="h4" component="h1" gutterBottom>
