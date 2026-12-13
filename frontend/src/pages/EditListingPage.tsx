@@ -88,9 +88,7 @@ export default function EditListingPage({
       lng: listing.lon ?? 10.39,
       lat: listing.lat ?? 55.4,
     })
-    setPreview(
-      listing.imageUrls[0] ? `/images/${listing.imageUrls[0]}` : null,
-    )
+    setPreview(listing.imageUrls[0] ? `/images/${listing.imageUrls[0]}` : null)
     setFile(null)
     setReason('')
     setError('')
@@ -105,7 +103,8 @@ export default function EditListingPage({
 
   const updateLocation = useCallback((next: MapLocation, address?: string) => {
     setLocation(next)
-    if (address) setForm((old) => ({ ...old, city: address.split(',')[0].trim() }))
+    if (address)
+      setForm((old) => ({ ...old, city: address.split(',')[0].trim() }))
   }, [])
 
   if (!user)
@@ -175,7 +174,9 @@ export default function EditListingPage({
     }
     setSaving(true)
     try {
-      const imageUrls = file ? await uploadImages('listings', [file]) : undefined
+      const imageUrls = file
+        ? await uploadImages('listings', [file])
+        : undefined
       await editListing({
         listingId: listing.id,
         sellerId: listing.sellerId,
@@ -215,9 +216,7 @@ export default function EditListingPage({
         ) : !listing ? (
           <Typography>Listing not found.</Typography>
         ) : listing.sellerId !== user.id ? (
-          <Alert severity="error">
-            You can only edit your own listings.
-          </Alert>
+          <Alert severity="error">You can only edit your own listings.</Alert>
         ) : (
           <Stack component="form" onSubmit={handleSubmit} spacing={3}>
             <Card>
@@ -293,7 +292,10 @@ export default function EditListingPage({
                           if (data && /\D/.test(data)) event.preventDefault()
                         }}
                         slotProps={{
-                          htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' },
+                          htmlInput: {
+                            inputMode: 'numeric',
+                            pattern: '[0-9]*',
+                          },
                         }}
                         fullWidth
                       />
@@ -305,8 +307,7 @@ export default function EditListingPage({
                     onChange={(items) => {
                       setSelectedCategories(items)
                       const category = items.at(-1)
-                      if (category)
-                        setForm((old) => ({ ...old, category }))
+                      if (category) setForm((old) => ({ ...old, category }))
                     }}
                   />
                 </Stack>
@@ -342,11 +343,7 @@ export default function EditListingPage({
                     <Typography variant="body2" color="text.secondary">
                       JPEG or PNG - Up to 12 MB and 4096 x 4096 pixels
                     </Typography>
-                    <Button
-                      component="label"
-                      variant="outlined"
-                      sx={{ mt: 2 }}
-                    >
+                    <Button component="label" variant="outlined" sx={{ mt: 2 }}>
                       Choose photo
                       <input
                         hidden
