@@ -23,6 +23,7 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -88,7 +89,7 @@ public class GeographyColumns extends TableImpl<GeographyColumnsRecord> {
     }
 
     private GeographyColumns(Name alias, Table<GeographyColumnsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.view("""
+        super(alias, aliased == null ? new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.view("""
         CREATE VIEW "geography_columns" AS  SELECT current_database() AS f_table_catalog,
           n.nspname AS f_table_schema,
           c.relname AS f_table_name,
@@ -142,7 +143,7 @@ public class GeographyColumns extends TableImpl<GeographyColumnsRecord> {
 
     @Override
     public GeographyColumns as(Table<?> alias) {
-        return new GeographyColumns(alias.getQualifiedName(), this);
+        return new GeographyColumns(alias.getUnqualifiedName(), this);
     }
 
     /**

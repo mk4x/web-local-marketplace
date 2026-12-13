@@ -15,6 +15,7 @@ import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -67,7 +68,7 @@ public class StDumpsegments extends TableImpl<GeometryDumpRecord> {
     }
 
     private StDumpsegments(Name alias, Table<GeometryDumpRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.function(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.function(), where);
     }
 
     /**
@@ -108,7 +109,7 @@ public class StDumpsegments extends TableImpl<GeometryDumpRecord> {
 
     @Override
     public StDumpsegments as(Table<?> alias) {
-        return new StDumpsegments(alias.getQualifiedName(), this, parameters);
+        return new StDumpsegments(alias.getUnqualifiedName(), this, parameters);
     }
 
     /**

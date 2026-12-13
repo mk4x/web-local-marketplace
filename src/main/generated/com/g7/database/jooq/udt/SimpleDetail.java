@@ -11,6 +11,7 @@ import org.jooq.Field;
 import org.jooq.Schema;
 import org.jooq.UDTField;
 import org.jooq.impl.DSL;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.SchemaImpl;
 import org.jooq.impl.UDTImpl;
@@ -83,7 +84,7 @@ public class SimpleDetail extends UDTImpl<SimpleDetailRecord> {
      * No further instances allowed
      */
     private SimpleDetail() {
-        super(DSL.name("simple_detail"), null, null, DSL.comment(""), false);
+        super(DSL.name("simple_detail"), new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC), null, DSL.comment(""), false);
     }
 
     @Override
