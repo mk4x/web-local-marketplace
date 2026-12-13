@@ -77,8 +77,7 @@ export default function MyListingsPage() {
       <Stack spacing={2}>
         <Stack
           direction="row"
-          justifyContent="space-between"
-          alignItems="center"
+          sx={{ justifyContent: 'space-between', alignItems: 'center' }}
         >
           <Typography variant="h4">My listings</Typography>
         </Stack>
