@@ -4,6 +4,7 @@
 package com.g7.database.jooq;
 
 
+import com.g7.database.jooq.tables.AccountSessions;
 import com.g7.database.jooq.tables.Categories;
 import com.g7.database.jooq.tables.ConversationReviews;
 import com.g7.database.jooq.tables.Conversations;
@@ -75,6 +76,11 @@ public class Public extends SchemaImpl {
      * The reference instance of <code>public</code>
      */
     public static final Public PUBLIC = new Public();
+
+    /**
+     * The table <code>public.account_sessions</code>.
+     */
+    public final AccountSessions ACCOUNT_SESSIONS = AccountSessions.ACCOUNT_SESSIONS;
 
     /**
      * The table <code>public.categories</code>.
@@ -838,6 +844,7 @@ public class Public extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            AccountSessions.ACCOUNT_SESSIONS,
             Categories.CATEGORIES,
             ConversationReviews.CONVERSATION_REVIEWS,
             Conversations.CONVERSATIONS,
