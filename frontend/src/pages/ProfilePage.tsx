@@ -17,6 +17,8 @@ import type { CurrentUser } from '../api/auth'
 import { editProfile } from '../api/users'
 import { uploadImages } from '../api/listings'
 import { validateImageFile } from '../utils/imageValidation'
+import { useQuery } from '@tanstack/react-query'
+import { getReputation } from '../api/chat'
 
 export default function ProfilePage({
   user,
@@ -53,6 +55,13 @@ export default function ProfilePage({
     },
     [previewUrl],
   )
+
+  const { data: rep } = useQuery({
+    queryKey: ['reputation', user?.id],
+    queryFn: () => getReputation(user!.id),
+    enabled: !!user?.id,
+  })
+
   if (user === undefined)
     return (
       <Stack spacing={2}>
@@ -114,6 +123,16 @@ export default function ProfilePage({
             Keep your marketplace profile up to date.
           </Typography>
         </div>
+        {rep && rep.total > 0 && (
+          <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+            <Typography variant="h6">
+              {rep.percent}% positive reviews
+            </Typography>
+            <Typography color="text.secondary">
+              Positive: {rep.up} - Negative: {rep.down}
+            </Typography>
+          </Stack>
+        )}
         <Stack spacing={1.5}>
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
             <Box sx={{ position: 'relative', display: 'inline-flex' }}>
