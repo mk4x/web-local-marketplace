@@ -249,4 +249,3 @@ private fun Record.toListingHit() =
         thumbnail = read(THUMBNAIL),
         distanceM = read(DISTANCE),
     )
-

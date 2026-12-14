@@ -378,4 +378,3 @@ class RecommendationTest : DbTest() {
     private fun <T> List<T>.containsAny(predicate: (T) -> Boolean) =
         any(predicate)
 }
-
