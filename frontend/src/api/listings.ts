@@ -64,6 +64,9 @@ export type ListingEdit = {
   imageUrls?: string[]
   lon?: number
   lat?: number
+  quantity?: number
+  negotiable?: boolean
+  status?: string
 }
 
 export type NewListing = {
