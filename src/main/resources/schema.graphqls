@@ -96,6 +96,10 @@ input ProfileEditInput {
   removeAvatar: Boolean
   email: String
   password: String
+  locale: String
+  lon: Float
+  lat: Float
+  clearLocation: Boolean
 }
 
 input NewListingInput {

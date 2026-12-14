@@ -28,11 +28,13 @@ function App() {
               ? 'Register'
               : location.pathname.startsWith('/listings/')
                 ? 'Listing Details'
-                : location.pathname.startsWith('/messages')
-                  ? 'Messages'
-                  : location.pathname.startsWith('/mylistings')
-                    ? 'My Listings'
-                    : 'Page not found'
+                : location.pathname.startsWith('/users/')
+                  ? 'User Profile'
+                  : location.pathname.startsWith('/messages')
+                    ? 'Messages'
+                    : location.pathname.startsWith('/mylistings')
+                      ? 'My Listings'
+                      : 'Page not found'
     document.title = `${title} | Local Marketplace`
   }, [location.pathname])
   const { data: user } = useQuery({
@@ -53,6 +55,7 @@ function App() {
           <Route path="/messages" element={<MessagesPage />} />
           <Route path="/messages/:id" element={<MessagesPage />} />
           <Route path="/profile" element={<ProfilePage user={user} />} />
+          <Route path="/users/:id" element={<ProfilePage user={user} />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/register" element={<AuthPage />} />
           <Route path="/auth" element={<Navigate to="/login" replace />} />

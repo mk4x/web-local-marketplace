@@ -26,6 +26,7 @@ import { getConversations, startConversation } from '../api/chat'
 import { getCurrentUser } from '../api/auth'
 import { GoogleLocationMap } from '../components/GoogleLocationPicker'
 import EditListingPage from './EditListingPage'
+import UserReference from '../components/UserReference'
 
 export default function ListingPage() {
   const { id } = useParams()
@@ -212,9 +213,16 @@ export default function ListingPage() {
             <Typography sx={{ whiteSpace: 'pre-wrap' }}>
               {data.description || 'No description provided.'}
             </Typography>
-            <Typography color="text.secondary">
-              Listed by {data.sellerName}
-            </Typography>
+            <Stack spacing={0.5}>
+              <Typography color="text.secondary" variant="body2">
+                Listed by
+              </Typography>
+              <UserReference
+                id={data.sellerId}
+                displayName={data.seller?.displayName ?? data.sellerName}
+                avatarUrl={data.seller?.avatarUrl}
+              />
+            </Stack>
             {ME && data.sellerId !== ME && !chat && (
               <Stack
                 component="form"

@@ -214,6 +214,7 @@ private fun wiring(
         .type("Query") { queries(db, it) }
         .type("Mutation") { mutations(db, bus, it) }
         .type("Listing") { nestedSeller(it) }
+        .type("User") { nestedUser(it) }
         .type("Conversation") { nestedConversation(db, it) }
         .type("ListingHit") { nestedListing(it) }
         .type("Subscription") { subscriptions(db, bus, it) }
@@ -231,9 +232,7 @@ private fun queries(
 ): TypeRuntimeWiring.Builder =
     type
         .dataFetcher("user") { env ->
-            val principal = env.principal()
             val id = env.id()
-            require(id == principal.userId) { "Forbidden" }
             env.user(id)
         }.dataFetcher("listing") { env -> env.listing(env.id()) }
         .dataFetcher("searchListings") { env ->
@@ -383,6 +382,13 @@ private fun nestedSeller(
     type.dataFetcher("seller") { env ->
         val listing = checkNotNull(env.getSource<Listing>())
         env.user(listing.sellerId)
+    }
+
+private fun nestedUser(
+    type: TypeRuntimeWiring.Builder,
+): TypeRuntimeWiring.Builder =
+    type.dataFetcher("email") { env ->
+        checkNotNull(env.getSource<UserProfile>()).email.address
     }
 
 private fun nestedConversation(

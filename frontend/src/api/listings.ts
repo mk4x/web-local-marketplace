@@ -11,6 +11,7 @@ export async function getListing(id: string) {
       listing(id: $id) {
       id sellerId sellerName version title description
       category kind status price imageUrls lon lat
+      seller { id displayName avatarUrl bio }
     }
   }`,
     { id },
@@ -49,6 +50,12 @@ export type ListingDetail = {
   imageUrls: string[]
   lon: number | null
   lat: number | null
+  seller: {
+    id: string
+    displayName: string
+    avatarUrl: string | null
+    bio: string | null
+  } | null
 }
 
 export type ListingEdit = {

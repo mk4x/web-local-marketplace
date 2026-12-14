@@ -7,7 +7,7 @@ export async function getUser(userId: string) {
   const data = await client.request<{ user: UserDetail | null }>(
     `query ($userId: ID!) {
     user(id: $userId) {
-      id version email displayName phone bio avatarUrl
+      id version email displayName phone bio avatarUrl locale lon lat
     }
   }`,
     { userId },
@@ -22,7 +22,7 @@ export async function editProfile(input: ProfileEdit) {
   const data = await client.request<{ editProfile: UserDetail | null }>(
     `mutation ($input: ProfileEditInput!) {
       editProfile(input: $input) {
-        id version email displayName phone bio avatarUrl
+        id version email displayName phone bio avatarUrl locale lon lat
       }
     }`,
     { input },
@@ -35,9 +35,12 @@ export type UserDetail = {
   version: number
   email: string
   displayName: string
-  phone: string
-  bio: string
+  phone: string | null
+  bio: string | null
   avatarUrl: string | null
+  locale: string
+  lon: number | null
+  lat: number | null
 }
 
 export type ProfileEdit = {
@@ -50,4 +53,8 @@ export type ProfileEdit = {
   removeAvatar?: boolean
   email?: string
   password?: string
+  locale?: string
+  lon?: number
+  lat?: number
+  clearLocation?: boolean
 }
