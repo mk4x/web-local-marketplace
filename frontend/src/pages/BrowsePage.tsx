@@ -408,9 +408,6 @@ export default function BrowsePage({ search, user }: Props) {
             </Box>
           )}
           {error && <Alert severity="error">Could not load listings.</Alert>}
-          {data && data.length === 0 && (
-            <Typography>No listings found.</Typography>
-          )}
           {data && (
             <Box
               sx={{
