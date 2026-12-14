@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions")
+
 package com.g7.chat
 
 import com.g7.database.jooq.Tables.CONVERSATION_REVIEWS
@@ -11,6 +13,7 @@ import com.g7.database.jooq.tables.pojos.Conversations
 import com.g7.database.jooq.tables.pojos.Messages
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.jooq.impl.DSL.noCondition
 import org.jooq.impl.DSL.row
 import java.time.OffsetDateTime
@@ -169,7 +172,8 @@ fun DSLContext.submitReview(
             .fetchSingle()
             .value1()
     require(
-        status == ListingStatus.sold) { "Listing is not finished" }
+        status == ListingStatus.sold,
+    ) { "Listing is not finished" }
     return insertInto(CONVERSATION_REVIEWS)
         .set(CONVERSATION_REVIEWS.CONVERSATION_ID, conversationId)
         .set(CONVERSATION_REVIEWS.REVIEWER_ID, reviewerId)
@@ -200,4 +204,40 @@ fun DSLContext.requireOpenListingForListing(listingId: UUID) {
             .fetchSingle()
             .value1()
     require(status == ListingStatus.active) { "Listing is closed" }
+}
+
+private const val PERCENT = 100.0
+
+data class Reputation(
+    val userId: UUID,
+    val up: Int,
+    val down: Int,
+) {
+    val total: Int get() = up + down
+    val percent: Int?
+        get() =
+            if (total ==
+                0
+            ) {
+                null
+            } else {
+                Math.round(PERCENT * up / total).toInt()
+            }
+}
+
+fun DSLContext.reputationFor(userId: UUID): Reputation {
+    val up = DSL.count().filterWhere(CONVERSATION_REVIEWS.THUMBS_UP.isTrue)
+    val down = DSL.count().filterWhere(CONVERSATION_REVIEWS.THUMBS_UP.isFalse)
+    val row =
+        select(up, down)
+            .from(CONVERSATION_REVIEWS)
+            .join(CONVERSATIONS)
+            .on(CONVERSATION_REVIEWS.CONVERSATION_ID.eq(CONVERSATIONS.ID))
+            .where(CONVERSATION_REVIEWS.REVIEWER_ID.ne(userId))
+            .and(
+                CONVERSATIONS.BUYER_ID
+                    .eq(userId)
+                    .or(CONVERSATIONS.SELLER_ID.eq(userId)),
+            ).fetchSingle()
+    return Reputation(userId, row.value1() ?: 0, row.value2() ?: 0)
 }

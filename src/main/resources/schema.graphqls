@@ -182,6 +182,13 @@ type Review {
     createdAt: String!
 }
 
+type Reputation {
+  up: Int!
+  down: Int!
+  total: Int!
+  percent: Int
+}
+
 enum InteractionType { view impression search }
 
 input ListingInteractionInput {
@@ -208,6 +215,7 @@ type Query {
   categories: [Category!]!
   conversations(userId: ID!): [Conversation!]!
   conversation(id: ID!): Conversation
+  reputation(userId: ID!): Reputation!
 }
 
 type Mutation {

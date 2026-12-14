@@ -18,13 +18,14 @@ import com.g7.chat.conversationFor
 import com.g7.chat.conversationsFor
 import com.g7.chat.markRead
 import com.g7.chat.messagesIn
-import com.g7.chat.sendMessage
-import com.g7.chat.startConversation
-import com.g7.chat.unreadCount
+import com.g7.chat.reputationFor
 import com.g7.chat.requireOpenListing
 import com.g7.chat.requireOpenListingForListing
 import com.g7.chat.reviewFor
+import com.g7.chat.sendMessage
+import com.g7.chat.startConversation
 import com.g7.chat.submitReview
+import com.g7.chat.unreadCount
 import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
 import com.g7.database.jooq.enums.ListingStatus
@@ -257,6 +258,8 @@ private fun queries(
         ) { env -> db.conversationsFor(env.principal().userId) }
         .dataFetcher("conversation") { env ->
             db.conversationFor(env.id(), env.principal().userId)
+        }.dataFetcher("reputation") { env ->
+            db.reputationFor(env.uuid("userId"))
         }.dataFetcher("myListings") { env ->
             db.listingsBySeller(
                 SellerListingsFilter(
@@ -267,6 +270,7 @@ private fun queries(
             )
         }
 
+@Suppress("LongMethod")
 private fun mutations(
     db: DSLContext,
     bus: MessageBus,
@@ -300,7 +304,12 @@ private fun mutations(
         }.dataFetcher("startConversation") { env ->
             val listingId = env.uuid("listingId")
             db.requireOpenListingForListing(listingId)
-            val id = db.startConversation(listingId, env.principal().userId, env.string("body"))
+            val id =
+                db.startConversation(
+                    listingId,
+                    env.principal().userId,
+                    env.string("body"),
+                )
             bus.publish(db.messagesIn(id, 1).last())
             db.conversation(id)
         }.dataFetcher("sendMessage") { env ->
