@@ -61,6 +61,11 @@ data class ListingEdit(
     val title: String? = null,
     val description: String? = null,
     val price: BigDecimal? = null,
+    val kind: ListingKind? = null,
+    val category: CategoryPath? = null,
+    val imageUrls: List<String>? = null,
+    val lon: Double? = null,
+    val lat: Double? = null,
     val quantity: Int? = null,
     val negotiable: Boolean? = null,
     val status: ListingStatus? = null,
@@ -78,6 +83,12 @@ data class SearchFilter(
     val maxPrice: BigDecimal? = null,
     val sort: String = "relevance",
     val radiusM: Int? = null,
+    val limit: Int = 30,
+    val offset: Int = 0,
+)
+
+data class SellerListingsFilter(
+    val sellerId: UUID,
     val limit: Int = 30,
     val offset: Int = 0,
 )
@@ -132,6 +143,9 @@ fun DSLContext.editListings(edits: List<ListingEdit>) =
 
 fun DSLContext.findListings(ids: List<UUID>): List<Listing> =
     fetchRows(SELECT, mapOf("ids" to ids)).map { it.toListing() }
+
+fun DSLContext.listingsBySeller(filter: SellerListingsFilter): List<Listing> =
+    fetchRows(BY_SELLER, filter.toRow()).map { it.toListing() }
 
 fun DSLContext.searchListings(filter: SearchFilter): List<ListingHit> =
     fetchRows(SEARCH, filter.toRow()).map { it.toListingHit() }
@@ -278,6 +292,11 @@ with r as (
         title text,
         description text,
         price numeric,
+        kind listing_kind,
+        category category_path,
+        image_urls text[],
+        lon float8,
+        lat float8,
         quantity integer,
         price_negotiable boolean,
         status listing_status
@@ -327,22 +346,26 @@ with r as (
         r.change_reason,
         coalesce(r.title, cur.title),
         coalesce(r.description, cur.description),
-        cur.category,
+        coalesce(r.category, cur.category),
         cur.tags,
         cur.attributes,
-        cur.image_urls,
-        cur.kind,
+        coalesce(cast(r.image_urls as image_path_list), cur.image_urls),
+        coalesce(r.kind, cur.kind),
         coalesce(r.status, cur.status),
         cur.condition,
-        case when r.price is null
-            then cur.price
-            else cast(row(r.price, (cur.price).currency) as price)
+        case
+            when coalesce(r.kind, cur.kind) in ('free', 'trade') then null
+            when r.price is null then cur.price
+            else cast(row(r.price, coalesce((cur.price).currency, 'dkk')) as price)
         end,
         cur.budget,
         coalesce(r.price_negotiable, cur.price_negotiable),
         coalesce(r.quantity, cur.quantity),
         cur.delivery,
-        cur.location,
+        case
+            when r.lon is null or r.lat is null then cur.location
+            else cast(st_setsrid(st_makepoint(r.lon, r.lat), 4326) as geography)
+        end,
         cur.pickup_address,
         cur.pickup_radius,
         cur.visible_during,
@@ -358,20 +381,20 @@ set version = v.version,
     updated_at = v.created_at,
     title = v.title,
     description = v.description,
+    category = v.category,
+    image_urls = v.image_urls,
+    kind = v.kind,
     status = v.status,
     price = v.price,
     price_negotiable = v.price_negotiable,
     quantity = v.quantity,
+    location = v.location,
     is_deleted = v.is_deleted
 from v
 where c.listing_id = v.listing_id
 """
 
-private const val SELECT = """
-with p as (
-    select * from jsonb_to_record(cast(? as jsonb)) as p(ids uuid[])
-)
-select
+private const val LISTING_COLUMNS = """
     l.listing_id,
     l.seller_id,
     u.display_name as seller_name,
@@ -391,9 +414,35 @@ select
     cast(l.delivery as text[]) as delivery,
     st_x(cast(l.location as geometry)) as lon,
     st_y(cast(l.location as geometry)) as lat
+"""
+
+private const val SELECT = """
+with p as (
+    select * from jsonb_to_record(cast(? as jsonb)) as p(ids uuid[])
+)
+select
+    $LISTING_COLUMNS
 from current_listings l
 join current_users u on u.user_id = l.seller_id
 where l.listing_id in (select unnest(ids) from p)
+"""
+
+private const val BY_SELLER = """
+with p as (
+    select * from jsonb_to_record(cast(? as jsonb)) as p(
+        seller_id uuid,
+        page_size integer,
+        page_offset integer
+    )
+)
+select
+    $LISTING_COLUMNS
+from listings_current l
+join current_users u on u.user_id = l.seller_id
+where l.seller_id = (select seller_id from p)
+  and not l.is_deleted
+order by l.updated_at desc
+limit (select page_size from p) offset (select page_offset from p)
 """
 
 private const val SEARCH = """
@@ -527,18 +576,30 @@ private fun SearchFilter.toRow() =
         "page_offset" to offset,
     )
 
+private fun SellerListingsFilter.toRow() =
+    mapOf(
+        "seller_id" to sellerId,
+        "page_size" to limit,
+        "page_offset" to offset,
+    )
+
 private fun ListingEdit.toRow() =
     mapOf(
         LISTINGS_CURRENT.LISTING_ID.arg(listingId),
         LISTINGS_CURRENT.SELLER_ID.arg(sellerId),
         LISTINGS_CURRENT.VERSION.arg(expectedVersion),
         LISTING_VERSIONS.CHANGE_REASON.arg(reason),
-        LISTINGS_CURRENT.TITLE.arg(title),
-        LISTINGS_CURRENT.DESCRIPTION.arg(description),
-        LISTINGS_CURRENT.PRICE_NEGOTIABLE.arg(negotiable),
-        LISTINGS_CURRENT.QUANTITY.arg(quantity),
-        LISTINGS_CURRENT.STATUS.arg(status),
+        "title" to title,
+        "description" to description,
         "price" to price,
+        "kind" to kind?.literal,
+        "category" to category?.toString(),
+        "image_urls" to imageUrls,
+        "lon" to lon,
+        "lat" to lat,
+        "quantity" to quantity,
+        "price_negotiable" to negotiable,
+        "status" to status,
     )
 
 private fun Record.toListing() =

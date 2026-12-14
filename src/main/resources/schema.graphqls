@@ -128,10 +128,14 @@ input ListingEditInput {
   title: String
   description: String
   price: String
+  kind: ListingKind
+  category: String
+  imageUrls: [String!]
+  lon: Float
+  lat: Float
   quantity: Int
   negotiable: Boolean
   status: ListingStatus
-  imageUrls: [String!]
 }
 
 input SearchFilterInput {
@@ -185,11 +189,13 @@ input ListingInteractionInput {
 type Query {
   user(id: ID!): User
   listing(id: ID!): Listing
+  myListings(limit: Int, offset: Int): [Listing!]!
   searchListings(
     filter: SearchFilterInput!
     personalized: Boolean = false
   ): [ListingHit!]!
   recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
+
   listingHistory(id: ID!): [ListingRevision!]!
   categories: [Category!]!
   conversations(userId: ID!): [Conversation!]!

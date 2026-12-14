@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Box,
   Breadcrumbs,
@@ -21,14 +21,17 @@ import { useEffect, useRef, useState } from 'react'
 import { getConversations, startConversation } from '../api/chat'
 import { getCurrentUser } from '../api/auth'
 import { GoogleLocationMap } from '../components/GoogleLocationPicker'
+import EditListingPage from './EditListingPage'
 
 export default function ListingPage() {
   const { id } = useParams()
+  const qc = useQueryClient()
   const { data, isPending, error } = useQuery({
     queryKey: ['listing', id],
     queryFn: () => getListing(id!),
   })
   const [text, setText] = useState('')
+  const [editing, setEditing] = useState(false)
   const navigate = useNavigate()
   const { data: user } = useQuery({
     queryKey: ['current-user'],
@@ -125,6 +128,11 @@ export default function ListingPage() {
               spacing={1}
               sx={{ flexWrap: 'wrap', gap: 1 }}
             >
+              {ME && data.sellerId === ME && (
+                <Button variant="outlined" onClick={() => setEditing(true)}>
+                  Edit listing
+                </Button>
+              )}
               <Chip label={data.kind} color="primary" />
               <Chip label={data.status} variant="outlined" />
             </Stack>
@@ -222,6 +230,17 @@ export default function ListingPage() {
           </Card>
         </Stack>
       </Stack>
+
+      <EditListingPage
+        user={user ?? null}
+        open={editing}
+        listingId={id ?? null}
+        onClose={() => {
+          setEditing(false)
+          qc.invalidateQueries({ queryKey: ['listing', id] })
+          qc.invalidateQueries({ queryKey: ['my-listings'] })
+        }}
+      />
     </Box>
   )
 }

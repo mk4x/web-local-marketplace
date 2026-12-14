@@ -124,6 +124,14 @@ export default function Header({ user }: Props) {
                 Edit profile
               </MenuItem>
               <MenuItem
+                onClick={() => {
+                  setMenuAnchor(null)
+                  navigate('/mylistings')
+                }}
+              >
+                My listings
+              </MenuItem>
+              <MenuItem
                 onClick={async () => {
                   await logout()
                   window.location.href = '/'

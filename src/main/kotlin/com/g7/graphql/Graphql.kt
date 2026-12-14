@@ -32,10 +32,12 @@ import com.g7.listing.ListingEdit
 import com.g7.listing.ListingHit
 import com.g7.listing.NewListing
 import com.g7.listing.SearchFilter
+import com.g7.listing.SellerListingsFilter
 import com.g7.listing.createListings
 import com.g7.listing.editListings
 import com.g7.listing.findListings
 import com.g7.listing.listingHistory
+import com.g7.listing.listingsBySeller
 import com.g7.listing.searchListings
 import com.g7.recommendation.ListingInteraction
 import com.g7.recommendation.recommendedListings
@@ -251,6 +253,14 @@ private fun queries(
         ) { env -> db.conversationsFor(env.principal().userId) }
         .dataFetcher("conversation") { env ->
             db.conversationFor(env.id(), env.principal().userId)
+        }.dataFetcher("myListings") { env ->
+            db.listingsBySeller(
+                SellerListingsFilter(
+                    sellerId = env.principal().userId,
+                    limit = env.getArgument<Int>("limit") ?: 30,
+                    offset = env.getArgument<Int>("offset") ?: 0,
+                ),
+            )
         }
 
 private fun mutations(
@@ -424,6 +434,12 @@ private fun <T> DataFetchingEnvironment.input(
 ): T = mapper.convertValue(getArgument<Any>(name), type)
 
 private fun SearchFilter.capped() =
+    copy(
+        limit = limit.coerceIn(1, MAX_LIMIT),
+        offset = offset.coerceAtLeast(0),
+    )
+
+private fun SellerListingsFilter.capped() =
     copy(
         limit = limit.coerceIn(1, MAX_LIMIT),
         offset = offset.coerceAtLeast(0),

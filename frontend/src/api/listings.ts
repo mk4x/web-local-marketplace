@@ -51,6 +51,21 @@ export type ListingDetail = {
   lat: number | null
 }
 
+export type ListingEdit = {
+  listingId: string
+  sellerId: string
+  expectedVersion: number
+  reason: string
+  title?: string
+  description?: string
+  price?: string
+  kind?: string
+  category?: string
+  imageUrls?: string[]
+  lon?: number
+  lat?: number
+}
+
 export type NewListing = {
   title: string
   description: string
@@ -105,6 +120,19 @@ export async function searchListings(
     },
   )
   return data.searchListings
+}
+
+export async function getMyListings() {
+  const data = await request<{ myListings: ListingDetail[] }>(
+    url,
+    `query {
+      myListings {
+        id sellerId sellerName version title description
+        category kind status price imageUrls lon lat
+      }
+    }`,
+  )
+  return data.myListings
 }
 
 export type ListingInteraction = {
@@ -167,6 +195,20 @@ export async function uploadImages(
     throw new Error(data.error ?? `Upload failed (${response.status})`)
   }
   return data.paths as string[]
+}
+
+export async function editListing(input: ListingEdit) {
+  const data = await request<{ editListing: ListingDetail | null }>(
+    url,
+    `mutation ($input: ListingEditInput!) {
+      editListing(input: $input) {
+        id sellerId sellerName version title description
+        category kind status price imageUrls lon lat
+      }
+    }`,
+    { input },
+  )
+  return data.editListing
 }
 
 // what the socket sends when someone creates a listing
