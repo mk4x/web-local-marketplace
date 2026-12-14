@@ -1,8 +1,12 @@
 package com.g7.chat
 
+import com.g7.database.jooq.Tables.CONVERSATION_REVIEWS
 import com.g7.database.jooq.Tables.LISTINGS
+import com.g7.database.jooq.Tables.LISTINGS_CURRENT
 import com.g7.database.jooq.Tables.MESSAGES
+import com.g7.database.jooq.enums.ListingStatus
 import com.g7.database.jooq.tables.Conversations.CONVERSATIONS
+import com.g7.database.jooq.tables.pojos.ConversationReviews
 import com.g7.database.jooq.tables.pojos.Conversations
 import com.g7.database.jooq.tables.pojos.Messages
 import org.jooq.Condition
@@ -130,4 +134,70 @@ fun DSLContext.markRead(
         .where(CONVERSATIONS.ID.eq(conv.id))
         .returning()
         .fetchSingleInto(Conversations::class.java)
+}
+
+// listing must still be open for the conversation to accept new messages
+fun DSLContext.requireOpenListing(conversationId: UUID) {
+    val listingId =
+        select(CONVERSATIONS.LISTING_ID)
+            .from(CONVERSATIONS)
+            .where(CONVERSATIONS.ID.eq(conversationId))
+            .fetchSingle()
+            .value1()
+    val status =
+        select(LISTINGS_CURRENT.STATUS)
+            .from(LISTINGS_CURRENT)
+            .where(LISTINGS_CURRENT.LISTING_ID.eq(listingId))
+            .fetchSingle()
+            .value1()
+    require(status == ListingStatus.active) { "Listing is closed" }
+}
+
+// one review per person, once listing is done
+fun DSLContext.submitReview(
+    conversationId: UUID,
+    reviewerId: UUID,
+    thumbsUp: Boolean,
+): ConversationReviews {
+    val conv =
+        conversationFor(conversationId, reviewerId)
+            ?: error("Forbidden")
+    val status =
+        select(LISTINGS_CURRENT.STATUS)
+            .from(LISTINGS_CURRENT)
+            .where(LISTINGS_CURRENT.LISTING_ID.eq(conv.listingId))
+            .fetchSingle()
+            .value1()
+    require(
+        status == ListingStatus.sold) { "Listing is not finished" }
+    return insertInto(CONVERSATION_REVIEWS)
+        .set(CONVERSATION_REVIEWS.CONVERSATION_ID, conversationId)
+        .set(CONVERSATION_REVIEWS.REVIEWER_ID, reviewerId)
+        .set(CONVERSATION_REVIEWS.THUMBS_UP, thumbsUp)
+        .onConflict(
+            CONVERSATION_REVIEWS.CONVERSATION_ID,
+            CONVERSATION_REVIEWS.REVIEWER_ID,
+        ).doNothing()
+        .returning()
+        .fetchOneInto(ConversationReviews::class.java)
+        ?: error("Already reviewed")
+}
+
+fun DSLContext.reviewFor(
+    conversationId: UUID,
+    reviewerId: UUID,
+): ConversationReviews? =
+    selectFrom(CONVERSATION_REVIEWS)
+        .where(CONVERSATION_REVIEWS.CONVERSATION_ID.eq(conversationId))
+        .and(CONVERSATION_REVIEWS.REVIEWER_ID.eq(reviewerId))
+        .fetchOneInto(ConversationReviews::class.java)
+
+fun DSLContext.requireOpenListingForListing(listingId: UUID) {
+    val status =
+        select(LISTINGS_CURRENT.STATUS)
+            .from(LISTINGS_CURRENT)
+            .where(LISTINGS_CURRENT.LISTING_ID.eq(listingId))
+            .fetchSingle()
+            .value1()
+    require(status == ListingStatus.active) { "Listing is closed" }
 }

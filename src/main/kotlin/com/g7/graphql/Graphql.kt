@@ -21,6 +21,10 @@ import com.g7.chat.messagesIn
 import com.g7.chat.sendMessage
 import com.g7.chat.startConversation
 import com.g7.chat.unreadCount
+import com.g7.chat.requireOpenListing
+import com.g7.chat.requireOpenListingForListing
+import com.g7.chat.reviewFor
+import com.g7.chat.submitReview
 import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
 import com.g7.database.jooq.enums.ListingStatus
@@ -294,18 +298,16 @@ private fun mutations(
             require(input.sellerId == principal.userId) { "Forbidden" }
             db.editListing(input)
         }.dataFetcher("startConversation") { env ->
-            val id =
-                db.startConversation(
-                    env.uuid("listingId"),
-                    env.principal().userId,
-                    env.string("body"),
-                )
+            val listingId = env.uuid("listingId")
+            db.requireOpenListingForListing(listingId)
+            val id = db.startConversation(listingId, env.principal().userId, env.string("body"))
             bus.publish(db.messagesIn(id, 1).last())
             db.conversation(id)
         }.dataFetcher("sendMessage") { env ->
             val userId = env.principal().userId
             val conv = db.conversationFor(env.uuid("conversationId"), userId)
             requireNotNull(conv) { "Forbidden" }
+            db.requireOpenListing(conv.id)
             db
                 .sendMessage(conv.id, userId, env.string("body"))
                 .also { bus.publish(it) }
@@ -314,6 +316,12 @@ private fun mutations(
             val conv = db.conversationFor(env.uuid("conversationId"), userId)
             requireNotNull(conv) { "Forbidden" }
             db.markRead(conv, userId).also { bus.publishRead(it) }
+        }.dataFetcher("submitReview") { env ->
+            db.submitReview(
+                env.uuid("conversationId"),
+                env.principal().userId,
+                env.getArgument("thumbsUp")!!,
+            )
         }.dataFetcher("recordListingInteraction") { env ->
             db.recordInteraction(
                 env
@@ -396,6 +404,8 @@ private fun nestedConversation(
             }
         }.dataFetcher("unreadCount") { env ->
             db.unreadCount(env.source(), env.principal().userId)
+        }.dataFetcher("myReview") { env ->
+            db.reviewFor(env.source().id, env.principal().userId)
         }
 
 private fun nestedListing(
