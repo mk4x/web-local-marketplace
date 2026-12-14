@@ -78,11 +78,13 @@ export async function searchListings(
   filters: Filters,
   location = { lon: 10.39, lat: 55.4 },
   offset = 0,
+  limit = SEARCH_PAGE,
+  personalized = false,
 ) {
   const data = await request<{ searchListings: Listing[] }>(
     url,
-    `query ($filter: SearchFilterInput!) {
-      searchListings(filter: $filter) {
+    `query ($filter: SearchFilterInput!, $personalized: Boolean!) {
+      searchListings(filter: $filter, personalized: $personalized) {
         id title kind price distanceM thumbnail
       }
     }`,
@@ -91,7 +93,7 @@ export async function searchListings(
         lon: location.lon,
         lat: location.lat,
         text: text || null,
-        limit: SEARCH_PAGE,
+        limit,
         offset,
         kinds: filters.kinds.length ? filters.kinds : null,
         categories: filters.categories.length ? filters.categories : null,
@@ -99,9 +101,32 @@ export async function searchListings(
         maxPrice: filters.maxPrice || null,
         sort: filters.sort,
       },
+      personalized,
     },
   )
   return data.searchListings
+}
+
+export type ListingInteraction = {
+  type: 'view' | 'impression' | 'search'
+  listingId?: string
+  text?: string
+  category?: string
+  kind?: string
+  minPrice?: string
+  maxPrice?: string
+}
+
+export async function recordListingInteraction(
+  interaction: ListingInteraction,
+) {
+  await request(
+    url,
+    `mutation ($input: ListingInteractionInput!) {
+      recordListingInteraction(input: $input)
+    }`,
+    { input: interaction },
+  )
 }
 
 export async function createListing(input: NewListing, sellerId: string) {

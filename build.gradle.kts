@@ -113,7 +113,7 @@ jooq {
                         userType = "com.g7.db.types.CategoryPath"
                         converter = "com.g7.db.types.CategoryPathConverter"
                         includeExpression =
-                            ".*(categories\\.(path|parent)|current_listings\\.category|listings_current\\.category|listing_versions\\.category)"
+                            ".*(categories\\.(path|parent)|current_listings\\.category|listings_current\\.category|listing_versions\\.category|listing_interactions\\.search_category)"
                         includeTypes = "(?i:.*)"
                     }
                     forcedType {
@@ -167,12 +167,17 @@ tasks.named("jooqCodegen") {
 ktlint {
     filter {
         exclude("**/generated/**")
+        exclude("**/demo/*")
     }
 }
 
 detekt {
     buildUponDefaultConfig = true
     parallel = true
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    exclude("**/demo/**")
 }
 
 tasks.test {

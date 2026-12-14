@@ -37,6 +37,9 @@ import com.g7.listing.editListings
 import com.g7.listing.findListings
 import com.g7.listing.listingHistory
 import com.g7.listing.searchListings
+import com.g7.recommendation.ListingInteraction
+import com.g7.recommendation.recommendedListings
+import com.g7.recommendation.recordInteraction
 import com.g7.user.ProfileEdit
 import com.g7.user.UserProfile
 import com.g7.user.editProfiles
@@ -69,6 +72,7 @@ import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.pingPeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.reactive.asPublisher
 import kotlinx.coroutines.withContext
 import org.dataloader.DataLoaderFactory
@@ -209,7 +213,7 @@ private fun wiring(
         .build()
 
 private inline fun <reified E> byLiteral(): TypeRuntimeWiring.Builder
-    where E : Enum<E>, E : EnumType =
+        where E : Enum<E>, E : EnumType =
     newTypeWiring(E::class.java.simpleName).enumValues { literal ->
         enumValues<E>().first { it.literal == literal }
     }
@@ -227,14 +231,22 @@ private fun queries(
         }.dataFetcher("listing") { env -> env.listing(env.id()) }
         .dataFetcher("searchListings") { env ->
             val filter = env.input(SearchFilter::class.java, "filter")
-            db.searchListings(filter.capped())
+            val capped = filter.capped()
+            if (env.getArgument<Boolean>("personalized") == true) {
+                db.recommendedListings(env.principal().userId, capped)
+            } else {
+                db.searchListings(capped)
+            }
         }.dataFetcher("listingHistory") { env ->
             val principal = env.principal()
             val listing = db.findListings(listOf(env.id())).singleOrNull()
             require(listing?.sellerId == principal.userId) { "Forbidden" }
             db.listingHistory(env.id())
         }.dataFetcher("categories") { db.categories() }
-        .dataFetcher(
+        .dataFetcher("recommendedListings") { env ->
+            val filter = env.input(SearchFilter::class.java, "filter").capped()
+            db.recommendedListings(env.principal().userId, filter)
+        }.dataFetcher(
             "conversations",
         ) { env -> db.conversationsFor(env.principal().userId) }
         .dataFetcher("conversation") { env ->
@@ -292,6 +304,13 @@ private fun mutations(
             val conv = db.conversationFor(env.uuid("conversationId"), userId)
             requireNotNull(conv) { "Forbidden" }
             db.markRead(conv, userId).also { bus.publishRead(it) }
+        }.dataFetcher("recordListingInteraction") { env ->
+            db.recordInteraction(
+                env
+                    .input(ListingInteraction::class.java)
+                    .copy(userId = env.principal().userId),
+            )
+            true
         }
 
 private fun subscriptions(
@@ -314,6 +333,13 @@ private fun subscriptions(
                 .filter { c -> c.buyerId == userId || c.sellerId == userId }
                 .asPublisher()
         }.dataFetcher("listingAdded") { ListingBus.listings.asPublisher() }
+        .dataFetcher("recommendedListings") { env ->
+            val userId = env.principal().userId
+            val filter = env.input(SearchFilter::class.java, "filter").capped()
+            ListingBus.listings
+                .map { db.recommendedListings(userId, filter) }
+                .asPublisher()
+        }
 
 private fun DataFetchingEnvironment.principal(): AppPrincipal =
     when (
