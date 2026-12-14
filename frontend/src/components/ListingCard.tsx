@@ -29,7 +29,12 @@ export default function ListingCard({
   const listingUrl = `/listings/${id}${query ? `?${query}` : ''}`
   return (
     <Card sx={{ height: '100%' }}>
-      <CardActionArea component={Link} to={listingUrl} sx={{ height: '100%' }}>
+      <CardActionArea
+        component={Link}
+        to={listingUrl}
+        state={{ from: 'browse' }}
+        sx={{ height: '100%' }}
+      >
         {thumbnail ? (
           <CardMedia
             component="img"

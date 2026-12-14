@@ -5,3 +5,11 @@
   background: white;
   border-radius: 4px;
 }
+
+.browse-scrollbar-hidden {
+  scrollbar-width: none;
+}
+
+.browse-scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}

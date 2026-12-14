@@ -7,6 +7,7 @@ import {
 import {
   Alert,
   Box,
+  Button,
   FormControl,
   InputLabel,
   MenuItem,
@@ -21,7 +22,7 @@ import {
   SpeedDialIcon,
   Typography,
 } from '@mui/material'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
   getCategories,
@@ -52,6 +53,11 @@ const typeOptions = [
 export default function BrowsePage({ search, user }: Props) {
   const [createOpen, setCreateOpen] = useState(false)
   const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.add('browse-scrollbar-hidden')
+    return () => root.classList.remove('browse-scrollbar-hidden')
+  }, [])
   // useMemo so filters only changes when the url does (for socket)
   const filters: FilterState = useMemo(
     () => ({
@@ -108,6 +114,8 @@ export default function BrowsePage({ search, user }: Props) {
         ? undefined
         : lastPageParam + LISTING_PAGE_SIZE,
     staleTime: 5 * 60 * 1000,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
   })
   const data = useMemo(() => {
     const seen = new Set<string>()
@@ -120,21 +128,29 @@ export default function BrowsePage({ search, user }: Props) {
     )
   }, [pages])
   const loadMoreRef = useRef<HTMLDivElement>(null)
+  const loadingMoreRef = useRef(false)
+  const loadMore = useCallback(() => {
+    if (!hasNextPage || loadingMoreRef.current) return
+    loadingMoreRef.current = true
+    void fetchNextPage().finally(() => {
+      loadingMoreRef.current = false
+    })
+  }, [fetchNextPage, hasNextPage])
 
   useEffect(() => {
     const target = loadMoreRef.current
     if (!target || !hasNextPage) return
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && !isFetchingNextPage) {
-          void fetchNextPage()
+        if (entries[0]?.isIntersecting && !loadingMoreRef.current) {
+          loadMore()
         }
       },
       { rootMargin: '400px' },
     )
     observer.observe(target)
     return () => observer.disconnect()
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage])
+  }, [hasNextPage, loadMore])
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: getCategories,
@@ -248,7 +264,14 @@ export default function BrowsePage({ search, user }: Props) {
         <Paper
           component="section"
           id="filter-section"
-          sx={{ p: 2, width: { xs: '100%', md: 360 }, flexShrink: 0 }}
+          sx={{
+            p: 2,
+            width: { xs: '100%', md: 360 },
+            flexShrink: 0,
+            position: 'sticky',
+            top: 80,
+            zIndex: 1,
+          }}
         >
           <Typography variant="h6" gutterBottom>
             Filter and sort
@@ -385,9 +408,6 @@ export default function BrowsePage({ search, user }: Props) {
             </Box>
           )}
           {error && <Alert severity="error">Could not load listings.</Alert>}
-          {data && data.length === 0 && (
-            <Typography>No listings found.</Typography>
-          )}
           {data && (
             <Box
               sx={{
@@ -410,10 +430,14 @@ export default function BrowsePage({ search, user }: Props) {
             </Box>
           )}
           <Box ref={loadMoreRef} sx={{ height: 1 }} aria-hidden="true" />
-          {isFetchingNextPage && (
-            <Typography sx={{ mt: 2, textAlign: 'center' }}>
-              Loading more listings…
-            </Typography>
+          {hasNextPage && (
+            <Button
+              onClick={loadMore}
+              disabled={isFetchingNextPage}
+              sx={{ display: 'block', mx: 'auto', mt: 2 }}
+            >
+              Load more listings
+            </Button>
           )}
         </Box>
       </Stack>

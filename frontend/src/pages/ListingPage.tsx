@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Box,
@@ -33,6 +33,17 @@ export default function ListingPage() {
   const [text, setText] = useState('')
   const [editing, setEditing] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+  const navigationState = location.state as {
+    from?: string
+    conversationId?: string
+  } | null
+  const fromMessages = navigationState?.from === 'messages'
+  const backPath = fromMessages
+    ? navigationState.conversationId
+      ? `/messages/${navigationState.conversationId}`
+      : '/messages'
+    : `/${location.search}`
   const { data: user } = useQuery({
     queryKey: ['current-user'],
     queryFn: getCurrentUser,
@@ -74,8 +85,8 @@ export default function ListingPage() {
   const categoryParts = data.category.split('.').filter(Boolean)
   return (
     <Box sx={{ maxWidth: 1100, mx: 'auto' }}>
-      <Button onClick={() => navigate(-1)} sx={{ mb: 2 }}>
-        Back to browse
+      <Button onClick={() => navigate(backPath)} sx={{ mb: 2 }}>
+        {fromMessages ? 'Back to messages' : 'Back to browse'}
       </Button>
       <Stack spacing={3}>
         {data.imageUrls.length > 0 ? (
@@ -97,12 +108,7 @@ export default function ListingPage() {
                   src={`/images/${url}`}
                   alt={data.title}
                   loading="lazy"
-                  style={{
-                    width: '100%',
-                    height: 360,
-                    objectFit: 'cover',
-                    display: 'block',
-                  }}
+                  className="block h-[360px] w-full object-cover"
                 />
               </ImageListItem>
             ))}

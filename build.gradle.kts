@@ -167,7 +167,7 @@ tasks.named("jooqCodegen") {
 ktlint {
     filter {
         exclude("**/generated/**")
-        exclude("**/demo/*")
+        exclude("**/demo/**")
     }
 }
 

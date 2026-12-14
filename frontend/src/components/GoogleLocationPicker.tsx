@@ -18,12 +18,15 @@ import {
 } from '@mui/material'
 
 export type MapLocation = { lat: number; lng: number }
-const mapStyle = { width: '100%', height: '360px' }
 
 function PlaceAutocomplete({
   onChange,
+  error,
+  helperText,
 }: {
   onChange: (location: MapLocation, address?: string) => void
+  error?: boolean
+  helperText?: string
 }) {
   const places = useMapsLibrary('places')
   const [query, setQuery] = useState('')
@@ -89,6 +92,8 @@ function PlaceAutocomplete({
       <TextField
         fullWidth
         label="Search for an address or place"
+        error={error}
+        helperText={helperText}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
@@ -140,7 +145,7 @@ function InteractiveMap({
       mapId="DEMO_MAP_ID"
       gestureHandling="greedy"
       disableDefaultUI
-      style={mapStyle}
+      className="h-[360px] w-full"
       onClick={(event) => {
         const point = event.detail.latLng
         if (!point) return
@@ -175,9 +180,13 @@ function MapCamera({ value }: { value: MapLocation }) {
 export default function GoogleLocationPicker({
   value,
   onChange,
+  error,
+  helperText,
 }: {
   value: MapLocation
   onChange: (location: MapLocation, address?: string) => void
+  error?: boolean
+  helperText?: string
 }) {
   const apiKey = import.meta.env.GOOGLE_API_KEY as string | undefined
   if (!apiKey)
@@ -185,7 +194,11 @@ export default function GoogleLocationPicker({
   return (
     <APIProvider apiKey={apiKey} libraries={['places']}>
       <Stack spacing={2}>
-        <PlaceAutocomplete onChange={onChange} />
+        <PlaceAutocomplete
+          onChange={onChange}
+          error={error}
+          helperText={helperText}
+        />
         <InteractiveMap value={value} onChange={onChange} />
       </Stack>
     </APIProvider>
@@ -204,7 +217,7 @@ export function GoogleLocationMap({ value }: { value: MapLocation }) {
         mapId="DEMO_MAP_ID"
         gestureHandling="greedy"
         disableDefaultUI
-        style={{ width: '100%', height: '320px' }}
+        className="h-[450px] w-full"
       >
         <AdvancedMarker position={value} />
       </Map>

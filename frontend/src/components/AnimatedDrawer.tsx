@@ -20,12 +20,7 @@ export default function AnimatedDrawer({ open, onClose, children }: Props) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.12 }}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 1299,
-              background: 'rgba(0, 0, 0, 0.35)',
-            }}
+            className="fixed inset-0 z-[1299] bg-black/35"
           />
           <Paper
             component={motion.div}
