@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import {
-  Alert,
   Button,
+  CircularProgress,
   Link as MuiLink,
   Stack,
   TextField,
@@ -14,15 +14,23 @@ import { authenticate } from '../api/auth'
 type Fields = { email?: string; username?: string; password?: string }
 
 export default function AuthPage() {
-  const [fields, setFields] = useState<Fields>({})
-  const [error, setError] = useState('')
   const register = useLocation().pathname === '/register'
   const navigate = useNavigate()
+  const [values, setValues] = useState({
+    email: '',
+    username: '',
+    password: '',
+  })
+  const [fields, setFields] = useState<Fields>({})
+  const [hasSubmitted, setHasSubmitted] = useState(false)
+  const [submitState, setSubmitState] = useState<'idle' | 'sent'>('idle')
+  const [showSubmitProgress, setShowSubmitProgress] = useState(false)
+  const submitCleanupRef = useRef<(() => void) | null>(null)
 
-  function validate(form: FormData) {
-    const email = String(form.get('email') ?? '').trim()
-    const username = String(form.get('username') ?? '').trim()
-    const password = String(form.get('password') ?? '')
+  function validationErrors(nextValues: typeof values) {
+    const email = nextValues.email.trim()
+    const username = nextValues.username.trim()
+    const password = nextValues.password
     const next: Fields = {}
     if (register && (!email || !/^\S+@\S+\.\S+$/.test(email)))
       next.email = 'Enter a valid email address.'
@@ -32,33 +40,88 @@ export default function AuthPage() {
     if (!password) next.password = 'Password is required.'
     else if (register && password.length < 8)
       next.password = 'Password is too short (minimum 8 characters).'
+    return next
+  }
+
+  function validate(nextValues: typeof values) {
+    const next = validationErrors(nextValues)
     setFields(next)
-    return Object.keys(next).length === 0
+    return next
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    if (!validate(form)) return
-    try {
-      await authenticate(register ? '/api/auth/register' : '/api/auth/login', {
-        ...(register ? { email: String(form.get('email')) } : {}),
-        username: String(form.get('username')).trim(),
-        password: String(form.get('password')),
-      })
-      navigate('/')
-      window.location.reload()
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'Authentication failed'
-      if (message.toLowerCase().includes('email'))
-        setFields((old) => ({ ...old, email: message }))
-      else if (message.toLowerCase().includes('username'))
-        setFields((old) => ({ ...old, username: message }))
-      else if (message.toLowerCase().includes('password'))
-        setFields((old) => ({ ...old, password: message }))
-      else setError(message)
+    setHasSubmitted(true)
+    const validationErrors = validate(values)
+    if (Object.keys(validationErrors).length > 0) return
+
+    submitCleanupRef.current?.()
+    setSubmitState('sent')
+    setShowSubmitProgress(false)
+    let requestInFlight = false
+    let completed = false
+    const progressTimer = window.setTimeout(
+      () => setShowSubmitProgress(true),
+      2000,
+    )
+
+    async function attemptAuthentication() {
+      if (requestInFlight || completed) return
+      requestInFlight = true
+      try {
+        await authenticate(
+          register ? '/api/auth/register' : '/api/auth/login',
+          {
+            ...(register ? { email: values.email.trim() } : {}),
+            username: values.username.trim(),
+            password: values.password,
+          },
+        )
+        completed = true
+        cleanup()
+        navigate('/')
+        window.location.reload()
+      } catch (error) {
+        requestInFlight = false
+        if (!navigator.onLine) return
+        cleanup()
+        setShowSubmitProgress(false)
+        setSubmitState('idle')
+        const message =
+          error instanceof Error ? error.message : 'Authentication failed'
+        const field = message.toLowerCase().includes('email')
+          ? 'email'
+          : message.toLowerCase().includes('username')
+            ? 'username'
+            : 'password'
+        setFields((old) => ({ ...old, [field]: message }))
+      }
     }
+
+    function cleanup() {
+      window.clearTimeout(progressTimer)
+      window.removeEventListener('online', attemptAuthentication)
+      submitCleanupRef.current = null
+    }
+
+    window.addEventListener('online', attemptAuthentication)
+    submitCleanupRef.current = cleanup
+    void attemptAuthentication()
   }
+
+  const liveErrors = validationErrors(values)
+  const currentErrors = {
+    email:
+      fields.email ??
+      (hasSubmitted || values.email ? liveErrors.email : undefined),
+    username:
+      fields.username ??
+      (hasSubmitted || values.username ? liveErrors.username : undefined),
+    password:
+      fields.password ??
+      (hasSubmitted || values.password ? liveErrors.password : undefined),
+  }
+  const canSubmit = Object.keys(validationErrors(values)).length === 0
 
   return (
     <Stack component="section" spacing={3} sx={{ maxWidth: 440, mx: 'auto' }}>
@@ -76,29 +139,62 @@ export default function AuthPage() {
             name="email"
             label="Email"
             type="email"
-            error={Boolean(fields.email)}
-            helperText={fields.email}
+            value={values.email}
+            error={Boolean(currentErrors.email)}
+            helperText={currentErrors.email}
+            onChange={(event) => {
+              const next = { ...values, email: event.target.value }
+              setValues(next)
+              if (hasSubmitted) setFields(validate(next))
+            }}
             autoComplete="email"
           />
         )}
         <TextField
           name="username"
           label="Username"
-          error={Boolean(fields.username)}
-          helperText={fields.username}
+          value={values.username}
+          error={Boolean(currentErrors.username)}
+          helperText={currentErrors.username}
+          onChange={(event) => {
+            const next = { ...values, username: event.target.value }
+            setValues(next)
+            if (hasSubmitted) setFields(validate(next))
+          }}
           autoComplete="username"
         />
         <TextField
           name="password"
           label="Password"
           type="password"
-          error={Boolean(fields.password)}
-          helperText={fields.password}
+          value={values.password}
+          error={Boolean(currentErrors.password)}
+          helperText={currentErrors.password}
+          onChange={(event) => {
+            const next = { ...values, password: event.target.value }
+            setValues(next)
+            if (hasSubmitted) setFields(validate(next))
+          }}
           autoComplete={register ? 'new-password' : 'current-password'}
         />
-        {error && <Alert severity="error">{error}</Alert>}
-        <Button variant="contained" size="large" type="submit">
-          {register ? 'Register' : 'Log in'}
+        <Button
+          variant="contained"
+          size="large"
+          type="submit"
+          disabled={!canSubmit || submitState !== 'idle'}
+          startIcon={
+            showSubmitProgress ? (
+              <CircularProgress color="inherit" size={18} />
+            ) : undefined
+          }
+        >
+          {submitState === 'sent'
+            ? register
+              ? 'Registering'
+              : 'Logging in'
+            : register
+              ? 'Register'
+              : 'Log in'}
         </Button>
       </Stack>
       <Typography color="text.secondary">
