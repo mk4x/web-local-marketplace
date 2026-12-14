@@ -1,6 +1,7 @@
 @file:Suppress(
     "LongMethod",
     "MagicNumber",
+    "NestedBlockDepth",
     "TooGenericExceptionCaught",
     "TooManyFunctions",
 )
@@ -34,6 +35,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.sql.Connection
 import java.sql.PreparedStatement
+import java.sql.Types
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.Base64
@@ -51,7 +53,7 @@ private const val SESSION_DAYS = 30L
 private const val GOOGLE_ISSUER = "https://accounts.google.com"
 
 fun main() {
-    val database = AccountsDatabase()
+    val database = AccountsDatabase(configuredDataSource())
     val port = System.getenv("PORT")?.toIntOrNull() ?: DEFAULT_PORT
     val server: Server =
         NettyServerBuilder
@@ -69,7 +71,7 @@ fun main() {
     server.awaitTermination()
 }
 
-private class AccountsService(
+internal class AccountsService(
     private val database: AccountsDatabase,
 ) : AccountsServiceGrpcKt.AccountsServiceCoroutineImplBase() {
     override suspend fun register(
@@ -80,7 +82,13 @@ private class AccountsService(
             val userId = UUID.randomUUID()
             connection
                 .prepareStatement(
-                    "insert into users (id, current_version, current_email) values (?, 1, ?)",
+                    """
+                        insert into users (
+                            id,
+                            current_version,
+                            current_email
+                        ) values (?, 1, ?)
+                    """.trimIndent(),
                 ).use { statement ->
                     statement.setObject(1, userId)
                     statement.setString(2, request.email.trim())
@@ -89,11 +97,18 @@ private class AccountsService(
             connection
                 .prepareStatement(
                     """
-                insert into user_versions (user_id, version, email, display_name, locale,
-                    home_location)
-                values (?, 1, ?, ?, ?,
-                    case when ? is null or ? is null then null
-                    else cast(st_setsrid(st_makepoint(?, ?), 4326) as geography) end)
+                insert into user_versions (
+                    user_id,
+                    version,
+                    email,
+                    display_name,
+                    locale,
+                    home_location
+                ) values (?, 1, ?, ?, ?,
+                    case when ? is null or ? is null
+                        then null
+                        else cast(st_setsrid(st_makepoint(?, ?), 4326) as geography)
+                    end)
                     """.trimIndent(),
                 ).use { statement ->
                     statement.setObject(1, userId)
@@ -108,7 +123,13 @@ private class AccountsService(
                 }
             connection
                 .prepareStatement(
-                    "insert into user_credentials (user_id, username, password_hash) values (?, ?, ?)",
+                    """
+                        insert into user_credentials (
+                            user_id,
+                            username,
+                            password_hash
+                        ) values (?, ?, ?)
+                    """.trimIndent(),
                 ).use { statement ->
                     statement.setObject(1, userId)
                     statement.setString(2, request.username.trim())
@@ -125,7 +146,11 @@ private class AccountsService(
             val userId =
                 connection
                     .prepareStatement(
-                        "select user_id, password_hash from user_credentials where username = ?",
+                        """
+                            select user_id, password_hash
+                            from user_credentials
+                            where username = ?
+                        """.trimIndent(),
                     ).use { statement ->
                         statement.setString(1, request.username.trim())
                         statement.executeQuery().use { result ->
@@ -166,7 +191,10 @@ private class AccountsService(
         database.connection { connection ->
             connection
                 .prepareStatement(
-                    "update account_sessions set revoked_at = now() where token_hash = ?",
+                    """
+                        update account_sessions set revoked_at = now()
+                        where token_hash = ?
+                    """.trimIndent(),
                 ).use { statement ->
                     statement.setString(1, hashToken(request.sessionToken))
                     statement.executeUpdate()
@@ -200,8 +228,11 @@ private class AccountsService(
             val userId = existing ?: createGoogleUser(request, connection)
             connection
                 .prepareStatement(
-                    "update oauth_identities set last_login_at = now(), " +
-                        "email_at_login = ? where issuer = ? and subject = ?",
+                    """
+                        UPDATE oauth_identities
+                        SET last_login_at = now(), email_at_login = ?
+                        WHERE issuer = ? AND subject = ?
+                    """.trimIndent(),
                 ).use { statement ->
                     statement.setString(1, request.email)
                     statement.setString(2, GOOGLE_ISSUER)
@@ -234,38 +265,93 @@ private class AccountsService(
                     request.sessionToken,
                     connection,
                 )
+            val currentEmail =
+                connection
+                    .prepareStatement(
+                        """
+                            SELECT email
+                            FROM user_versions
+                            WHERE user_id = ?
+                            ORDER BY version DESC
+                            LIMIT 1
+                        """.trimIndent(),
+                    ).use { statement ->
+                        statement.setObject(1, userId)
+                        statement.executeQuery().use { result ->
+                            if (!result.next()) {
+                                fail(Status.NOT_FOUND, "User was not found")
+                            }
+                            result.getString("email")
+                        }
+                    }
             val updated =
                 connection
                     .prepareStatement(
                         """
-                with current as (
-                    select v.* from users u
-                    join user_versions v on v.user_id = u.id and v.version = u.current_version
-                    where u.id = ? and u.current_version = ?
-                    for update of u
-                ), inserted as (
-                    insert into user_versions (
-                        user_id, version, prev_version, created_by, email, display_name,
-                        phone, bio, avatar_url, locale, home_location, is_deleted
-                    ) select user_id, version + 1, version, user_id,
-                        coalesce(?, email), coalesce(?, display_name), coalesce(?, phone),
-                        coalesce(?, bio), case when ? then null else coalesce(?, avatar_url) end,
-                        locale, home_location, is_deleted
-                    from current returning user_id, version
-                ) update users u set current_version = inserted.version,
-                    current_email = (select email from user_versions where user_id = inserted.user_id
-                        and version = inserted.version)
-                from inserted where u.id = inserted.user_id
-                returning u.id
+                            WITH current AS (
+                                SELECT v.*
+                                FROM users u
+                                JOIN user_versions v
+                                    ON v.user_id = u.id
+                                    AND v.version = u.current_version
+                                WHERE u.id = ?
+                                    AND u.current_version = ?
+                                FOR UPDATE OF u
+                            ),
+                            inserted AS (
+                                INSERT INTO user_versions (
+                                    user_id,
+                                    version,
+                                    prev_version,
+                                    created_by,
+                                    email,
+                                    display_name,
+                                    phone,
+                                    bio,
+                                    avatar_url,
+                                    locale,
+                                    home_location,
+                                    is_deleted
+                                )
+                                SELECT
+                                    user_id,
+                                    version + 1,
+                                    version,
+                                    user_id,
+                                    ?,
+                                    COALESCE(?, current.display_name),
+                                    COALESCE(?, current.phone),
+                                    COALESCE(?, current.bio),
+                                    CASE
+                                        WHEN ? THEN NULL
+                                        ELSE COALESCE(?, current.avatar_url)
+                                    END,
+                                    current.locale,
+                                    current.home_location,
+                                    current.is_deleted
+                                FROM current
+                                RETURNING
+                                    user_id,
+                                    version
+                            )
+                            UPDATE users u
+                            SET
+                                current_version = inserted.version,
+                                current_email = ?
+                            FROM inserted
+                            WHERE u.id = inserted.user_id
+                            RETURNING u.id
                         """.trimIndent(),
                     ).use { statement ->
                         statement.setObject(1, userId)
                         statement.setLong(2, request.expectedVersion)
-                        setOptional(
-                            statement,
+                        statement.setString(
                             3,
-                            request.hasEmail(),
-                            request.email,
+                            if (request.hasEmail()) {
+                                request.email
+                            } else {
+                                currentEmail
+                            },
                         )
                         setOptional(
                             statement,
@@ -286,6 +372,14 @@ private class AccountsService(
                             8,
                             request.hasAvatarUrl(),
                             request.avatarUrl,
+                        )
+                        statement.setString(
+                            9,
+                            if (request.hasEmail()) {
+                                request.email
+                            } else {
+                                currentEmail
+                            },
                         )
                         statement.executeQuery().use { result -> result.next() }
                     }
@@ -308,7 +402,11 @@ private class AccountsService(
             val valid =
                 connection
                     .prepareStatement(
-                        "select password_hash from user_credentials where user_id = ?",
+                        """
+                            select password_hash
+                            from user_credentials
+                            where user_id = ?
+                        """.trimIndent(),
                     ).use { statement ->
                         statement.setObject(1, userId)
                         statement.executeQuery().use { result ->
@@ -328,7 +426,10 @@ private class AccountsService(
             requirePassword(request.newPassword)
             connection
                 .prepareStatement(
-                    "update user_credentials set password_hash = ? where user_id = ?",
+                    """
+                        update user_credentials set password_hash = ?
+                        where user_id = ?
+                    """.trimIndent(),
                 ).use { statement ->
                     statement.setString(1, hashPassword(request.newPassword))
                     statement.setObject(2, userId)
@@ -339,18 +440,9 @@ private class AccountsService(
     }
 }
 
-private class AccountsDatabase : AutoCloseable {
-    private val dataSource =
-        HikariDataSource(
-            HikariConfig().apply {
-                jdbcUrl =
-                    System.getenv("DB_URL")
-                        ?: "jdbc:postgresql://localhost:5432/app"
-                username = System.getenv("DB_USER") ?: "app"
-                password = System.getenv("DB_PASSWORD") ?: "app"
-            },
-        )
-
+internal class AccountsDatabase(
+    private val dataSource: HikariDataSource,
+) : AutoCloseable {
     suspend fun <T> connection(block: (Connection) -> T): T =
         withContext(Dispatchers.IO) { dataSource.connection.use(block) }
 
@@ -374,7 +466,13 @@ private class AccountsDatabase : AutoCloseable {
         val token = newToken()
         connection
             .prepareStatement(
-                "insert into account_sessions (token_hash, user_id, expires_at) values (?, ?, ?)",
+                """
+                    insert into account_sessions (
+                        token_hash,
+                        user_id,
+                        expires_at
+                    ) values (?, ?, ?)
+                """.trimIndent(),
             ).use { statement ->
                 statement.setString(1, hashToken(token))
                 statement.setObject(2, userId)
@@ -397,8 +495,13 @@ private class AccountsDatabase : AutoCloseable {
     ): UUID =
         connection
             .prepareStatement(
-                "select user_id from account_sessions where token_hash = ? " +
-                    "and revoked_at is null and expires_at > now()",
+                """
+                    SELECT user_id
+                    FROM account_sessions
+                    WHERE token_hash = ?
+                        AND revoked_at IS NULL
+                        AND expires_at > now()
+                """.trimIndent(),
             ).use { statement ->
                 statement.setString(1, hashToken(token))
                 statement.executeQuery().use { result ->
@@ -415,6 +518,17 @@ private class AccountsDatabase : AutoCloseable {
     override fun close() = dataSource.close()
 }
 
+private fun configuredDataSource(): HikariDataSource =
+    HikariDataSource(
+        HikariConfig().apply {
+            jdbcUrl =
+                System.getenv("DB_URL")
+                    ?: "jdbc:postgresql://localhost:5432/app"
+            username = System.getenv("DB_USER") ?: "app"
+            password = System.getenv("DB_PASSWORD") ?: "app"
+        },
+    )
+
 private fun createGoogleUser(
     request: UpsertGoogleIdentityRequest,
     connection: Connection,
@@ -422,7 +536,13 @@ private fun createGoogleUser(
     val userId = UUID.randomUUID()
     connection
         .prepareStatement(
-            "insert into users (id, current_version, current_email) values (?, 1, ?)",
+            """
+                insert into users (
+                    id,
+                    current_version,
+                    current_email
+                ) values (?, 1, ?)
+            """.trimIndent(),
         ).use { statement ->
             statement.setObject(1, userId)
             statement.setString(2, request.email)
@@ -430,7 +550,15 @@ private fun createGoogleUser(
         }
     connection
         .prepareStatement(
-            "insert into user_versions (user_id, version, email, display_name, locale) values (?, 1, ?, ?, ?)",
+            """
+                insert into user_versions (
+                    user_id,
+                    version,
+                    email,
+                    display_name,
+                    locale
+                ) values (?, 1, ?, ?, ?)
+            """.trimIndent(),
         ).use { statement ->
             statement.setObject(1, userId)
             statement.setString(2, request.email)
@@ -463,10 +591,18 @@ private fun profile(
     connection
         .prepareStatement(
             """
-        select user_id, version, email, display_name, bio, avatar_url, locale,
-            st_x(home_location::geometry) as longitude,
-            st_y(home_location::geometry) as latitude
-        from current_users where user_id = ?
+                SELECT
+                    user_id,
+                    version,
+                    email,
+                    display_name,
+                    bio,
+                    avatar_url,
+                    locale,
+                    ST_X(home_location::geometry) AS longitude,
+                    ST_Y(home_location::geometry) AS latitude
+                FROM current_users
+                WHERE user_id = ?
             """.trimIndent(),
         ).use { statement ->
             statement.setObject(1, userId)
@@ -487,16 +623,12 @@ private fun profile(
                     .setLocale(result.getString("locale"))
                     .setVersion(result.getLong("version"))
                     .apply {
-                        result
-                            .getObject(
-                                "longitude",
-                                Double::class.java,
-                            )?.let(::setLongitude)
-                        result
-                            .getObject(
-                                "latitude",
-                                Double::class.java,
-                            )?.let(::setLatitude)
+                        result.getDouble("longitude").let { longitude ->
+                            if (!result.wasNull()) setLongitude(longitude)
+                        }
+                        result.getDouble("latitude").let { latitude ->
+                            if (!result.wasNull()) setLatitude(latitude)
+                        }
                     }.build()
             }
         }
@@ -546,7 +678,7 @@ private fun setOptional(
             value,
         )
     } else {
-        statement.setObject(index, null)
+        statement.setNull(index, Types.VARCHAR)
     }
 }
 
@@ -576,9 +708,11 @@ private fun hashPassword(password: String): String {
                 ),
             ).encoded
     val encoder = Base64.getUrlEncoder().withoutPadding()
-    return "pbkdf2-sha256$$PBKDF2_ITERATIONS$${encoder.encodeToString(
-        salt,
-    )}$${encoder.encodeToString(hash)}"
+    return "pbkdf2-sha256$$PBKDF2_ITERATIONS$${
+        encoder.encodeToString(
+            salt,
+        )
+    }$${encoder.encodeToString(hash)}"
 }
 
 private fun verifyPassword(
