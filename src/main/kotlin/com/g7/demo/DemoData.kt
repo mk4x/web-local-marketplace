@@ -54,6 +54,12 @@ private data class Collection(
     val items: List<Item>,
 )
 
+private data class RecommendationPreference(
+    val category: String,
+    val searchText: String,
+    val kind: ListingKind,
+)
+
 private fun Person.username() =
     "${first.lowercase().replace("ø", "oe")}_${
         last.lowercase().replace("ø", "oe")
@@ -91,6 +97,60 @@ private val people =
         Person("Felix", "Winther"),
         Person("Thea", "Bang"),
         Person("Gustav", "Friis"),
+    )
+
+private val recommendationPreferences =
+    listOf(
+        RecommendationPreference("electronics", "laptop", ListingKind.sale),
+        RecommendationPreference("furniture", "sofa", ListingKind.sale),
+        RecommendationPreference("home", "home", ListingKind.free),
+        RecommendationPreference("clothing", "jacket", ListingKind.sale),
+        RecommendationPreference("books.fiction", "book", ListingKind.sale),
+        RecommendationPreference("vehicles.bikes", "bicycle", ListingKind.sale),
+        RecommendationPreference("baby", "baby", ListingKind.free),
+        RecommendationPreference(
+            "electronics.computers",
+            "computer",
+            ListingKind.wanted
+        ),
+        RecommendationPreference("home.kitchen", "kitchen", ListingKind.sale),
+        RecommendationPreference("sports", "sports", ListingKind.sale),
+        RecommendationPreference(
+            "clothing.womens",
+            "clothing",
+            ListingKind.sale
+        ),
+        RecommendationPreference("vehicles.cars", "car", ListingKind.wanted),
+        RecommendationPreference(
+            "electronics.audio",
+            "speakers",
+            ListingKind.sale
+        ),
+        RecommendationPreference("books.nonfiction", "book", ListingKind.sale),
+        RecommendationPreference("hobbies", "hobby", ListingKind.free),
+        RecommendationPreference("home.garden", "garden", ListingKind.sale),
+        RecommendationPreference("vehicles", "vehicle", ListingKind.sale),
+        RecommendationPreference("clothing.mens", "clothing", ListingKind.sale),
+        RecommendationPreference("books.fiction", "novel", ListingKind.sale),
+        RecommendationPreference(
+            "vehicles.bikes",
+            "bicycle",
+            ListingKind.trade
+        ),
+        RecommendationPreference("baby", "baby", ListingKind.sale),
+        RecommendationPreference("electronics", "phone", ListingKind.sale),
+        RecommendationPreference("furniture", "desk", ListingKind.sale),
+        RecommendationPreference("sports", "sports", ListingKind.wanted),
+        RecommendationPreference("home.kitchen", "kitchen", ListingKind.free),
+        RecommendationPreference(
+            "electronics.computers",
+            "laptop",
+            ListingKind.sale
+        ),
+        RecommendationPreference("clothing.womens", "dress", ListingKind.free),
+        RecommendationPreference("vehicles.cars", "car", ListingKind.sale),
+        RecommendationPreference("hobbies", "hobby", ListingKind.trade),
+        RecommendationPreference("home.garden", "garden", ListingKind.sale),
     )
 
 private val collections =
@@ -627,6 +687,7 @@ fun seedDemoData(
     store: ImageStore,
 ) {
     check(people.size == USER_COUNT)
+    check(recommendationPreferences.size == USER_COUNT)
     seedCategories(db)
     val imageCache = mutableMapOf<String, String?>()
     val failedImageUrls = mutableSetOf<String>()
@@ -672,36 +733,49 @@ fun seedDemoData(
         )
     }
     val profiles = db.findUsers(users.map { it.id })
+    val preferencesByUserId =
+        users
+            .mapIndexed { index, user -> user.id to recommendationPreferences[index] }
+            .toMap()
     val avatars =
-        profiles.associate { profile ->
-            val imageNumber = users.indexOfFirst { it.id == profile.id } + 1
+        profiles.associate { (val id, val avatarUrl) ->
+            val imageNumber = users.indexOfFirst { it.id == id } + 1
             val imageUrl = "https://i.pravatar.cc/256?img=$imageNumber"
-            profile.id to (
-                profile.avatarUrl
-                    ?: downloadCached(
-                        store,
-                        imageCache,
-                        failedImageUrls,
-                        "avatars",
-                        imageUrl,
+            id to (
+                    avatarUrl
+                        ?: downloadCached(
+                            store,
+                            imageCache,
+                            failedImageUrls,
+                            "avatars",
+                            imageUrl,
+                        )
                     )
-            )
         }
     db.editProfiles(
-        profiles
-            .filter { profile ->
-                profile.bio == null ||
-                    profile.avatarUrl == null
-            }.map {
+        profiles.mapNotNull { profile ->
+            val preference = checkNotNull(preferencesByUserId[profile.id])
+            val bio =
+                """
+                    Friendly local seller who values clear communication fair prices and smooth handovers.
+
+                    Recommendation preference:
+                      category: ${preference.category}
+                      searchText: ${preference.searchText}
+                      kind: ${preference.kind.literal}
+                """.trimIndent()
+            if (bio == profile.bio && profile.avatarUrl != null) {
+                null
+            } else {
                 ProfileEdit(
-                    it.id,
-                    it.version,
-                    bio =
-                        "Friendly local seller who values clear communication, " +
-                            "fair prices and smooth handovers.",
-                    avatarUrl = it.avatarUrl ?: avatars.getValue(it.id),
+                    profile.id,
+                    profile.version,
+                    bio = bio.takeIf { it != profile.bio },
+                    avatarUrl =
+                        profile.avatarUrl ?: avatars.getValue(profile.id),
                 )
-            },
+            }
+        },
     )
     val listings =
         (0 until LISTING_COUNT).map { index ->
@@ -737,7 +811,7 @@ fun seedDemoData(
                 price,
                 description =
                     "${item.description} Pickup in Odense or nearby. " +
-                        "Message me if you would like more details.",
+                            "Message me if you would like more details.",
                 tags = item.tags,
                 imageUrls =
                     listOfNotNull(
@@ -760,7 +834,7 @@ fun seedDemoData(
                     } else {
                         ListingCondition.entries[
                             index %
-                                ListingCondition.entries.size,
+                                    ListingCondition.entries.size,
                         ]
                     },
                 negotiable = kind == ListingKind.sale && index % 3 == 0,
@@ -788,8 +862,15 @@ fun seedDemoData(
             )
         }
     db.createListings(missingListings)
-    users.take(12).forEachIndexed { userIndex, user ->
-        val userListings = listings.filter { it.sellerId != user.id }.take(8)
+    users.forEachIndexed { userIndex, user ->
+        val preference = recommendationPreferences[userIndex]
+        val preferredCategory = CategoryPath.parse(preference.category)
+        val userListings =
+            listings
+                .filter { (val sellerId, val category) ->
+                    sellerId != user.id &&
+                            category.toString() == preferredCategory.toString()
+                }.take(8)
         userListings.forEachIndexed { listingIndex, listing ->
             if (!db.exists(
                     """
@@ -829,10 +910,7 @@ fun seedDemoData(
                 )
             }
         }
-        val collection = collections[userIndex % collections.size]
-        val category1 = collection.category
-        val items = collection.items
-        val searchText = items.first().tags.first()
+        val searchText = preference.searchText
         if (!db.exists(
                 """
                     select 1 from listing_interactions
@@ -840,11 +918,13 @@ fun seedDemoData(
                       and event_type = ?
                       and search_text = ?
                       and search_category = cast(? as category_path)
+                      and search_kind = ?
                 """.trimIndent(),
                 user.id,
                 ListingInteractionType.search,
                 searchText,
-                category1,
+                preference.category,
+                preference.kind,
             )
         ) {
             db.recordInteraction(
@@ -852,7 +932,8 @@ fun seedDemoData(
                     user.id,
                     ListingInteractionType.search,
                     text = searchText,
-                    category = CategoryPath.parse(category1),
+                    category = preferredCategory,
+                    kind = preference.kind,
                 ),
             )
         }
@@ -996,11 +1077,17 @@ private fun seedConversations(
                             select max(created_at)
                             from messages
                             where conversation_id = ? and sender_id = ?
+                        ), seller_last_read_at = (
+                            select max(created_at)
+                            from messages
+                            where conversation_id = ? and sender_id = ?
                         )
                         where id = ?
                     """.trimIndent(),
                     conversationId,
                     buyer.id,
+                    conversationId,
+                    listing.sellerId,
                     conversationId,
                 )
             } else {
