@@ -1,4 +1,11 @@
-import { Fragment, useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   Avatar,
@@ -20,9 +27,6 @@ import {
   Typography,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import CircleIcon from '@mui/icons-material/Circle'
-import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
-import TaskAltIcon from '@mui/icons-material/TaskAlt'
 import ThumbUpIcon from '@mui/icons-material/ThumbUp'
 import ThumbDownIcon from '@mui/icons-material/ThumbDown'
 import {
@@ -415,7 +419,7 @@ export default function MessagesPage() {
           )}
           {sorted.map((c) => {
             const recipient = c.buyer.id === ME ? c.seller : c.buyer
-            const label = repLabel(other.id)
+            const label = repLabel(recipient.id)
 
             return (
               <ListItemButton
@@ -444,7 +448,7 @@ export default function MessagesPage() {
                         ? ` · ${when(c.lastMessage.createdAt)}: ${c.lastMessage.body}`
                         : ' · No messages'}
                     </span>
-                  } 
+                  }
                   slotProps={{
                     primary: {
                       noWrap: true,
@@ -554,15 +558,18 @@ export default function MessagesPage() {
                     )}
                   </Typography>
                 </Box>
-                  {(() => {
-                    const otherId = current.buyer.id === ME ? current.seller.id : current.buyer.id
-                    const label = repLabel(otherId)
-                    return label ? (
-                      <Typography variant="caption" color="text.secondary" noWrap>
-                        {label}
-                      </Typography>
-                    ) : null
-                  })()}
+                {(() => {
+                  const otherId =
+                    current.buyer.id === ME
+                      ? current.seller.id
+                      : current.buyer.id
+                  const label = repLabel(otherId)
+                  return label ? (
+                    <Typography variant="caption" color="text.secondary" noWrap>
+                      {label}
+                    </Typography>
+                  ) : null
+                })()}
               </Stack>
             </Stack>
             <Divider />
@@ -773,7 +780,8 @@ export default function MessagesPage() {
               <Stack spacing={1} sx={{ p: 1.5, alignItems: 'center' }}>
                 {myReview ? (
                   <Typography color="text.secondary" variant="body2">
-                    You {myReview.thumbsUp ? 'liked' : 'disliked'} this transaction.
+                    You {myReview.thumbsUp ? 'liked' : 'disliked'} this
+                    transaction.
                   </Typography>
                 ) : (
                   <>
@@ -781,30 +789,62 @@ export default function MessagesPage() {
                       This listing is sold. How was the transaction?
                     </Typography>
                     <Stack direction="row" spacing={1}>
-                      <Button variant="outlined" color="success" startIcon={<ThumbUpIcon />}
-                              disabled={reviewBusy} onClick={() => handleReview(true)}>Like</Button>
-                      <Button variant="outlined" color="error" startIcon={<ThumbDownIcon />}
-                              disabled={reviewBusy} onClick={() => handleReview(false)}>Dislike</Button>
+                      <Button
+                        variant="outlined"
+                        color="success"
+                        startIcon={<ThumbUpIcon />}
+                        disabled={reviewBusy}
+                        onClick={() => handleReview(true)}
+                      >
+                        Like
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        color="error"
+                        startIcon={<ThumbDownIcon />}
+                        disabled={reviewBusy}
+                        onClick={() => handleReview(false)}
+                      >
+                        Dislike
+                      </Button>
                     </Stack>
                   </>
                 )}
               </Stack>
             ) : (
-              <Stack component="form" direction="row" spacing={1} sx={{ p: 1.5 }}
-                     onSubmit={(e) => { e.preventDefault(); if (text) send(current.id) }}>
+              <Stack
+                component="form"
+                direction="row"
+                spacing={1}
+                sx={{ p: 1.5 }}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (text) send(current.id)
+                }}
+              >
                 <TextField
-                  size="small" fullWidth multiline minRows={1} maxRows={6}
+                  size="small"
+                  fullWidth
+                  multiline
+                  minRows={1}
+                  maxRows={6}
                   placeholder="Write a message"
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    if (
+                      e.key === 'Enter' &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
                       e.preventDefault()
                       ;(e.target as HTMLTextAreaElement).form?.requestSubmit()
                     }
                   }}
                 />
-                <Button type="submit" variant="contained">Send</Button>
+                <Button type="submit" variant="contained">
+                  Send
+                </Button>
               </Stack>
             )}
           </>
