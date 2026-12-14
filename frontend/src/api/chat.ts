@@ -4,7 +4,11 @@ import { createClient } from 'graphql-ws'
 const url = window.location.origin + '/graphql'
 
 // one socket for the whole app, it connects on the first subscribe
-export const socket = createClient({ url: url.replace(/^http/, 'ws') })
+export const socket = createClient({
+  url: url.replace(/^http/, 'ws'),
+  retryAttempts: Infinity,
+  shouldRetry: () => true,
+})
 
 export type Message = {
   id: string
@@ -34,12 +38,13 @@ export type Conversation = {
   listing: {
     id: string
     title: string
+    kind: string
     price: string | null
     imageUrls: string[]
     status: ListingStatus
   }
-  buyer: { id: string; displayName: string }
-  seller: { id: string; displayName: string }
+  buyer: { id: string; displayName: string; avatarUrl: string | null }
+  seller: { id: string; displayName: string; avatarUrl: string | null }
   lastMessage: Message | null
   otherLastReadAt: string | null
   unreadCount: number
@@ -48,7 +53,7 @@ export type Conversation = {
 
 const message = `id senderId conversationId body createdAt`
 const review = `conversationId reviewerId thumbsUp createdAt`
-const conversation = `id listing { id title price imageUrls status } buyer { id displayName } seller { id displayName } lastMessage { ${message} } otherLastReadAt unreadCount myReview { ${review} }`
+const conversation = `id listing { id title kind price imageUrls status } buyer { id displayName avatarUrl } seller { id displayName avatarUrl } lastMessage { ${message} } otherLastReadAt unreadCount myReview { ${review} }`
 
 export async function getConversations(userId: string) {
   const data = await request<{ conversations: Conversation[] }>(

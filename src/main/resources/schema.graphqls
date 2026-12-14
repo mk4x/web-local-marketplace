@@ -235,3 +235,4 @@ type Subscription {
   listingAdded: Listing!
   recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
 }
+

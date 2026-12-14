@@ -291,7 +291,6 @@ class RecommendationTest : DbTest() {
                 userId = viewer.id,
                 type = ListingInteractionType.search,
                 text = "bicycle",
-                category = CategoryPath(listOf("vehicles")),
             ),
         )
 
