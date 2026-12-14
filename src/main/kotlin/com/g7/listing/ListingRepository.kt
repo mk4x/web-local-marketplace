@@ -563,7 +563,7 @@ private fun SearchFilter.toRow() =
     mapOf(
         "lon" to lon,
         "lat" to lat,
-        "q" to text,
+        "q" to text?.takeIf { it.isNotBlank() },
         "category" to category?.toString(),
         "kind" to kind?.literal,
         "categories" to categories.map { it.toString() }.ifEmpty { null },

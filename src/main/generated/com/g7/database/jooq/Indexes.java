@@ -6,6 +6,7 @@ package com.g7.database.jooq;
 
 import com.g7.database.jooq.tables.Categories;
 import com.g7.database.jooq.tables.FlywaySchemaHistory;
+import com.g7.database.jooq.tables.ListingInteractions;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
 import com.g7.database.jooq.tables.Messages;
@@ -30,6 +31,8 @@ public class Indexes {
 
     public static final Index CATEGORIES_PATH_GIST_IDX = Internal.createIndex(DSL.name("categories_path_gist_idx"), Categories.CATEGORIES, new OrderField[] { Categories.CATEGORIES.PATH }, false);
     public static final Index FLYWAY_SCHEMA_HISTORY_S_IDX = Internal.createIndex(DSL.name("flyway_schema_history_s_idx"), FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY, new OrderField[] { FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY.SUCCESS }, false);
+    public static final Index LISTING_INTERACTIONS_LISTING_IDX = Internal.createIndex(DSL.name("listing_interactions_listing_idx"), ListingInteractions.LISTING_INTERACTIONS, new OrderField[] { ListingInteractions.LISTING_INTERACTIONS.LISTING_ID, ListingInteractions.LISTING_INTERACTIONS.CREATED_AT.desc() }, false);
+    public static final Index LISTING_INTERACTIONS_USER_CREATED_IDX = Internal.createIndex(DSL.name("listing_interactions_user_created_idx"), ListingInteractions.LISTING_INTERACTIONS, new OrderField[] { ListingInteractions.LISTING_INTERACTIONS.USER_ID, ListingInteractions.LISTING_INTERACTIONS.CREATED_AT.desc() }, false);
     public static final Index LISTINGS_CURRENT_ATTRIBUTES_IDX = Internal.createIndex(DSL.name("listings_current_attributes_idx"), ListingsCurrent.LISTINGS_CURRENT, new OrderField[] { ListingsCurrent.LISTINGS_CURRENT.ATTRIBUTES }, false);
     public static final Index LISTINGS_CURRENT_CATEGORY_IDX = Internal.createIndex(DSL.name("listings_current_category_idx"), ListingsCurrent.LISTINGS_CURRENT, new OrderField[] { ListingsCurrent.LISTINGS_CURRENT.CATEGORY }, false);
     public static final Index LISTINGS_CURRENT_GEO_IDX = Internal.createIndex(DSL.name("listings_current_geo_idx"), ListingsCurrent.LISTINGS_CURRENT, new OrderField[] { ListingsCurrent.LISTINGS_CURRENT.STATUS, ListingsCurrent.LISTINGS_CURRENT.LOCATION }, false);

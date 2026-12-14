@@ -1,13 +1,12 @@
 import {
-  type InfiniteData,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
+  type InfiniteData,
 } from '@tanstack/react-query'
 import {
   Alert,
   Box,
-  Button,
   FormControl,
   InputLabel,
   MenuItem,
@@ -28,8 +27,8 @@ import {
   getCategories,
   type Listing,
   matchesSearch,
+  recordListingInteraction,
   type NewListingEvent,
-  SEARCH_PAGE,
   searchListings,
   subscribeListings,
   toHit,
@@ -41,6 +40,7 @@ import type { CurrentUser } from '../api/auth'
 
 type Props = { search: string; user: CurrentUser | null }
 type FilterState = Parameters<typeof searchListings>[1]
+const LISTING_PAGE_SIZE = 50
 
 const typeOptions = [
   { value: 'sale', label: 'For sale' },
@@ -88,40 +88,85 @@ export default function BrowsePage({ search, user }: Props) {
     data: pages,
     isPending,
     error,
-    fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    fetchNextPage,
   } = useInfiniteQuery({
-    queryKey: ['listings', search, filters, location],
+    queryKey: ['listings', search, filters, location, user?.id ?? null],
     queryFn: ({ pageParam }) =>
-      searchListings(search, filters, location, pageParam),
+      searchListings(
+        search,
+        filters,
+        location,
+        pageParam,
+        LISTING_PAGE_SIZE,
+        !!user,
+      ),
     initialPageParam: 0,
-    getNextPageParam: (last, all) =>
-      last.length < SEARCH_PAGE ? undefined : all.flat().length,
+    getNextPageParam: (lastPage, _, lastPageParam) =>
+      lastPage.length < LISTING_PAGE_SIZE
+        ? undefined
+        : lastPageParam + LISTING_PAGE_SIZE,
+    staleTime: 5 * 60 * 1000,
   })
   const data = useMemo(() => {
     const seen = new Set<string>()
-    return pages?.pages.flat().filter((l) => {
-      if (seen.has(l.id)) return false
-      seen.add(l.id)
-      return true
-    })
+    return (
+      pages?.pages.flat().filter((listing) => {
+        if (seen.has(listing.id)) return false
+        seen.add(listing.id)
+        return true
+      }) ?? []
+    )
   }, [pages])
+  const loadMoreRef = useRef<HTMLDivElement>(null)
 
-  const bottomRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const bottom = bottomRef.current
-    if (!bottom || !hasNextPage || isFetchingNextPage) return
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) fetchNextPage()
-    })
-    observer.observe(bottom)
+    const target = loadMoreRef.current
+    if (!target || !hasNextPage) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !isFetchingNextPage) {
+          void fetchNextPage()
+        }
+      },
+      { rootMargin: '400px' },
+    )
+    observer.observe(target)
     return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage])
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: getCategories,
   })
+
+  useEffect(() => {
+    if (!user) return
+    void recordListingInteraction({
+      type: 'search',
+      ...(search ? { text: search } : {}),
+      ...(filters.categories[0] ? { category: filters.categories[0] } : {}),
+      ...(filters.kinds.length === 1 ? { kind: filters.kinds[0] } : {}),
+      ...(filters.minPrice ? { minPrice: filters.minPrice } : {}),
+      ...(filters.maxPrice ? { maxPrice: filters.maxPrice } : {}),
+    }).catch(console.error)
+  }, [filters, search, user])
+
+  const impressedIds = useRef(new Set<string>())
+  useEffect(() => {
+    impressedIds.current.clear()
+  }, [user?.id])
+  useEffect(() => {
+    if (!user) return
+    for (const listing of data) {
+      if (impressedIds.current.has(listing.id)) continue
+      impressedIds.current.add(listing.id)
+      void recordListingInteraction({
+        type: 'impression',
+        listingId: listing.id,
+      }).catch(console.error)
+    }
+  }, [data, user])
 
   const queryClient = useQueryClient()
   useEffect(() => {
@@ -134,21 +179,25 @@ export default function BrowsePage({ search, user }: Props) {
     function addToList(listing: NewListingEvent) {
       if (!matchesSearch(listing, search, filters)) return
 
-      const key = ['listings', search, filters, location]
-      const old = queryClient.getQueryData<InfiniteData<Listing[], number>>(key)
-      if (!old) return
-      if (old.pages.some((p) => p.some((l) => l.id === listing.id))) return
+      const key = ['listings', search, filters, location, user?.id ?? null]
+      const cached = queryClient.getQueryData<InfiniteData<Listing[]>>(key)
+      if (
+        !cached ||
+        cached.pages.some((page) => page.some((l) => l.id === listing.id))
+      )
+        return
 
-      const [first = [], ...rest] = old.pages
-      queryClient.setQueryData(key, {
-        ...old,
-        pages: [[toHit(listing, location), ...first], ...rest],
+      queryClient.setQueryData<InfiniteData<Listing[]>>(key, {
+        ...cached,
+        pages: cached.pages.map((page, index) =>
+          index === 0 ? [toHit(listing, location), ...page] : page,
+        ),
       })
     }
 
     const stopListening = subscribeListings(addToList)
     return stopListening // when the search changes or the page closes
-  }, [queryClient, search, filters, location])
+  }, [queryClient, search, filters, location, user?.id])
   const hasSale = filters.kinds.includes('sale')
   const hasWanted = filters.kinds.includes('wanted')
   const showPrice = filters.kinds.length === 0 || hasSale || hasWanted
@@ -335,7 +384,7 @@ export default function BrowsePage({ search, user }: Props) {
               ))}
             </Box>
           )}
-          {error && <Alert severity="error">{error.message}</Alert>}
+          {error && <Alert severity="error">Could not load listings.</Alert>}
           {data && data.length === 0 && (
             <Typography>No listings found.</Typography>
           )}
@@ -360,24 +409,30 @@ export default function BrowsePage({ search, user }: Props) {
               ))}
             </Box>
           )}
-          {hasNextPage && (
-            <Box ref={bottomRef} sx={{ textAlign: 'center', py: 2 }}>
-              <Button
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-              >
-                {isFetchingNextPage ? 'Loading...' : 'Load more'}
-              </Button>
-            </Box>
+          <Box ref={loadMoreRef} sx={{ height: 1 }} aria-hidden="true" />
+          {isFetchingNextPage && (
+            <Typography sx={{ mt: 2, textAlign: 'center' }}>
+              Loading more listings…
+            </Typography>
           )}
         </Box>
       </Stack>
-      <SpeedDial
-        ariaLabel="Create a listing"
-        icon={<SpeedDialIcon />}
-        onClick={() => setCreateOpen(true)}
-        sx={{ position: 'fixed', right: 24, bottom: 24 }}
-      />
+      {user && (
+        <SpeedDial
+          ariaLabel="Create a listing"
+          icon={
+            <SpeedDialIcon
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            />
+          }
+          onClick={() => setCreateOpen(true)}
+          sx={{ position: 'fixed', right: 24, bottom: 24 }}
+        />
+      )}
       <CreateListingPage
         user={user}
         open={createOpen}
