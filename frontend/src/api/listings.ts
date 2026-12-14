@@ -290,4 +290,3 @@ export function toHit(
     thumbnail: l.imageUrls[0] ?? null,
   }
 }
-

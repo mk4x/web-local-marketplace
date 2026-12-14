@@ -31,6 +31,7 @@ type FieldErrors = {
   title?: string
   price?: string
   city?: string
+  file?: string
 }
 
 export default function CreateListingPage({
@@ -57,7 +58,6 @@ export default function CreateListingPage({
   const [file, setFile] = useState<File | null>(null)
   const [selectedCategories, setSelectedCategories] = useState(['home'])
   const [preview, setPreview] = useState<string | null>(null)
-  const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [publishState, setPublishState] = useState<'idle' | 'sent'>('idle')
   const [showPublishProgress, setShowPublishProgress] = useState(false)
@@ -118,17 +118,18 @@ export default function CreateListingPage({
     )
 
   async function chooseFiles(incoming: File[]) {
-    setError('')
+    setFieldErrors((old) => ({ ...old, file: undefined }))
     if (incoming.length !== 1) {
-      setError(
-        'Listings support one image. Choose or drop a single JPEG or PNG.',
-      )
+      setFieldErrors((old) => ({
+        ...old,
+        file: 'Listings support one image. Choose or drop a single JPEG or PNG.',
+      }))
       return
     }
     const errors = await Promise.all(incoming.map(validateImageFile))
     const invalid = errors.find(Boolean)
     if (invalid) {
-      setError(invalid)
+      setFieldErrors((old) => ({ ...old, file: invalid }))
       return
     }
     setFile(incoming[0])
@@ -154,7 +155,6 @@ export default function CreateListingPage({
       return
     }
     event.preventDefault()
-    setError('')
     const nextErrors: FieldErrors = {}
     if (!form.title.trim()) nextErrors.title = 'Title is required.'
     if (form.kind === 'wanted' && !form.price.trim()) {
@@ -196,12 +196,11 @@ export default function CreateListingPage({
         setShowPublishProgress(false)
         setPublishState('idle')
         navigate(`/listings/${id}`)
-      } catch (e) {
+      } catch {
         requestInFlight = false
         if (!navigator.onLine) return
         cleanup()
         setPublishState('idle')
-        setError(e instanceof Error ? e.message : 'Could not create listing.')
       }
     }
 
@@ -342,7 +341,11 @@ export default function CreateListingPage({
                   }}
                   sx={{
                     border: '2px dashed',
-                    borderColor: isDragging ? 'primary.main' : 'divider',
+                    borderColor: fieldErrors.file
+                      ? 'error.main'
+                      : isDragging
+                        ? 'primary.main'
+                        : 'divider',
                     borderRadius: 2,
                     p: 4,
                     textAlign: 'center',
@@ -353,6 +356,11 @@ export default function CreateListingPage({
                   <Typography variant="body2" color="text.secondary">
                     JPEG or PNG - Up to 12 MB and 4096 x 4096 pixels
                   </Typography>
+                  {fieldErrors.file && (
+                    <Typography color="error" variant="body2">
+                      {fieldErrors.file}
+                    </Typography>
+                  )}
                   <Button component="label" variant="outlined" sx={{ mt: 2 }}>
                     Choose photo
                     <input
@@ -423,7 +431,6 @@ export default function CreateListingPage({
               </Stack>
             </CardContent>
           </Card>
-          {error && <Alert severity="error">{error}</Alert>}
           <Button
             type="submit"
             variant="contained"
@@ -436,7 +443,7 @@ export default function CreateListingPage({
             }
           >
             {showPublishProgress
-              ? 'Sending…'
+              ? 'Sending'
               : publishState === 'sent'
                 ? 'Sent'
                 : 'Publish listing'}
