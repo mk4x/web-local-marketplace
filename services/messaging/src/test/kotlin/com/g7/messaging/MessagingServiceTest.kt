@@ -3,6 +3,7 @@ package com.g7.messaging
 import com.g7.messaging.v1.GetConversationsRequest
 import com.g7.messaging.v1.GetMessagesRequest
 import com.g7.messaging.v1.MarkReadRequest
+import com.g7.messaging.v1.Message
 import com.g7.messaging.v1.SendMessageRequest
 import com.g7.messaging.v1.StartConversationRequest
 import com.zaxxer.hikari.HikariConfig
@@ -38,7 +39,9 @@ class MessagingServiceTest {
         call {
             database.connection { connection ->
                 connection.createStatement().use { statement ->
-                    statement.execute("truncate messages, conversations cascade")
+                    statement.execute(
+                        "truncate messages, conversations cascade",
+                    )
                 }
             }
         }
@@ -138,7 +141,10 @@ class MessagingServiceTest {
                         .build(),
                 )
             }.messagesList
-        assertEquals(listOf(conversation.lastMessage.id, first.id), older.map { it.id })
+        assertEquals(
+            listOf(conversation.lastMessage.id, first.id),
+            older.map { it.id },
+        )
     }
 
     @Test
@@ -210,7 +216,7 @@ class MessagingServiceTest {
     private fun send(
         conversationId: String,
         body: String,
-    ) =
+    ): Message =
         call {
             service.sendMessage(
                 SendMessageRequest

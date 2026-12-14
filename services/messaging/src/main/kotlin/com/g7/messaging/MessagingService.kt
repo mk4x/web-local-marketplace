@@ -71,8 +71,12 @@ internal class MessagingService(
             connection
                 .prepareStatement(
                     """
-                insert into conversations (listing_id, buyer_id, seller_id)
-                values (?, ?, ?) on conflict (listing_id, buyer_id) do nothing
+                        INSERT INTO conversations (
+                            listing_id,
+                            buyer_id,
+                            seller_id
+                        ) VALUES (?, ?, ?)
+                        ON CONFLICT (listing_id, buyer_id) DO NOTHING
                     """.trimIndent(),
                 ).use { statement ->
                     statement.setObject(1, listingId)
@@ -112,9 +116,10 @@ internal class MessagingService(
             connection
                 .prepareStatement(
                     """
-            select id from conversations
-            where buyer_id = ? or seller_id = ?
-            order by created_at desc, id desc
+                        SELECT id
+                        FROM conversations
+                        WHERE buyer_id = ? OR seller_id = ?
+                        ORDER BY created_at DESC, id DESC
                     """.trimIndent(),
                 ).use { statement ->
                     statement.setObject(1, userId)
@@ -164,10 +169,18 @@ internal class MessagingService(
                 if (cursor == null) {
                     connection
                         .prepareStatement(
-                            "select id, conversation_id, sender_id, " +
-                                "body, created_at from messages " +
-                                "where conversation_id = ? " +
-                                "order by created_at desc, id desc limit ?",
+                            """
+                                SELECT
+                                    id,
+                                    conversation_id,
+                                    sender_id,
+                                    body,
+                                    created_at
+                                FROM messages
+                                WHERE conversation_id = ?
+                                ORDER BY created_at DESC, id DESC
+                                LIMIT ?
+                            """.trimIndent(),
                         ).use { statement ->
                             statement.setObject(1, conversationId)
                             statement.setInt(2, limit)
@@ -184,11 +197,19 @@ internal class MessagingService(
                 } else {
                     connection
                         .prepareStatement(
-                            "select id, conversation_id, sender_id, " +
-                                "body, created_at from messages " +
-                                "where conversation_id = ? " +
-                                "and (created_at, id) < (?, ?) " +
-                                "order by created_at desc, id desc limit ?",
+                            """
+                                SELECT
+                                    id,
+                                    conversation_id,
+                                    sender_id,
+                                    body,
+                                    created_at
+                                FROM messages
+                                WHERE conversation_id = ?
+                                    AND (created_at, id) < (?, ?)
+                                ORDER BY created_at DESC, id DESC
+                                LIMIT ?
+                            """.trimIndent(),
                         ).use { statement ->
                             statement.setObject(1, conversationId)
                             statement.setObject(2, cursor.createdAt)
@@ -226,7 +247,11 @@ internal class MessagingService(
                 }
             connection
                 .prepareStatement(
-                    "update conversations set $column = now() where id = ?",
+                    """
+                        UPDATE conversations
+                        SET $column = now()
+                        WHERE id = ?
+                    """.trimIndent(),
                 ).use { statement ->
                     statement.setObject(1, conversationId)
                     statement.executeUpdate()
@@ -238,7 +263,6 @@ internal class MessagingService(
 internal class MessagingDatabase(
     private val dataSource: HikariDataSource,
 ) : AutoCloseable {
-
     fun migrate() {
         Flyway
             .configure()
@@ -298,7 +322,11 @@ private fun conversationIdFor(
 ): UUID =
     connection
         .prepareStatement(
-            "select id from conversations where listing_id = ? and buyer_id = ?",
+            """
+                SELECT id
+                FROM conversations
+                WHERE listing_id = ? AND buyer_id = ?
+            """.trimIndent(),
         ).use { statement ->
             statement.setObject(1, listingId)
             statement.setObject(2, buyerId)
@@ -319,7 +347,15 @@ private fun conversationRow(
 ): ConversationRow =
     connection
         .prepareStatement(
-            "select id, listing_id, buyer_id, seller_id from conversations where id = ?",
+            """
+                SELECT
+                    id,
+                    listing_id,
+                    buyer_id,
+                    seller_id
+                FROM conversations
+                WHERE id = ?
+            """.trimIndent(),
         ).use { statement ->
             statement.setObject(1, id)
             statement.executeQuery().use { result ->
@@ -374,8 +410,13 @@ private fun conversationForUser(
     val reads =
         connection
             .prepareStatement(
-                "select $otherReadColumn as other_read_at, " +
-                    "$ownReadColumn as own_read_at from conversations where id = ?",
+                """
+                    SELECT
+                        $otherReadColumn AS other_read_at,
+                        $ownReadColumn AS own_read_at
+                    FROM conversations
+                    WHERE id = ?
+                """.trimIndent(),
             ).use { statement ->
                 statement.setObject(1, id)
                 statement.executeQuery().use { result ->
@@ -393,9 +434,18 @@ private fun conversationForUser(
     val lastMessage =
         connection
             .prepareStatement(
-                "select id, conversation_id, sender_id, body, created_at " +
-                    "from messages where conversation_id = ? " +
-                    "order by created_at desc, id desc limit 1",
+                """
+                    SELECT
+                        id,
+                        conversation_id,
+                        sender_id,
+                        body,
+                        created_at
+                    FROM messages
+                    WHERE conversation_id = ?
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT 1
+                """.trimIndent(),
             ).use { statement ->
                 statement.setObject(1, id)
                 statement.executeQuery().use { result ->
@@ -406,7 +456,12 @@ private fun conversationForUser(
         if (reads.second == null) {
             connection
                 .prepareStatement(
-                    "select count(*) from messages where conversation_id = ? and sender_id <> ?",
+                    """
+                        SELECT count(*)
+                        FROM messages
+                        WHERE conversation_id = ?
+                            AND sender_id <> ?
+                    """.trimIndent(),
                 ).use { statement ->
                     statement.setObject(1, id)
                     statement.setObject(2, userId)
@@ -418,9 +473,13 @@ private fun conversationForUser(
         } else {
             connection
                 .prepareStatement(
-                    "select count(*) from messages " +
-                        "where conversation_id = ? and sender_id <> ? " +
-                        "and created_at > ?",
+                    """
+                        SELECT count(*)
+                        FROM messages
+                        WHERE conversation_id = ?
+                            AND sender_id <> ?
+                            AND created_at > ?
+                    """.trimIndent(),
                 ).use { statement ->
                     statement.setObject(1, id)
                     statement.setObject(2, userId)
@@ -471,7 +530,14 @@ private fun insertMessage(
 ): Message =
     connection
         .prepareStatement(
-            "insert into messages (conversation_id, sender_id, body) values (?, ?, ?) returning id, created_at",
+            """
+                INSERT INTO messages (
+                    conversation_id,
+                    sender_id,
+                    body
+                ) VALUES (?, ?, ?)
+                RETURNING id, created_at
+            """.trimIndent(),
         ).use { statement ->
             statement.setObject(1, conversationId)
             statement.setObject(2, senderId)
@@ -506,7 +572,11 @@ private fun messageCursor(
 ): MessageCursor =
     connection
         .prepareStatement(
-            "select id, created_at from messages where id = ? and conversation_id = ?",
+            """
+                SELECT id, created_at
+                FROM messages
+                WHERE id = ? AND conversation_id = ?
+            """.trimIndent(),
         ).use {
             it.setObject(1, id)
             it.setObject(2, conversationId)
