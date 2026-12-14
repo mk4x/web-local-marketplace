@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Box,
@@ -25,8 +25,6 @@ import EditListingPage from './EditListingPage'
 
 export default function ListingPage() {
   const { id } = useParams()
-  const location = useLocation()
-  const browseUrl = location.search ? `/${location.search}` : '/'
   const qc = useQueryClient()
   const { data, isPending, error } = useQuery({
     queryKey: ['listing', id],

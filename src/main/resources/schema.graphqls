@@ -189,13 +189,11 @@ input ListingInteractionInput {
 type Query {
   user(id: ID!): User
   listing(id: ID!): Listing
-  searchListings(filter: SearchFilterInput!): [ListingHit!]!
   myListings(limit: Int, offset: Int): [Listing!]!
   searchListings(
     filter: SearchFilterInput!
     personalized: Boolean = false
   ): [ListingHit!]!
-  myListings(limit: Int, offset: Int): [Listing!]!
   recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
 
   listingHistory(id: ID!): [ListingRevision!]!
