@@ -10,7 +10,7 @@ FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 RUN addgroup -S app && adduser -S -G app -H appuser
 RUN mkdir -p /app/images && chown appuser:app /app/images
-COPY --from=builder /app/build/libs/*-all.jar app.jar
+COPY --from=builder /app/services/images/build/libs/*-all.jar app.jar
 USER appuser
 EXPOSE 8081
 ENTRYPOINT ["java", "-jar", "app.jar"]
