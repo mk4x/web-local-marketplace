@@ -5,6 +5,7 @@ package com.g7.database.jooq;
 
 
 import com.g7.database.jooq.tables.Categories;
+import com.g7.database.jooq.tables.ConversationReviews;
 import com.g7.database.jooq.tables.Conversations;
 import com.g7.database.jooq.tables.FlywaySchemaHistory;
 import com.g7.database.jooq.tables.ListingInteractions;
@@ -18,6 +19,7 @@ import com.g7.database.jooq.tables.UserCredentials;
 import com.g7.database.jooq.tables.UserVersions;
 import com.g7.database.jooq.tables.Users;
 import com.g7.database.jooq.tables.records.CategoriesRecord;
+import com.g7.database.jooq.tables.records.ConversationReviewsRecord;
 import com.g7.database.jooq.tables.records.ConversationsRecord;
 import com.g7.database.jooq.tables.records.FlywaySchemaHistoryRecord;
 import com.g7.database.jooq.tables.records.ListingInteractionsRecord;
@@ -51,6 +53,7 @@ public class Keys {
     // -------------------------------------------------------------------------
 
     public static final UniqueKey<CategoriesRecord> CATEGORIES_PKEY = Internal.createUniqueKey(Categories.CATEGORIES, DSL.name("categories_pkey"), new TableField[] { Categories.CATEGORIES.PATH }, true);
+    public static final UniqueKey<ConversationReviewsRecord> CONVERSATION_REVIEWS_PKEY = Internal.createUniqueKey(ConversationReviews.CONVERSATION_REVIEWS, DSL.name("conversation_reviews_pkey"), new TableField[] { ConversationReviews.CONVERSATION_REVIEWS.CONVERSATION_ID, ConversationReviews.CONVERSATION_REVIEWS.REVIEWER_ID }, true);
     public static final UniqueKey<ConversationsRecord> CONVERSATIONS_LISTING_ID_BUYER_ID_KEY = Internal.createUniqueKey(Conversations.CONVERSATIONS, DSL.name("conversations_listing_id_buyer_id_key"), new TableField[] { Conversations.CONVERSATIONS.LISTING_ID, Conversations.CONVERSATIONS.BUYER_ID }, true);
     public static final UniqueKey<ConversationsRecord> CONVERSATIONS_PKEY = Internal.createUniqueKey(Conversations.CONVERSATIONS, DSL.name("conversations_pkey"), new TableField[] { Conversations.CONVERSATIONS.ID }, true);
     public static final UniqueKey<FlywaySchemaHistoryRecord> FLYWAY_SCHEMA_HISTORY_PK = Internal.createUniqueKey(FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY, DSL.name("flyway_schema_history_pk"), new TableField[] { FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY.INSTALLED_RANK }, true);
@@ -75,6 +78,8 @@ public class Keys {
     // -------------------------------------------------------------------------
 
     public static final ForeignKey<CategoriesRecord, CategoriesRecord> CATEGORIES__CATEGORIES_PARENT_FKEY = Internal.createForeignKey(Categories.CATEGORIES, DSL.name("categories_parent_fkey"), new TableField[] { Categories.CATEGORIES.PARENT }, Keys.CATEGORIES_PKEY, new TableField[] { Categories.CATEGORIES.PATH }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ConversationReviewsRecord, ConversationsRecord> CONVERSATION_REVIEWS__CONVERSATION_REVIEWS_CONVERSATION_ID_FKEY = Internal.createForeignKey(ConversationReviews.CONVERSATION_REVIEWS, DSL.name("conversation_reviews_conversation_id_fkey"), new TableField[] { ConversationReviews.CONVERSATION_REVIEWS.CONVERSATION_ID }, Keys.CONVERSATIONS_PKEY, new TableField[] { Conversations.CONVERSATIONS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ConversationReviewsRecord, UsersRecord> CONVERSATION_REVIEWS__CONVERSATION_REVIEWS_REVIEWER_ID_FKEY = Internal.createForeignKey(ConversationReviews.CONVERSATION_REVIEWS, DSL.name("conversation_reviews_reviewer_id_fkey"), new TableField[] { ConversationReviews.CONVERSATION_REVIEWS.REVIEWER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ConversationsRecord, UsersRecord> CONVERSATIONS__CONVERSATIONS_BUYER_ID_FKEY = Internal.createForeignKey(Conversations.CONVERSATIONS, DSL.name("conversations_buyer_id_fkey"), new TableField[] { Conversations.CONVERSATIONS.BUYER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ConversationsRecord, ListingsRecord> CONVERSATIONS__CONVERSATIONS_LISTING_ID_FKEY = Internal.createForeignKey(Conversations.CONVERSATIONS, DSL.name("conversations_listing_id_fkey"), new TableField[] { Conversations.CONVERSATIONS.LISTING_ID }, Keys.LISTINGS_PKEY, new TableField[] { Listings.LISTINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ConversationsRecord, UsersRecord> CONVERSATIONS__CONVERSATIONS_SELLER_ID_FKEY = Internal.createForeignKey(Conversations.CONVERSATIONS, DSL.name("conversations_seller_id_fkey"), new TableField[] { Conversations.CONVERSATIONS.SELLER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);

@@ -5,6 +5,7 @@ package com.g7.database.jooq;
 
 
 import com.g7.database.jooq.tables.Categories;
+import com.g7.database.jooq.tables.ConversationReviews;
 import com.g7.database.jooq.tables.Conversations;
 import com.g7.database.jooq.tables.CurrentListings;
 import com.g7.database.jooq.tables.CurrentUsers;
@@ -58,6 +59,11 @@ public class Tables {
      * The table <code>public.categories</code>.
      */
     public static final Categories CATEGORIES = Categories.CATEGORIES;
+
+    /**
+     * The table <code>public.conversation_reviews</code>.
+     */
+    public static final ConversationReviews CONVERSATION_REVIEWS = ConversationReviews.CONVERSATION_REVIEWS;
 
     /**
      * The table <code>public.conversations</code>.
