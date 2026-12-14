@@ -135,7 +135,7 @@ fun Application.graphQl(
                     ?: return@post call.respond(HttpStatusCode.BadRequest)
             val result =
                 withContext(Dispatchers.IO) {
-                    engine.execute(request.toInput(db, call.appPrincipal))
+                    engine.execute(request.toInput(db, call.appPrincipal(db)))
                 }
             call.respondText(
                 mapper.writeValueAsString(result.toSpecification()),
