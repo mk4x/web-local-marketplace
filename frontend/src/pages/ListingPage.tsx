@@ -16,7 +16,11 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { getListing, recordListingInteraction } from '../api/listings'
+import {
+  editListing,
+  getListing,
+  recordListingInteraction,
+} from '../api/listings'
 import { useEffect, useRef, useState } from 'react'
 import { getConversations, startConversation } from '../api/chat'
 import { getCurrentUser } from '../api/auth'
@@ -32,6 +36,7 @@ export default function ListingPage() {
   })
   const [text, setText] = useState('')
   const [editing, setEditing] = useState(false)
+  const [soldBusy, setSoldBusy] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
   const navigationState = location.state as {
@@ -67,6 +72,27 @@ export default function ListingPage() {
     enabled: !!ME,
   })
   const chat = convs?.find((c) => c.listing.id === id)
+
+  async function markSold() {
+    if (!data || !ME || soldBusy) return
+    setSoldBusy(true)
+    try {
+      await editListing({
+        listingId: data.id,
+        sellerId: ME,
+        expectedVersion: data.version,
+        reason: 'Marked as sold',
+        status: 'sold',
+      })
+      await qc.invalidateQueries({ queryKey: ['listing', id] })
+      await qc.invalidateQueries({ queryKey: ['conversations', ME] })
+      await qc.invalidateQueries({ queryKey: ['my-listings'] })
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setSoldBusy(false)
+    }
+  }
 
   if (isPending) {
     return (
@@ -132,12 +158,24 @@ export default function ListingPage() {
             <Stack
               direction="row"
               spacing={1}
-              sx={{ flexWrap: 'wrap', gap: 1 }}
+              sx={{ flexWrap: 'wrap', gap: 1, alignItems: 'center' }}
             >
               {ME && data.sellerId === ME && (
-                <Button variant="outlined" onClick={() => setEditing(true)}>
-                  Edit listing
-                </Button>
+                <>
+                  <Button variant="outlined" onClick={() => setEditing(true)}>
+                    Edit listing
+                  </Button>
+                  {data.status === 'active' && (
+                    <Button
+                      variant="contained"
+                      color="success"
+                      disabled={soldBusy}
+                      onClick={markSold}
+                    >
+                      {soldBusy ? 'Marking...' : 'Mark as sold'}
+                    </Button>
+                  )}
+                </>
               )}
               <Chip label={data.kind} color="primary" />
               <Chip label={data.status} variant="outlined" />
@@ -186,7 +224,7 @@ export default function ListingPage() {
                   e.preventDefault()
                   if (!text) return
                   // go straight to the new chat
-                  const chatId = await startConversation(data.id, ME, text)
+                  const chatId = await startConversation(data.id, text)
                   navigate(`/messages/${chatId}`)
                 }}
               >

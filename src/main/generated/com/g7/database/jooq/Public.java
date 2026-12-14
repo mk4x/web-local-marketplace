@@ -5,6 +5,7 @@ package com.g7.database.jooq;
 
 
 import com.g7.database.jooq.tables.Categories;
+import com.g7.database.jooq.tables.ConversationReviews;
 import com.g7.database.jooq.tables.Conversations;
 import com.g7.database.jooq.tables.CurrentListings;
 import com.g7.database.jooq.tables.CurrentUsers;
@@ -79,6 +80,11 @@ public class Public extends SchemaImpl {
      * The table <code>public.categories</code>.
      */
     public final Categories CATEGORIES = Categories.CATEGORIES;
+
+    /**
+     * The table <code>public.conversation_reviews</code>.
+     */
+    public final ConversationReviews CONVERSATION_REVIEWS = ConversationReviews.CONVERSATION_REVIEWS;
 
     /**
      * The table <code>public.conversations</code>.
@@ -833,6 +839,7 @@ public class Public extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             Categories.CATEGORIES,
+            ConversationReviews.CONVERSATION_REVIEWS,
             Conversations.CONVERSATIONS,
             CurrentListings.CURRENT_LISTINGS,
             CurrentUsers.CURRENT_USERS,

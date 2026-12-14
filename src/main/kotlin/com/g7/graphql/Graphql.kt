@@ -18,8 +18,13 @@ import com.g7.chat.conversationFor
 import com.g7.chat.conversationsFor
 import com.g7.chat.markRead
 import com.g7.chat.messagesIn
+import com.g7.chat.reputationFor
+import com.g7.chat.requireOpenListing
+import com.g7.chat.requireOpenListingForListing
+import com.g7.chat.reviewFor
 import com.g7.chat.sendMessage
 import com.g7.chat.startConversation
+import com.g7.chat.submitReview
 import com.g7.chat.unreadCount
 import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
@@ -253,6 +258,8 @@ private fun queries(
         ) { env -> db.conversationsFor(env.principal().userId) }
         .dataFetcher("conversation") { env ->
             db.conversationFor(env.id(), env.principal().userId)
+        }.dataFetcher("reputation") { env ->
+            db.reputationFor(env.uuid("userId"))
         }.dataFetcher("myListings") { env ->
             db.listingsBySeller(
                 SellerListingsFilter(
@@ -263,6 +270,7 @@ private fun queries(
             )
         }
 
+@Suppress("LongMethod")
 private fun mutations(
     db: DSLContext,
     bus: MessageBus,
@@ -294,9 +302,11 @@ private fun mutations(
             require(input.sellerId == principal.userId) { "Forbidden" }
             db.editListing(input)
         }.dataFetcher("startConversation") { env ->
+            val listingId = env.uuid("listingId")
+            db.requireOpenListingForListing(listingId)
             val id =
                 db.startConversation(
-                    env.uuid("listingId"),
+                    listingId,
                     env.principal().userId,
                     env.string("body"),
                 )
@@ -306,6 +316,7 @@ private fun mutations(
             val userId = env.principal().userId
             val conv = db.conversationFor(env.uuid("conversationId"), userId)
             requireNotNull(conv) { "Forbidden" }
+            db.requireOpenListing(conv.id)
             db
                 .sendMessage(conv.id, userId, env.string("body"))
                 .also { bus.publish(it) }
@@ -314,6 +325,12 @@ private fun mutations(
             val conv = db.conversationFor(env.uuid("conversationId"), userId)
             requireNotNull(conv) { "Forbidden" }
             db.markRead(conv, userId).also { bus.publishRead(it) }
+        }.dataFetcher("submitReview") { env ->
+            db.submitReview(
+                env.uuid("conversationId"),
+                env.principal().userId,
+                env.getArgument("thumbsUp")!!,
+            )
         }.dataFetcher("recordListingInteraction") { env ->
             db.recordInteraction(
                 env
@@ -396,6 +413,8 @@ private fun nestedConversation(
             }
         }.dataFetcher("unreadCount") { env ->
             db.unreadCount(env.source(), env.principal().userId)
+        }.dataFetcher("myReview") { env ->
+            db.reviewFor(env.source().id, env.principal().userId)
         }
 
 private fun nestedListing(

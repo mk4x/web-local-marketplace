@@ -164,6 +164,7 @@ type Conversation {
   # when the other person last opened the conv, for "Seen"
   otherLastReadAt: String
   unreadCount: Int!
+  myReview: Review
 }
 
 type Message {
@@ -172,6 +173,20 @@ type Message {
   conversationId: ID!
   body: String!
   createdAt: String!
+}
+
+type Review {
+    conversationId: ID!
+    reviewerId: ID!
+    thumbsUp: Boolean!
+    createdAt: String!
+}
+
+type Reputation {
+  up: Int!
+  down: Int!
+  total: Int!
+  percent: Int
 }
 
 enum InteractionType { view impression search }
@@ -200,16 +215,18 @@ type Query {
   categories: [Category!]!
   conversations(userId: ID!): [Conversation!]!
   conversation(id: ID!): Conversation
+  reputation(userId: ID!): Reputation!
 }
 
 type Mutation {
   editProfile(input: ProfileEditInput!): User!
   createListing(input: NewListingInput!): Listing!
   editListing(input: ListingEditInput!): Listing
-  startConversation(listingId: ID!, buyerId: ID!, body: String!): Conversation!
+  startConversation(listingId: ID!, body: String!): Conversation!
   sendMessage(conversationId: ID!, senderId: ID!, body: String!): Message!
   markRead(conversationId: ID!): Conversation!
   recordListingInteraction(input: ListingInteractionInput!): Boolean!
+  submitReview(conversationId: ID!, thumbsUp: Boolean!): Review!
 }
 
 type Subscription {

@@ -1,4 +1,11 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   Avatar,
@@ -20,18 +27,23 @@ import {
   Typography,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import ThumbUpIcon from '@mui/icons-material/ThumbUp'
+import ThumbDownIcon from '@mui/icons-material/ThumbDown'
 import {
   type Conversation,
   getConversations,
   getMessages,
+  getReputation,
   markRead,
   MESSAGE_PAGE,
   type Message,
+  type Reputation,
   sendMessage,
   subscribeMessages,
   subscribeReads,
+  submitReview,
 } from '../api/chat'
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCurrentUser } from '../api/auth'
 
 type PendingMessage = Message & {
@@ -42,12 +54,14 @@ type PendingMessage = Message & {
 export default function MessagesPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [loadingConversations, setLoadingConversations] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   const [loadingMessages, setLoadingMessages] = useState(false)
   const [pendingMessages, setPendingMessages] = useState<PendingMessage[]>([])
   const [text, setText] = useState('')
+  const [reviewBusy, setReviewBusy] = useState(false)
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(
     null,
   )
@@ -103,6 +117,40 @@ export default function MessagesPage() {
       window.removeEventListener('online', loadConversations)
     }
   }, [ME])
+
+  const otherIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          conversations.map((c) =>
+            c.buyer.id === ME ? c.seller.id : c.buyer.id,
+          ),
+        ),
+      ),
+    [conversations, ME],
+  )
+
+  const repQueries = useQueries({
+    queries: otherIds.map((uid) => ({
+      queryKey: ['reputation', uid],
+      queryFn: () => getReputation(uid),
+      enabled: !!uid,
+    })),
+  })
+
+  const repByUser = useMemo(() => {
+    const m = new Map<string, Reputation>()
+    repQueries.forEach((q, i) => {
+      if (q.data) m.set(otherIds[i], q.data)
+    })
+    return m
+  }, [repQueries, otherIds])
+
+  function repLabel(uid: string) {
+    const r = repByUser.get(uid)
+    if (!r || r.total === 0 || r.percent === null) return null
+    return `${r.percent}% 👍 (${r.total} review${r.total === 1 ? '' : 's'})`
+  }
 
   const [hasOlder, setHasOlder] = useState(false)
 
@@ -198,6 +246,7 @@ export default function MessagesPage() {
     return subscribeMessages(ME, (m) => {
       getConversations(ME).then(setConversations)
       if (m.conversationId !== id) return
+      if (current?.listing.status === 'sold') return
       // Outgoing messages are added by send() when the mutation resolves.
       // Ignoring their subscription event prevents the pending bubble and
       // the delivered message from being rendered at the same time.
@@ -205,7 +254,7 @@ export default function MessagesPage() {
       setMessages((old) => (old.some((o) => o.id === m.id) ? old : [...old, m]))
       markRead(id)
     })
-  }, [id, ME])
+  }, [id, ME, current?.listing.status])
 
   useEffect(() => {
     if (!ME) return
@@ -262,6 +311,7 @@ export default function MessagesPage() {
   }
 
   function send(conversationId: string) {
+    if (current?.listing.status === 'sold') return
     const temp: PendingMessage = {
       id: `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       senderId: ME,
@@ -311,9 +361,27 @@ export default function MessagesPage() {
     attemptDelivery()
   }
 
+  async function handleReview(thumbsUp: boolean) {
+    if (!current || reviewBusy) return
+    setReviewBusy(true)
+    try {
+      await submitReview(current.id, thumbsUp)
+      const updated = await getConversations(ME)
+      setConversations(updated)
+      const otherId =
+        current.buyer.id === ME ? current.seller.id : current.buyer.id
+      await qc.invalidateQueries({ queryKey: ['reputation', otherId] })
+    } finally {
+      setReviewBusy(false)
+    }
+  }
+
   if (!user) {
     return <Typography>Log in to see your messages</Typography>
   }
+
+  const isDone = current?.listing.status === 'sold'
+  const myReview = current?.myReview ?? null
 
   return (
     <Paper sx={{ display: 'flex', height: 'calc(100vh - 140px)' }}>
@@ -351,6 +419,7 @@ export default function MessagesPage() {
           )}
           {sorted.map((c) => {
             const recipient = c.buyer.id === ME ? c.seller : c.buyer
+            const label = repLabel(recipient.id)
 
             return (
               <ListItemButton
@@ -361,14 +430,25 @@ export default function MessagesPage() {
               >
                 <ListItemAvatar>
                   <Avatar
-                    src={avatarUrl(recipient.avatarUrl)}
-                    alt={recipient.displayName}
-                    sx={{ width: 48, height: 48 }}
+                    variant="rounded"
+                    src={
+                      c.listing.imageUrls?.[0] &&
+                      '/images/' + c.listing.imageUrls[0]
+                    }
+                    alt={c.listing.title}
                   />
                 </ListItemAvatar>
                 <ListItemText
                   primary={c.listing.title}
-                  secondary={`${recipient.displayName} · ${c.lastMessage ? when(c.lastMessage.createdAt) : 'No messages'}`}
+                  secondary={
+                    <span>
+                      {recipient.displayName}
+                      {label ? ` · ${label}` : ''}
+                      {c.lastMessage
+                        ? ` · ${when(c.lastMessage.createdAt)}: ${c.lastMessage.body}`
+                        : ' · No messages'}
+                    </span>
+                  }
                   slotProps={{
                     primary: {
                       noWrap: true,
@@ -478,6 +558,18 @@ export default function MessagesPage() {
                     )}
                   </Typography>
                 </Box>
+                {(() => {
+                  const otherId =
+                    current.buyer.id === ME
+                      ? current.seller.id
+                      : current.buyer.id
+                  const label = repLabel(otherId)
+                  return label ? (
+                    <Typography variant="caption" color="text.secondary" noWrap>
+                      {label}
+                    </Typography>
+                  ) : null
+                })()}
               </Stack>
             </Stack>
             <Divider />
@@ -684,41 +776,77 @@ export default function MessagesPage() {
                 })}
             </Stack>
             <Divider />
-            <Stack
-              component="form"
-              direction="row"
-              spacing={1}
-              sx={{ p: 1.5 }}
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (text) send(current.id)
-              }}
-            >
-              <TextField
-                size="small"
-                fullWidth
-                multiline
-                minRows={1}
-                maxRows={6}
-                placeholder="Write a message"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === 'Enter' &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault()
-                    const target = e.target as HTMLTextAreaElement
-                    target.form?.requestSubmit()
-                  }
+            {isDone ? (
+              <Stack spacing={1} sx={{ p: 1.5, alignItems: 'center' }}>
+                {myReview ? (
+                  <Typography color="text.secondary" variant="body2">
+                    You {myReview.thumbsUp ? 'liked' : 'disliked'} this
+                    transaction.
+                  </Typography>
+                ) : (
+                  <>
+                    <Typography variant="body2" color="text.secondary">
+                      This listing is sold. How was the transaction?
+                    </Typography>
+                    <Stack direction="row" spacing={1}>
+                      <Button
+                        variant="outlined"
+                        color="success"
+                        startIcon={<ThumbUpIcon />}
+                        disabled={reviewBusy}
+                        onClick={() => handleReview(true)}
+                      >
+                        Like
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        color="error"
+                        startIcon={<ThumbDownIcon />}
+                        disabled={reviewBusy}
+                        onClick={() => handleReview(false)}
+                      >
+                        Dislike
+                      </Button>
+                    </Stack>
+                  </>
+                )}
+              </Stack>
+            ) : (
+              <Stack
+                component="form"
+                direction="row"
+                spacing={1}
+                sx={{ p: 1.5 }}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (text) send(current.id)
                 }}
-              />
-              <Button type="submit" variant="contained">
-                Send
-              </Button>
-            </Stack>
+              >
+                <TextField
+                  size="small"
+                  fullWidth
+                  multiline
+                  minRows={1}
+                  maxRows={6}
+                  placeholder="Write a message"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'Enter' &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault()
+                      ;(e.target as HTMLTextAreaElement).form?.requestSubmit()
+                    }
+                  }}
+                />
+                <Button type="submit" variant="contained">
+                  Send
+                </Button>
+              </Stack>
+            )}
           </>
         )}
       </Box>
