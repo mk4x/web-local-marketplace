@@ -8,6 +8,7 @@ buildscript {
 }
 
 plugins {
+    id("com.google.protobuf") version "0.10.1" apply false
     kotlin("jvm") version "2.5.0"
     kotlin("plugin.serialization") version "2.5.0"
     id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
@@ -30,6 +31,10 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":services:contracts"))
+    implementation(project(":services:images"))
+    implementation("io.grpc:grpc-netty-shaded:1.86.0")
+    implementation("io.grpc:grpc-kotlin-stub:1.5.0")
     implementation("io.ktor:ktor-server-core")
     implementation("io.ktor:ktor-server-netty")
     implementation("io.ktor:ktor-server-websockets")
@@ -37,8 +42,8 @@ dependencies {
     implementation("io.ktor:ktor-server-content-negotiation")
     implementation("io.ktor:ktor-serialization-jackson")
     implementation("ch.qos.logback:logback-classic:1.6.8")
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.0")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.1")
     implementation("com.graphql-java:graphql-java:26.2")
     implementation("io.ktor:ktor-server-auth")
     implementation("io.ktor:ktor-server-sessions")
@@ -47,8 +52,8 @@ dependencies {
     implementation("io.ktor:ktor-serialization-jackson")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("ch.qos.logback:logback-classic:1.6.8")
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.0")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.1")
     implementation("com.graphql-java:graphql-java:26.2")
 
     // Database and migrations
@@ -167,7 +172,7 @@ tasks.named("jooqCodegen") {
 ktlint {
     filter {
         exclude("**/generated/**")
-        exclude("**/demo/*")
+        exclude("**/demo/**")
     }
 }
 

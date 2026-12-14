@@ -6,3 +6,5 @@ plugins {
 rootProject.name = "ktor-sample"
 
 include("services:images")
+include("services:contracts")
+include("services:accounts")

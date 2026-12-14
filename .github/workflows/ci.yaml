@@ -27,7 +27,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Run ktlint
-        run: ./gradlew ktlintCheck
+        run: >-
+          ./gradlew
+          ktlintCheck
+          :services:contracts:ktlintCheck
+          :services:accounts:ktlintCheck
 
   frontend-lint:
     name: Lint (frontend)
@@ -67,7 +71,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Run Detekt
-        run: ./gradlew detekt
+        run: >-
+          ./gradlew
+          detekt
+          :services:contracts:detekt
+          :services:accounts:detekt
 
   test:
     name: Unit tests
@@ -104,7 +112,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Run tests
-        run: ./gradlew test
+        run: >-
+          ./gradlew
+          test
+          :services:contracts:build
+          :services:accounts:build
 
       - name: Upload test reports
         if: always()
