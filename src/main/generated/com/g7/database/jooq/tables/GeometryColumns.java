@@ -23,6 +23,7 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -88,7 +89,7 @@ public class GeometryColumns extends TableImpl<GeometryColumnsRecord> {
     }
 
     private GeometryColumns(Name alias, Table<GeometryColumnsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.view("""
+        super(alias, aliased == null ? new LazySchema(DSL.name("public"), DSL.comment(""), () -> Public.PUBLIC) : null, aliased, parameters, DSL.comment(""), TableOptions.view("""
         CREATE VIEW "geometry_columns" AS  WITH s AS NOT MATERIALIZED (
                 SELECT pg_constraint.connamespace,
                    pg_constraint.conrelid,
@@ -184,7 +185,7 @@ public class GeometryColumns extends TableImpl<GeometryColumnsRecord> {
 
     @Override
     public GeometryColumns as(Table<?> alias) {
-        return new GeometryColumns(alias.getQualifiedName(), this);
+        return new GeometryColumns(alias.getUnqualifiedName(), this);
     }
 
     /**

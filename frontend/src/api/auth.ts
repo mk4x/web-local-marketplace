@@ -25,7 +25,12 @@ export async function authenticate(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   })
-  const body = await response.json()
+  let body
+  try {
+    body = await response.json()
+  } catch {
+    body = {}
+  }
   if (!response.ok) throw new Error(body.error ?? 'Authentication failed')
   return body.user
 }

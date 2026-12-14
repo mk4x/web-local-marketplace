@@ -5,6 +5,7 @@ package com.g7.database.jooq;
 
 
 import com.g7.database.jooq.tables.Categories;
+import com.g7.database.jooq.tables.Conversations;
 import com.g7.database.jooq.tables.CurrentListings;
 import com.g7.database.jooq.tables.CurrentUsers;
 import com.g7.database.jooq.tables.FlywaySchemaHistory;
@@ -13,6 +14,7 @@ import com.g7.database.jooq.tables.GeometryColumns;
 import com.g7.database.jooq.tables.ListingVersions;
 import com.g7.database.jooq.tables.Listings;
 import com.g7.database.jooq.tables.ListingsCurrent;
+import com.g7.database.jooq.tables.Messages;
 import com.g7.database.jooq.tables.OauthIdentities;
 import com.g7.database.jooq.tables.PostgisSrs;
 import com.g7.database.jooq.tables.PostgisSrsAll;
@@ -77,6 +79,11 @@ public class Public extends SchemaImpl {
     public final Categories CATEGORIES = Categories.CATEGORIES;
 
     /**
+     * The table <code>public.conversations</code>.
+     */
+    public final Conversations CONVERSATIONS = Conversations.CONVERSATIONS;
+
+    /**
      * The table <code>public.current_listings</code>.
      */
     public final CurrentListings CURRENT_LISTINGS = CurrentListings.CURRENT_LISTINGS;
@@ -115,6 +122,11 @@ public class Public extends SchemaImpl {
      * The table <code>public.listings_current</code>.
      */
     public final ListingsCurrent LISTINGS_CURRENT = ListingsCurrent.LISTINGS_CURRENT;
+
+    /**
+     * The table <code>public.messages</code>.
+     */
+    public final Messages MESSAGES = Messages.MESSAGES;
 
     /**
      * The table <code>public.oauth_identities</code>.
@@ -809,6 +821,7 @@ public class Public extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             Categories.CATEGORIES,
+            Conversations.CONVERSATIONS,
             CurrentListings.CURRENT_LISTINGS,
             CurrentUsers.CURRENT_USERS,
             FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY,
@@ -817,6 +830,7 @@ public class Public extends SchemaImpl {
             ListingVersions.LISTING_VERSIONS,
             Listings.LISTINGS,
             ListingsCurrent.LISTINGS_CURRENT,
+            Messages.MESSAGES,
             OauthIdentities.OAUTH_IDENTITIES,
             PostgisSrs.POSTGIS_SRS,
             PostgisSrsAll.POSTGIS_SRS_ALL,

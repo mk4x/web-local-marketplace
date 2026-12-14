@@ -1,10 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  getConversations,
+  subscribeMessages,
+  subscribeReads,
+} from '../api/chat'
 import { Link, useNavigate } from 'react-router'
 import type { CurrentUser } from '../api/auth'
 import { logout } from '../api/auth'
 import {
   AppBar,
   Avatar,
+  Badge,
   Button,
   IconButton,
   Menu,
@@ -13,6 +20,7 @@ import {
   Toolbar,
   Tooltip,
 } from '@mui/material'
+import ChatIcon from '@mui/icons-material/ChatBubbleOutlined'
 
 type Props = { user: CurrentUser | null }
 
@@ -26,6 +34,31 @@ export default function Header({ user }: Props) {
       ? user.avatarUrl
       : `/images/${user.avatarUrl}`
     : undefined
+
+  async function countUnread() {
+    if (!user) return 0
+    const conversations = await getConversations(user.id)
+    let count = 0
+    for (const c of conversations) {
+      count += c.unreadCount
+    }
+    return count
+  }
+
+  const { data: unread, refetch } = useQuery({
+    queryKey: ['unread', user?.id],
+    queryFn: countUnread,
+    enabled: !!user,
+  })
+  useEffect(() => {
+    if (!user) return
+    const stopMessages = subscribeMessages(user.id, () => refetch())
+    const stopReads = subscribeReads(user.id, () => refetch())
+    return () => {
+      stopMessages()
+      stopReads()
+    }
+  }, [user, refetch])
 
   return (
     <AppBar position="static" color="default" elevation={1}>
@@ -57,6 +90,18 @@ export default function Header({ user }: Props) {
 
         {user ? (
           <>
+            <Button
+              component={Link}
+              to="/messages"
+              color="inherit"
+              startIcon={
+                <Badge badgeContent={unread} max={9} color="error">
+                  <ChatIcon />
+                </Badge>
+              }
+            >
+              Messages
+            </Button>
             <Tooltip title={user.displayName}>
               <IconButton
                 aria-label="Open profile menu"
