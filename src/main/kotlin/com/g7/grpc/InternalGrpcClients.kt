@@ -47,12 +47,7 @@ class InternalGrpcClients(
         AccountsServiceGrpcKt.AccountsServiceCoroutineStub(
             channels[0],
         )
-    val catalog: CatalogServiceGrpcKt.CatalogServiceCoroutineStub =
-        CatalogServiceGrpcKt.CatalogServiceCoroutineStub(channels[1])
-    val messaging: MessagingServiceGrpcKt.MessagingServiceCoroutineStub =
-        MessagingServiceGrpcKt.MessagingServiceCoroutineStub(
-            channels[2],
-        )
+
     override fun close() {
         channels.forEach(ManagedChannel::shutdown)
     }

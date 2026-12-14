@@ -1,10 +1,15 @@
-@file:Suppress("MagicNumber", "TooGenericExceptionCaught", "TooManyFunctions")
+@file:Suppress(
+    "LongMethod",
+    "MagicNumber",
+    "TooGenericExceptionCaught",
+    "TooManyFunctions",
+)
 
 package com.g7.accounts
 
 import com.g7.accounts.v1.AccountsServiceGrpcKt
-import com.g7.accounts.v1.AuthenticatedAccount
 import com.g7.accounts.v1.AuthenticatePasswordRequest
+import com.g7.accounts.v1.AuthenticatedAccount
 import com.g7.accounts.v1.ChangePasswordRequest
 import com.g7.accounts.v1.GetUserRequest
 import com.g7.accounts.v1.GetUsersRequest
@@ -67,65 +72,91 @@ fun main() {
 private class AccountsService(
     private val database: AccountsDatabase,
 ) : AccountsServiceGrpcKt.AccountsServiceCoroutineImplBase() {
-    override suspend fun register(request: RegisterRequest): AuthenticatedAccount =
+    override suspend fun register(
+        request: RegisterRequest,
+    ): AuthenticatedAccount =
         database.transaction { connection ->
             validateRegistration(request)
             val userId = UUID.randomUUID()
-            connection.prepareStatement(
-                "insert into users (id, current_version, current_email) values (?, 1, ?)",
-            ).use { statement ->
-                statement.setObject(1, userId)
-                statement.setString(2, request.email.trim())
-                statement.executeUpdate()
-            }
-            connection.prepareStatement(
-                """
+            connection
+                .prepareStatement(
+                    "insert into users (id, current_version, current_email) values (?, 1, ?)",
+                ).use { statement ->
+                    statement.setObject(1, userId)
+                    statement.setString(2, request.email.trim())
+                    statement.executeUpdate()
+                }
+            connection
+                .prepareStatement(
+                    """
                 insert into user_versions (user_id, version, email, display_name, locale,
                     home_location)
                 values (?, 1, ?, ?, ?,
                     case when ? is null or ? is null then null
                     else cast(st_setsrid(st_makepoint(?, ?), 4326) as geography) end)
-                """.trimIndent(),
-            ).use { statement ->
-                statement.setObject(1, userId)
-                statement.setString(2, request.email.trim())
-                statement.setString(3, request.displayName.ifBlank { request.username }.trim())
-                statement.setString(4, request.locale.ifBlank { "da-dk" })
-                setLocation(statement, request)
-                statement.executeUpdate()
-            }
-            connection.prepareStatement(
-                "insert into user_credentials (user_id, username, password_hash) values (?, ?, ?)",
-            ).use { statement ->
-                statement.setObject(1, userId)
-                statement.setString(2, request.username.trim())
-                statement.setString(3, hashPassword(request.password))
-                statement.executeUpdate()
-            }
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setObject(1, userId)
+                    statement.setString(2, request.email.trim())
+                    statement.setString(
+                        3,
+                        request.displayName.ifBlank { request.username }.trim(),
+                    )
+                    statement.setString(4, request.locale.ifBlank { "da-dk" })
+                    setLocation(statement, request)
+                    statement.executeUpdate()
+                }
+            connection
+                .prepareStatement(
+                    "insert into user_credentials (user_id, username, password_hash) values (?, ?, ?)",
+                ).use { statement ->
+                    statement.setObject(1, userId)
+                    statement.setString(2, request.username.trim())
+                    statement.setString(3, hashPassword(request.password))
+                    statement.executeUpdate()
+                }
             database.createSession(userId, connection)
         }
 
     override suspend fun authenticatePassword(
         request: AuthenticatePasswordRequest,
-    ): AuthenticatedAccount = database.connection { connection ->
-        val userId = connection.prepareStatement(
-            "select user_id, password_hash from user_credentials where username = ?",
-        ).use { statement ->
-            statement.setString(1, request.username.trim())
-            statement.executeQuery().use { result ->
-                if (!result.next() || !verifyPassword(request.password, result.getString("password_hash"))) {
-                    fail(Status.UNAUTHENTICATED, "Invalid username or password")
-                }
-                result.getObject("user_id", UUID::class.java)
-            }
-        }
-        database.createSession(userId, connection)
-    }
-
-    override suspend fun resolveSession(request: ResolveSessionRequest): AuthenticatedAccount =
+    ): AuthenticatedAccount =
         database.connection { connection ->
-            val userId = database.resolveSession(request.sessionToken, connection)
-            AuthenticatedAccount.newBuilder()
+            val userId =
+                connection
+                    .prepareStatement(
+                        "select user_id, password_hash from user_credentials where username = ?",
+                    ).use { statement ->
+                        statement.setString(1, request.username.trim())
+                        statement.executeQuery().use { result ->
+                            if (!result.next() ||
+                                !verifyPassword(
+                                    request.password,
+                                    result.getString("password_hash"),
+                                )
+                            ) {
+                                fail(
+                                    Status.UNAUTHENTICATED,
+                                    "Invalid username or password",
+                                )
+                            }
+                            result.getObject("user_id", UUID::class.java)
+                        }
+                    }
+            database.createSession(userId, connection)
+        }
+
+    override suspend fun resolveSession(
+        request: ResolveSessionRequest,
+    ): AuthenticatedAccount =
+        database.connection { connection ->
+            val userId =
+                database.resolveSession(
+                    request.sessionToken,
+                    connection,
+                )
+            AuthenticatedAccount
+                .newBuilder()
                 .setSessionToken(request.sessionToken)
                 .setUser(profile(userId, connection))
                 .build()
@@ -133,56 +164,80 @@ private class AccountsService(
 
     override suspend fun revokeSession(request: RevokeSessionRequest): Empty {
         database.connection { connection ->
-            connection.prepareStatement(
-                "update account_sessions set revoked_at = now() where token_hash = ?",
-            ).use { statement ->
-                statement.setString(1, hashToken(request.sessionToken))
-                statement.executeUpdate()
-            }
+            connection
+                .prepareStatement(
+                    "update account_sessions set revoked_at = now() where token_hash = ?",
+                ).use { statement ->
+                    statement.setString(1, hashToken(request.sessionToken))
+                    statement.executeUpdate()
+                }
         }
         return Empty.getDefaultInstance()
     }
 
     override suspend fun upsertGoogleIdentity(
         request: UpsertGoogleIdentityRequest,
-    ): AuthenticatedAccount = database.transaction { connection ->
-        val existing = connection.prepareStatement(
-            "select user_id from oauth_identities where issuer = ? and subject = ?",
-        ).use { statement ->
-            statement.setString(1, GOOGLE_ISSUER)
-            statement.setString(2, request.subject)
-            statement.executeQuery().use { result ->
-                if (result.next()) result.getObject("user_id", UUID::class.java) else null
-            }
+    ): AuthenticatedAccount =
+        database.transaction { connection ->
+            val existing =
+                connection
+                    .prepareStatement(
+                        "select user_id from oauth_identities where issuer = ? and subject = ?",
+                    ).use { statement ->
+                        statement.setString(1, GOOGLE_ISSUER)
+                        statement.setString(2, request.subject)
+                        statement.executeQuery().use { result ->
+                            if (result.next()) {
+                                result.getObject(
+                                    "user_id",
+                                    UUID::class.java,
+                                )
+                            } else {
+                                null
+                            }
+                        }
+                    }
+            val userId = existing ?: createGoogleUser(request, connection)
+            connection
+                .prepareStatement(
+                    "update oauth_identities set last_login_at = now(), " +
+                        "email_at_login = ? where issuer = ? and subject = ?",
+                ).use { statement ->
+                    statement.setString(1, request.email)
+                    statement.setString(2, GOOGLE_ISSUER)
+                    statement.setString(3, request.subject)
+                    statement.executeUpdate()
+                }
+            database.createSession(userId, connection)
         }
-        val userId = existing ?: createGoogleUser(request, connection)
-        connection.prepareStatement(
-            "update oauth_identities set last_login_at = now(), email_at_login = ? " +
-                "where issuer = ? and subject = ?",
-        ).use { statement ->
-            statement.setString(1, request.email)
-            statement.setString(2, GOOGLE_ISSUER)
-            statement.setString(3, request.subject)
-            statement.executeUpdate()
-        }
-        database.createSession(userId, connection)
-    }
 
     override suspend fun getUser(request: GetUserRequest): UserProfile =
-        database.connection { connection -> profile(parseUuid(request.userId), connection) }
+        database.connection { connection ->
+            profile(parseUuid(request.userId), connection)
+        }
 
     override suspend fun getUsers(request: GetUsersRequest): GetUsersResponse =
         database.connection { connection ->
             val response = GetUsersResponse.newBuilder()
-            request.userIdsList.forEach { response.addUsers(profile(parseUuid(it), connection)) }
+            request.userIdsList.forEach {
+                response.addUsers(profile(parseUuid(it), connection))
+            }
             response.build()
         }
 
-    override suspend fun updateProfile(request: UpdateProfileRequest): UserProfile =
+    override suspend fun updateProfile(
+        request: UpdateProfileRequest,
+    ): UserProfile =
         database.transaction { connection ->
-            val userId = database.resolveSession(request.sessionToken, connection)
-            val updated = connection.prepareStatement(
-                """
+            val userId =
+                database.resolveSession(
+                    request.sessionToken,
+                    connection,
+                )
+            val updated =
+                connection
+                    .prepareStatement(
+                        """
                 with current as (
                     select v.* from users u
                     join user_versions v on v.user_id = u.id and v.version = u.current_version
@@ -202,55 +257,99 @@ private class AccountsService(
                         and version = inserted.version)
                 from inserted where u.id = inserted.user_id
                 returning u.id
-                """.trimIndent(),
-            ).use { statement ->
-                statement.setObject(1, userId)
-                statement.setLong(2, request.expectedVersion)
-                setOptional(statement, 3, request.hasEmail(), request.email)
-                setOptional(statement, 4, request.hasDisplayName(), request.displayName)
-                setOptional(statement, 5, request.hasPhone(), request.phone)
-                setOptional(statement, 6, request.hasBio(), request.bio)
-                statement.setBoolean(7, request.removeAvatar)
-                setOptional(statement, 8, request.hasAvatarUrl(), request.avatarUrl)
-                statement.executeQuery().use { result -> result.next() }
+                        """.trimIndent(),
+                    ).use { statement ->
+                        statement.setObject(1, userId)
+                        statement.setLong(2, request.expectedVersion)
+                        setOptional(
+                            statement,
+                            3,
+                            request.hasEmail(),
+                            request.email,
+                        )
+                        setOptional(
+                            statement,
+                            4,
+                            request.hasDisplayName(),
+                            request.displayName,
+                        )
+                        setOptional(
+                            statement,
+                            5,
+                            request.hasPhone(),
+                            request.phone,
+                        )
+                        setOptional(statement, 6, request.hasBio(), request.bio)
+                        statement.setBoolean(7, request.removeAvatar)
+                        setOptional(
+                            statement,
+                            8,
+                            request.hasAvatarUrl(),
+                            request.avatarUrl,
+                        )
+                        statement.executeQuery().use { result -> result.next() }
+                    }
+            if (!updated) {
+                fail(
+                    Status.ABORTED,
+                    "Profile was changed by another request",
+                )
             }
-            if (!updated) fail(Status.ABORTED, "Profile was changed by another request")
             profile(userId, connection)
         }
 
     override suspend fun changePassword(request: ChangePasswordRequest): Empty {
         database.transaction { connection ->
-            val userId = database.resolveSession(request.sessionToken, connection)
-            val valid = connection.prepareStatement(
-                "select password_hash from user_credentials where user_id = ?",
-            ).use { statement ->
-                statement.setObject(1, userId)
-                statement.executeQuery().use { result ->
-                    result.next() && verifyPassword(request.currentPassword, result.getString(1))
-                }
+            val userId =
+                database.resolveSession(
+                    request.sessionToken,
+                    connection,
+                )
+            val valid =
+                connection
+                    .prepareStatement(
+                        "select password_hash from user_credentials where user_id = ?",
+                    ).use { statement ->
+                        statement.setObject(1, userId)
+                        statement.executeQuery().use { result ->
+                            result.next() &&
+                                verifyPassword(
+                                    request.currentPassword,
+                                    result.getString(1),
+                                )
+                        }
+                    }
+            if (!valid) {
+                fail(
+                    Status.UNAUTHENTICATED,
+                    "Current password is incorrect",
+                )
             }
-            if (!valid) fail(Status.UNAUTHENTICATED, "Current password is incorrect")
             requirePassword(request.newPassword)
-            connection.prepareStatement(
-                "update user_credentials set password_hash = ? where user_id = ?",
-            ).use { statement ->
-                statement.setString(1, hashPassword(request.newPassword))
-                statement.setObject(2, userId)
-                statement.executeUpdate()
-            }
+            connection
+                .prepareStatement(
+                    "update user_credentials set password_hash = ? where user_id = ?",
+                ).use { statement ->
+                    statement.setString(1, hashPassword(request.newPassword))
+                    statement.setObject(2, userId)
+                    statement.executeUpdate()
+                }
         }
         return Empty.getDefaultInstance()
     }
 }
 
 private class AccountsDatabase : AutoCloseable {
-    private val dataSource = HikariDataSource(
-        HikariConfig().apply {
-            jdbcUrl = System.getenv("DB_URL") ?: "jdbc:postgresql://localhost:5432/app"
-            username = System.getenv("DB_USER") ?: "app"
-            password = System.getenv("DB_PASSWORD") ?: "app"
-        },
-    )
+    private val dataSource =
+        HikariDataSource(
+            HikariConfig().apply {
+                jdbcUrl =
+                    System.getenv("DB_URL")
+                        ?: "jdbc:postgresql://localhost:5432/app"
+                username = System.getenv("DB_USER") ?: "app"
+                password = System.getenv("DB_PASSWORD") ?: "app"
+            },
+        )
 
     suspend fun <T> connection(block: (Connection) -> T): T =
         withContext(Dispatchers.IO) { dataSource.connection.use(block) }
@@ -268,33 +367,50 @@ private class AccountsDatabase : AutoCloseable {
             }
         }
 
-    fun createSession(userId: UUID, connection: Connection): AuthenticatedAccount {
+    fun createSession(
+        userId: UUID,
+        connection: Connection,
+    ): AuthenticatedAccount {
         val token = newToken()
-        connection.prepareStatement(
-            "insert into account_sessions (token_hash, user_id, expires_at) values (?, ?, ?)",
-        ).use { statement ->
-            statement.setString(1, hashToken(token))
-            statement.setObject(2, userId)
-            statement.setObject(3, OffsetDateTime.now(ZoneOffset.UTC).plusDays(SESSION_DAYS))
-            statement.executeUpdate()
-        }
-        return AuthenticatedAccount.newBuilder()
+        connection
+            .prepareStatement(
+                "insert into account_sessions (token_hash, user_id, expires_at) values (?, ?, ?)",
+            ).use { statement ->
+                statement.setString(1, hashToken(token))
+                statement.setObject(2, userId)
+                statement.setObject(
+                    3,
+                    OffsetDateTime.now(ZoneOffset.UTC).plusDays(SESSION_DAYS),
+                )
+                statement.executeUpdate()
+            }
+        return AuthenticatedAccount
+            .newBuilder()
             .setSessionToken(token)
             .setUser(profile(userId, connection))
             .build()
     }
 
-    fun resolveSession(token: String, connection: Connection): UUID =
-        connection.prepareStatement(
-            "select user_id from account_sessions where token_hash = ? and revoked_at is null " +
-                "and expires_at > now()",
-        ).use { statement ->
-            statement.setString(1, hashToken(token))
-            statement.executeQuery().use { result ->
-                if (!result.next()) fail(Status.UNAUTHENTICATED, "Session is invalid or expired")
-                result.getObject("user_id", UUID::class.java)
+    fun resolveSession(
+        token: String,
+        connection: Connection,
+    ): UUID =
+        connection
+            .prepareStatement(
+                "select user_id from account_sessions where token_hash = ? " +
+                    "and revoked_at is null and expires_at > now()",
+            ).use { statement ->
+                statement.setString(1, hashToken(token))
+                statement.executeQuery().use { result ->
+                    if (!result.next()) {
+                        fail(
+                            Status.UNAUTHENTICATED,
+                            "Session is invalid or expired",
+                        )
+                    }
+                    result.getObject("user_id", UUID::class.java)
+                }
             }
-        }
 
     override fun close() = dataSource.close()
 }
@@ -304,73 +420,110 @@ private fun createGoogleUser(
     connection: Connection,
 ): UUID {
     val userId = UUID.randomUUID()
-    connection.prepareStatement(
-        "insert into users (id, current_version, current_email) values (?, 1, ?)",
-    ).use { statement ->
-        statement.setObject(1, userId)
-        statement.setString(2, request.email)
-        statement.executeUpdate()
-    }
-    connection.prepareStatement(
-        "insert into user_versions (user_id, version, email, display_name, locale) values (?, 1, ?, ?, ?)",
-    ).use { statement ->
-        statement.setObject(1, userId)
-        statement.setString(2, request.email)
-        statement.setString(3, request.displayName.ifBlank { request.email.substringBefore('@') })
-        statement.setString(4, request.locale.ifBlank { "da-dk" })
-        statement.executeUpdate()
-    }
-    connection.prepareStatement(
-        "insert into oauth_identities (issuer, subject, user_id, email_at_login) values (?, ?, ?, ?)",
-    ).use { statement ->
-        statement.setString(1, GOOGLE_ISSUER)
-        statement.setString(2, request.subject)
-        statement.setObject(3, userId)
-        statement.setString(4, request.email)
-        statement.executeUpdate()
-    }
+    connection
+        .prepareStatement(
+            "insert into users (id, current_version, current_email) values (?, 1, ?)",
+        ).use { statement ->
+            statement.setObject(1, userId)
+            statement.setString(2, request.email)
+            statement.executeUpdate()
+        }
+    connection
+        .prepareStatement(
+            "insert into user_versions (user_id, version, email, display_name, locale) values (?, 1, ?, ?, ?)",
+        ).use { statement ->
+            statement.setObject(1, userId)
+            statement.setString(2, request.email)
+            statement.setString(
+                3,
+                request.displayName.ifBlank {
+                    request.email.substringBefore('@')
+                },
+            )
+            statement.setString(4, request.locale.ifBlank { "da-dk" })
+            statement.executeUpdate()
+        }
+    connection
+        .prepareStatement(
+            "insert into oauth_identities (issuer, subject, user_id, email_at_login) values (?, ?, ?, ?)",
+        ).use { statement ->
+            statement.setString(1, GOOGLE_ISSUER)
+            statement.setString(2, request.subject)
+            statement.setObject(3, userId)
+            statement.setString(4, request.email)
+            statement.executeUpdate()
+        }
     return userId
 }
 
-private fun profile(userId: UUID, connection: Connection): UserProfile {
-    connection.prepareStatement(
-        """
+private fun profile(
+    userId: UUID,
+    connection: Connection,
+): UserProfile {
+    connection
+        .prepareStatement(
+            """
         select user_id, version, email, display_name, bio, avatar_url, locale,
             st_x(home_location::geometry) as longitude,
             st_y(home_location::geometry) as latitude
         from current_users where user_id = ?
-        """.trimIndent(),
-    ).use { statement ->
-        statement.setObject(1, userId)
-        statement.executeQuery().use { result ->
-            if (!result.next()) fail(Status.NOT_FOUND, "User was not found")
-            return UserProfile.newBuilder()
-                .setId(result.getObject("user_id", UUID::class.java).toString())
-                .setEmail(result.getString("email"))
-                .setDisplayName(result.getString("display_name"))
-                .setBio(result.getString("bio") ?: "")
-                .setAvatarUrl(result.getString("avatar_url") ?: "")
-                .setLocale(result.getString("locale"))
-                .setVersion(result.getLong("version"))
-                .apply {
-                    result.getObject("longitude", Double::class.java)?.let(::setLongitude)
-                    result.getObject("latitude", Double::class.java)?.let(::setLatitude)
-                }.build()
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setObject(1, userId)
+            statement.executeQuery().use { result ->
+                if (!result.next()) fail(Status.NOT_FOUND, "User was not found")
+                return UserProfile
+                    .newBuilder()
+                    .setId(
+                        result
+                            .getObject(
+                                "user_id",
+                                UUID::class.java,
+                            ).toString(),
+                    ).setEmail(result.getString("email"))
+                    .setDisplayName(result.getString("display_name"))
+                    .setBio(result.getString("bio") ?: "")
+                    .setAvatarUrl(result.getString("avatar_url") ?: "")
+                    .setLocale(result.getString("locale"))
+                    .setVersion(result.getLong("version"))
+                    .apply {
+                        result
+                            .getObject(
+                                "longitude",
+                                Double::class.java,
+                            )?.let(::setLongitude)
+                        result
+                            .getObject(
+                                "latitude",
+                                Double::class.java,
+                            )?.let(::setLatitude)
+                    }.build()
+            }
         }
-    }
 }
 
 private fun validateRegistration(request: RegisterRequest) {
-    require(request.email.matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) { "Email is invalid" }
-    require(request.username.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]{2,31}"))) { "Username is invalid" }
+    require(request.email.matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
+        "Email is invalid"
+    }
+    require(
+        request.username.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]{2,31}")),
+    ) {
+        "Username is invalid"
+    }
     requirePassword(request.password)
 }
 
 private fun requirePassword(password: String) {
-    require(password.length >= MIN_PASSWORD_LENGTH) { "Password is too short (minimum 8 characters)" }
+    require(password.length >= MIN_PASSWORD_LENGTH) {
+        "Password is too short (minimum 8 characters)"
+    }
 }
 
-private fun setLocation(statement: PreparedStatement, request: RegisterRequest) {
+private fun setLocation(
+    statement: PreparedStatement,
+    request: RegisterRequest,
+) {
     if (request.hasLongitude() && request.hasLatitude()) {
         statement.setDouble(5, request.longitude)
         statement.setDouble(6, request.latitude)
@@ -381,40 +534,85 @@ private fun setLocation(statement: PreparedStatement, request: RegisterRequest) 
     }
 }
 
-private fun setOptional(statement: PreparedStatement, index: Int, present: Boolean, value: String) {
-    if (present) statement.setString(index, value) else statement.setObject(index, null)
+private fun setOptional(
+    statement: PreparedStatement,
+    index: Int,
+    present: Boolean,
+    value: String,
+) {
+    if (present) {
+        statement.setString(
+            index,
+            value,
+        )
+    } else {
+        statement.setObject(index, null)
+    }
 }
 
 private fun parseUuid(value: String): UUID =
-    runCatching { UUID.fromString(value) }.getOrElse { fail(Status.INVALID_ARGUMENT, "Invalid user id") }
+    runCatching {
+        UUID.fromString(value)
+    }.getOrElse { fail(Status.INVALID_ARGUMENT, "Invalid user id") }
 
-private fun fail(status: Status, message: String): Nothing =
-    throw StatusException(status.withDescription(message))
+private fun fail(
+    status: Status,
+    message: String,
+): Nothing = throw StatusException(status.withDescription(message))
 
 private val secureRandom = SecureRandom()
 
 private fun hashPassword(password: String): String {
     val salt = ByteArray(SALT_BYTES).also(secureRandom::nextBytes)
-    val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        .generateSecret(PBEKeySpec(password.toCharArray(), salt, PBKDF2_ITERATIONS, HASH_BYTES * 8)).encoded
+    val hash =
+        SecretKeyFactory
+            .getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(
+                PBEKeySpec(
+                    password.toCharArray(),
+                    salt,
+                    PBKDF2_ITERATIONS,
+                    HASH_BYTES * 8,
+                ),
+            ).encoded
     val encoder = Base64.getUrlEncoder().withoutPadding()
-    return "pbkdf2-sha256$$PBKDF2_ITERATIONS$${encoder.encodeToString(salt)}$${encoder.encodeToString(hash)}"
+    return "pbkdf2-sha256$$PBKDF2_ITERATIONS$${encoder.encodeToString(
+        salt,
+    )}$${encoder.encodeToString(hash)}"
 }
 
-private fun verifyPassword(password: String, stored: String): Boolean = runCatching {
-    val parts = stored.split('$')
-    require(parts.size == 4 && parts[0] == "pbkdf2-sha256")
-    val salt = Base64.getUrlDecoder().decode(parts[2])
-    val expected = Base64.getUrlDecoder().decode(parts[3])
-    val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        .generateSecret(PBEKeySpec(password.toCharArray(), salt, parts[1].toInt(), expected.size * 8)).encoded
-    MessageDigest.isEqual(actual, expected)
-}.getOrDefault(false)
+private fun verifyPassword(
+    password: String,
+    stored: String,
+): Boolean =
+    runCatching {
+        val parts = stored.split('$')
+        require(parts.size == 4 && parts[0] == "pbkdf2-sha256")
+        val salt = Base64.getUrlDecoder().decode(parts[2])
+        val expected = Base64.getUrlDecoder().decode(parts[3])
+        val actual =
+            SecretKeyFactory
+                .getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(
+                    PBEKeySpec(
+                        password.toCharArray(),
+                        salt,
+                        parts[1].toInt(),
+                        expected.size * 8,
+                    ),
+                ).encoded
+        MessageDigest.isEqual(actual, expected)
+    }.getOrDefault(false)
 
-private fun newToken(): String = ByteArray(SESSION_BYTES).also(secureRandom::nextBytes)
-    .let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+private fun newToken(): String =
+    ByteArray(SESSION_BYTES)
+        .also(secureRandom::nextBytes)
+        .let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
 
 private fun hashToken(token: String): String =
     Base64.getUrlEncoder().withoutPadding().encodeToString(
-        MessageDigest.getInstance("SHA-256").digest(token.toByteArray(StandardCharsets.UTF_8)),
+        MessageDigest
+            .getInstance(
+                "SHA-256",
+            ).digest(token.toByteArray(StandardCharsets.UTF_8)),
     )
