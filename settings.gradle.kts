@@ -4,3 +4,5 @@ plugins {
 }
 
 rootProject.name = "ktor-sample"
+
+include("services:images")

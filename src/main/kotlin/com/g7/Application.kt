@@ -16,9 +16,6 @@ import com.g7.auth.userForGoogle
 import com.g7.db.Database
 import com.g7.demo.seedDemoData
 import com.g7.graphql.graphQl
-import com.g7.image.FileSystemImageStore
-import com.g7.image.ImageStore
-import com.g7.image.images
 import com.g7.user.UserProfile
 import com.g7.user.findUsers
 import io.ktor.client.HttpClient
@@ -58,7 +55,6 @@ import kotlinx.coroutines.ensureActive
 import org.flywaydb.core.Flyway
 import org.jooq.DSLContext
 import org.postgresql.util.PSQLException
-import java.nio.file.Path
 
 private const val DEFAULT_PORT = 8080
 private val json =
@@ -75,8 +71,6 @@ private data class AuthResponse(
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: DEFAULT_PORT
     val database = Database()
-    val store: ImageStore =
-        FileSystemImageStore(Path.of("images").toAbsolutePath().normalize())
     Flyway
         .configure()
         .dataSource(database.dataSource)
@@ -89,7 +83,7 @@ fun main() {
         install(ContentNegotiation) { jackson() }
         configureSessions()
         configureAuthentication(port)
-        configureRouting(database.dsl, store)
+        configureRouting(database.dsl)
     }.start(wait = true)
 }
 
@@ -134,12 +128,8 @@ private fun Application.configureAuthentication(port: Int) {
     }
 }
 
-private fun Application.configureRouting(
-    db: DSLContext,
-    imageStore: ImageStore,
-) {
+private fun Application.configureRouting(db: DSLContext) {
     routing {
-        images(imageStore)
         authRoutes(db)
         get("/api/me") {
             val id = call.appPrincipal?.userId
