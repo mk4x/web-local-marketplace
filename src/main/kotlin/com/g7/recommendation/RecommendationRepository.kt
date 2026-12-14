@@ -157,6 +157,17 @@ private const val RECOMMEND =
             coalesce((
                 select sum(1)
                 from listing_interactions i
+                where i.user_id = c.user_id
+                  and i.event_type = 'search'
+                  and i.created_at > now() - interval '90 days'
+                  and nullif(btrim(i.search_text), '') is not null
+                  and c.search_vector @@ websearch_to_tsquery(
+                      'simple', i.search_text
+                  )
+            ), 0) as text_score,
+            coalesce((
+                select sum(1)
+                from listing_interactions i
                 left join current_listings viewed
                 on viewed.listing_id = i.listing_id
                 where i.user_id = c.user_id
@@ -184,6 +195,7 @@ private const val RECOMMEND =
         case when sort_order = 'distance' then distance_m end asc,
         category_score * 4
         + kind_score * 2
+        + text_score * 3
         + case when tsq is null then 0 else ts_rank(search_vector, tsq) * 5 end
         + case when distance_m is null then 0 else 1 / (1 + distance_m / 1000) end
         + 1 / (1 + extract(epoch from now() - updated_at) / 86400)
