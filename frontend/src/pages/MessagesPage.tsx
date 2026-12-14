@@ -19,6 +19,8 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import CircleIcon from '@mui/icons-material/Circle'
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
 import TaskAltIcon from '@mui/icons-material/TaskAlt'
+import ThumbUpIcon from '@mui/icons-material/ThumbUp'
+import ThumbDownIcon from '@mui/icons-material/ThumbDown'
 import {
   type Conversation,
   getConversations,
@@ -27,8 +29,10 @@ import {
   MESSAGE_PAGE,
   type Message,
   sendMessage,
+  startConversation,
   subscribeMessages,
   subscribeReads,
+  submitReview,
 } from '../api/chat'
 import { useQuery } from '@tanstack/react-query'
 import { getCurrentUser } from '../api/auth'
@@ -39,6 +43,7 @@ export default function MessagesPage() {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [messages, setMessages] = useState<Message[]>([])
   const [text, setText] = useState('')
+  const [reviewBusy, setReviewBusy] = useState(false)
   const { data: user } = useQuery({
     queryKey: ['current-user'],
     queryFn: getCurrentUser,
@@ -79,10 +84,11 @@ export default function MessagesPage() {
     return subscribeMessages(ME, (m) => {
       getConversations(ME).then(setConversations)
       if (m.conversationId !== id) return
+      if (current?.listing.status === 'sold') return
       setMessages((old) => (old.some((o) => o.id === m.id) ? old : [...old, m]))
       if (m.senderId !== ME) markRead(id)
     })
-  }, [id, ME])
+  }, [id, ME, current?.listing.status])
 
   useEffect(() => {
     if (!ME) return
@@ -113,6 +119,7 @@ export default function MessagesPage() {
   }
 
   function send(conversationId: string) {
+    if (current?.listing.status === 'sold') return
     const temp = {
       id: 'sending-' + Date.now(),
       senderId: ME,
@@ -132,9 +139,24 @@ export default function MessagesPage() {
     })
   }
 
+  async function handleReview(thumbsUp: boolean) {
+    if (!current || reviewBusy) return
+    setReviewBusy(true)
+    try {
+      await submitReview(current.id, thumbsUp)
+      const updated = await getConversations(ME)
+      setConversations(updated)
+    } finally {
+      setReviewBusy(false)
+    }
+  }
+
   if (!user) {
     return <Typography>Log in to see your messages</Typography>
   }
+
+  const isDone = current?.listing.status === 'sold'
+  const myReview = current?.myReview ?? null
 
   return (
     <Paper sx={{ display: 'flex', height: 'calc(100vh - 140px)' }}>
@@ -278,27 +300,64 @@ export default function MessagesPage() {
               })}
             </Stack>
             <Divider />
-            <Stack
-              component="form"
-              direction="row"
-              spacing={1}
-              sx={{ p: 1.5 }}
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (text) send(current.id)
-              }}
-            >
-              <TextField
-                size="small"
-                fullWidth
-                placeholder="Write a message"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
-              <Button type="submit" variant="contained">
-                Send
-              </Button>
-            </Stack>
+            {isDone ? (
+              <Stack spacing={1} sx={{ p: 1.5, alignItems: 'center' }}>
+                {myReview ? (
+                  <Typography color="text.secondary" variant="body2">
+                    You {myReview.thumbsUp ? 'liked' : 'disliked'} this
+                    transaction.
+                  </Typography>
+                ) : (
+                  <>
+                    <Typography variant="body2" color="text.secondary">
+                      This listing is sold. How was the transaction?
+                    </Typography>
+                    <Stack direction="row" spacing={1}>
+                      <Button
+                        variant="outlined"
+                        color="success"
+                        startIcon={<ThumbUpIcon />}
+                        disabled={reviewBusy}
+                        onClick={() => handleReview(true)}
+                      >
+                        Like
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        color="error"
+                        startIcon={<ThumbDownIcon />}
+                        disabled={reviewBusy}
+                        onClick={() => handleReview(false)}
+                      >
+                        Dislike
+                      </Button>
+                    </Stack>
+                  </>
+                )}
+              </Stack>
+            ) : (
+              <Stack
+                component="form"
+                direction="row"
+                spacing={1}
+                sx={{ p: 1.5 }}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (text) send(current.id)
+                }}
+              >
+                <TextField
+                  size="small"
+                  fullWidth
+                  placeholder="Write a message"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+                <Button type="submit" variant="contained">
+                  Send
+                </Button>
+              </Stack>
+            )}
           </>
         )}
       </Box>

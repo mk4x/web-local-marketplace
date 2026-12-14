@@ -14,6 +14,21 @@ export type Message = {
   createdAt: string
 }
 
+export type ListingStatus =
+  | 'draft'
+  | 'active'
+  | 'reserved'
+  | 'sold'
+  | 'expired'
+  | 'removed'
+
+export type Review = {
+  conversationId: string
+  reviewerId: string
+  thumbsUp: boolean
+  createdAt: string
+}
+
 export type Conversation = {
   id: string
   listing: {
@@ -21,16 +36,19 @@ export type Conversation = {
     title: string
     price: string | null
     imageUrls: string[]
+    status: ListingStatus
   }
   buyer: { id: string; displayName: string }
   seller: { id: string; displayName: string }
   lastMessage: Message | null
   otherLastReadAt: string | null
   unreadCount: number
+  myReview: Review | null
 }
 
 const message = `id senderId conversationId body createdAt`
-const conversation = `id listing { id title price imageUrls } buyer { id displayName } seller { id displayName } lastMessage { ${message} } otherLastReadAt unreadCount`
+const review = `conversationId reviewerId thumbsUp createdAt`
+const conversation = `id listing { id title price imageUrls status } buyer { id displayName } seller { id displayName } lastMessage { ${message} } otherLastReadAt unreadCount myReview { ${review} }`
 
 export async function getConversations(userId: string) {
   const data = await request<{ conversations: Conversation[] }>(
@@ -54,17 +72,13 @@ export async function getMessages(conversationId: string, before?: string) {
   return data.conversation?.messages ?? []
 }
 
-export async function startConversation(
-  listingId: string,
-  buyerId: string,
-  body: string,
-) {
+export async function startConversation(listingId: string, body: string) {
   const data = await request<{ startConversation: { id: string } }>(
     url,
-    `mutation ($listingId: ID!, $buyerId: ID!, $body: String!) {
-      startConversation(listingId: $listingId, buyerId: $buyerId, body: $body) { id }
+    `mutation ($listingId: ID!, $body: String!) {
+      startConversation(listingId: $listingId, body: $body) { id }
     }`,
-    { listingId, buyerId, body },
+    { listingId, body },
   )
   return data.startConversation.id
 }
@@ -82,6 +96,17 @@ export async function sendMessage(
     { conversationId, senderId, body },
   )
   return data.sendMessage
+}
+
+export async function submitReview(conversationId: string, thumbsUp: boolean) {
+  const data = await request<{ submitReview: Review }>(
+    url,
+    `mutation ($conversationId: ID!, $thumbsUp: Boolean!) {
+      submitReview(conversationId: $conversationId, thumbsUp: $thumbsUp) { ${review} }
+    }`,
+    { conversationId, thumbsUp },
+  )
+  return data.submitReview
 }
 
 // calls onMessage for every new message in my conversations, returns a function that stops it
