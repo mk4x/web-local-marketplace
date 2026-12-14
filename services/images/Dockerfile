@@ -6,6 +6,7 @@ COPY build.gradle.kts settings.gradle.kts gradle.properties ./
 COPY proto proto
 COPY services/contracts services/contracts
 COPY services/accounts services/accounts
+COPY services/messaging services/messaging
 COPY services/images services/images
 RUN chmod +x gradlew
 RUN ./gradlew :services:images:shadowJar --no-daemon

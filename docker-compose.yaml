@@ -56,6 +56,22 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  messaging:
+    build:
+      context: .
+      dockerfile: services/messaging/Dockerfile
+    ports:
+      - "50053:50053"
+    environment:
+      PORT: 50053
+      MESSAGING_DB_URL: jdbc:postgresql://messaging-db:5432/${MESSAGING_POSTGRES_DB:-messaging}
+      MESSAGING_DB_USER: ${MESSAGING_POSTGRES_USER:-messaging}
+      MESSAGING_DB_PASSWORD: ${MESSAGING_POSTGRES_PASSWORD:-messaging}
+    depends_on:
+      messaging-db:
+        condition: service_healthy
+
   frontend:
     build:
       context: ./frontend
@@ -84,6 +100,22 @@ services:
       -  "${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  messaging-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${MESSAGING_POSTGRES_DB:-messaging}
+      POSTGRES_USER: ${MESSAGING_POSTGRES_USER:-messaging}
+      POSTGRES_PASSWORD: ${MESSAGING_POSTGRES_PASSWORD:-messaging}
+    ports:
+      - "${MESSAGING_DB_PORT:-5433}:5432"
+    volumes:
+      - messaging-pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
