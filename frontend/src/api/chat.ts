@@ -154,3 +154,19 @@ export function subscribeReads(
     },
   )
 }
+
+export type Reputation = {
+  up: number
+  down: number
+  total: number
+  percent: number | null
+}
+
+export async function getReputation(userId: string) {
+  const data = await request<{ reputation: Reputation }>(
+    url,
+    `query ($userId: ID!) { reputation(userId: $userId) { up down total percent } }`,
+    { userId },
+  )
+  return data.reputation
+}
