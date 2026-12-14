@@ -133,6 +133,8 @@ export async function getMyListings() {
     }`,
   )
   return data.myListings
+}
+
 export type ListingInteraction = {
   type: 'view' | 'impression' | 'search'
   listingId?: string
