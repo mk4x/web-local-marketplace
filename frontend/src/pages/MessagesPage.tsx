@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   Avatar,
@@ -25,20 +25,23 @@ import {
   type Conversation,
   getConversations,
   getMessages,
+  getReputation,
   markRead,
   MESSAGE_PAGE,
   type Message,
+  type Reputation,
   sendMessage,
   subscribeMessages,
   subscribeReads,
   submitReview,
 } from '../api/chat'
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCurrentUser } from '../api/auth'
 
 export default function MessagesPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [messages, setMessages] = useState<Message[]>([])
   const [text, setText] = useState('')
@@ -53,6 +56,40 @@ export default function MessagesPage() {
   useEffect(() => {
     if (ME) getConversations(ME).then(setConversations)
   }, [ME])
+
+  const otherIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          conversations.map((c) =>
+            c.buyer.id === ME ? c.seller.id : c.buyer.id,
+          ),
+        ),
+      ),
+    [conversations, ME],
+  )
+
+  const repQueries = useQueries({
+    queries: otherIds.map((uid) => ({
+      queryKey: ['reputation', uid],
+      queryFn: () => getReputation(uid),
+      enabled: !!uid,
+    })),
+  })
+
+  const repByUser = useMemo(() => {
+    const m = new Map<string, Reputation>()
+    repQueries.forEach((q, i) => {
+      if (q.data) m.set(otherIds[i], q.data)
+    })
+    return m
+  }, [repQueries, otherIds])
+
+  function repLabel(uid: string) {
+    const r = repByUser.get(uid)
+    if (!r || r.total === 0 || r.percent === null) return null
+    return `${r.percent}% 👍 (${r.total} review${r.total === 1 ? '' : 's'})`
+  }
 
   const [hasOlder, setHasOlder] = useState(false)
 
@@ -145,6 +182,9 @@ export default function MessagesPage() {
       await submitReview(current.id, thumbsUp)
       const updated = await getConversations(ME)
       setConversations(updated)
+      const otherId =
+        current.buyer.id === ME ? current.seller.id : current.buyer.id
+      await qc.invalidateQueries({ queryKey: ['reputation', otherId] })
     } finally {
       setReviewBusy(false)
     }
@@ -178,39 +218,50 @@ export default function MessagesPage() {
               No messages yet
             </Typography>
           )}
-          {sorted.map((c) => (
-            <ListItemButton
-              key={c.id}
-              divider
-              selected={c.id === id}
-              onClick={() => navigate(`/messages/${c.id}`)}
-            >
-              <ListItemAvatar>
-                <Avatar
-                  variant="rounded"
-                  src={
-                    c.listing.imageUrls?.[0] &&
-                    '/images/' + c.listing.imageUrls[0]
+          {sorted.map((c) => {
+            const other = c.buyer.id === ME ? c.seller : c.buyer
+            const label = repLabel(other.id)
+            return (
+              <ListItemButton
+                key={c.id}
+                divider
+                selected={c.id === id}
+                onClick={() => navigate(`/messages/${c.id}`)}
+              >
+                <ListItemAvatar>
+                  <Avatar
+                    variant="rounded"
+                    src={
+                      c.listing.imageUrls?.[0] &&
+                      '/images/' + c.listing.imageUrls[0]
+                    }
+                    alt={c.listing.title}
+                  />
+                </ListItemAvatar>
+                <ListItemText
+                  primary={c.listing.title}
+                  secondary={
+                    <span>
+                      {other.displayName}
+                      {label ? ` · ${label}` : ''}
+                      {': '}
+                      {c.lastMessage?.body ?? ''}
+                    </span>
                   }
-                  alt={c.listing.title}
+                  slotProps={{
+                    primary: {
+                      noWrap: true,
+                      sx: { fontWeight: weight(c) },
+                    },
+                    secondary: {
+                      noWrap: true,
+                      sx: { fontWeight: weight(c) },
+                    },
+                  }}
                 />
-              </ListItemAvatar>
-              <ListItemText
-                primary={c.listing.title}
-                secondary={`${(c.buyer.id === ME ? c.seller : c.buyer).displayName}: ${c.lastMessage?.body ?? ''}`}
-                slotProps={{
-                  primary: {
-                    noWrap: true,
-                    sx: { fontWeight: weight(c) },
-                  },
-                  secondary: {
-                    noWrap: true,
-                    sx: { fontWeight: weight(c) },
-                  },
-                }}
-              />
-            </ListItemButton>
-          ))}
+              </ListItemButton>
+            )
+          })}
         </List>
       </Box>
 
@@ -237,9 +288,24 @@ export default function MessagesPage() {
               >
                 <ArrowBackIcon />
               </IconButton>
-              <Typography variant="h6" sx={{ flex: 1, px: 1 }} noWrap>
-                {current.listing.title}
-              </Typography>
+              <Box sx={{ flex: 1, px: 1, minWidth: 0 }}>
+                <Typography variant="h6" noWrap>
+                  {current.listing.title}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" noWrap>
+                  {current.buyer.id === ME
+                    ? current.seller.displayName
+                    : current.buyer.displayName}
+                  {(() => {
+                    const otherId =
+                      current.buyer.id === ME
+                        ? current.seller.id
+                        : current.buyer.id
+                    const label = repLabel(otherId)
+                    return label ? ` · ${label}` : ''
+                  })()}
+                </Typography>
+              </Box>
               <Button
                 component={Link}
                 to={`/listings/${current.listing.id}`}
