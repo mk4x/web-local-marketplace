@@ -21,6 +21,9 @@ import kotlinx.serialization.Serializable
 import org.jooq.DSLContext
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.sql.Timestamp
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
 import javax.crypto.SecretKeyFactory
@@ -29,10 +32,12 @@ import javax.crypto.spec.PBEKeySpec
 private const val GOOGLE_ISSUER = "https://accounts.google.com"
 private const val GOOGLE_USERINFO =
     "https://openidconnect.googleapis.com/v1/userinfo"
+private const val SESSION_DURATION_DAYS = 30L
+private const val SESSION_TOKEN_BYTES = 32
 
 @Serializable
 data class Session(
-    val userId: String,
+    val token: String,
 )
 
 data class AppPrincipal(
@@ -76,13 +81,61 @@ suspend fun googleUser(token: OAuthAccessTokenResponse.OAuth2): GoogleUser =
             header(HttpHeaders.Authorization, "Bearer ${token.accessToken}")
         }.body()
 
-val ApplicationCall.appPrincipal: AppPrincipal?
-    get() =
-        runCatching {
-            sessions.get<Session>()?.let { session ->
-                AppPrincipal(UUID.fromString(session.userId))
-            }
-        }.getOrNull()
+fun ApplicationCall.appPrincipal(db: DSLContext): AppPrincipal? =
+    sessions.get<Session>()?.let { session ->
+        db
+            .fetchOptional(
+                """
+                select user_id from account_sessions
+                where token_hash = ? and revoked_at is null and expires_at > now()
+                """.trimIndent(),
+                hashSessionToken(session.token),
+            ).orElse(null)
+            ?.get(0, UUID::class.java)
+            ?.let(::AppPrincipal)
+    }
+
+fun DSLContext.createSession(userId: UUID): Session {
+    val token = newSessionToken()
+    execute(
+        "insert into account_sessions (token_hash, user_id, expires_at) values (?, ?, ?)",
+        hashSessionToken(token),
+        userId,
+        Timestamp.from(
+            OffsetDateTime
+                .now(ZoneOffset.UTC)
+                .plusDays(SESSION_DURATION_DAYS)
+                .toInstant(),
+        ),
+    )
+    return Session(token)
+}
+
+fun DSLContext.revokeSession(session: Session?) {
+    if (session == null) return
+    execute(
+        "update account_sessions set revoked_at = now() where token_hash = ?",
+        hashSessionToken(session.token),
+    )
+}
+
+private val sessionRandom = SecureRandom()
+
+private fun newSessionToken(): String =
+    ByteArray(SESSION_TOKEN_BYTES).also(sessionRandom::nextBytes).let {
+        Base64.getUrlEncoder().withoutPadding().encodeToString(it)
+    }
+
+private fun hashSessionToken(token: String): String =
+    Base64
+        .getUrlEncoder()
+        .withoutPadding()
+        .encodeToString(
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(token.toByteArray(Charsets.UTF_8)),
+        )
+
 private const val PBKDF2_ITERATIONS = 600_000
 private const val SALT_BYTES = 16
 private const val HASH_BYTES = 32

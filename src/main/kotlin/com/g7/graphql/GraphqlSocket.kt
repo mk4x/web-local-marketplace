@@ -47,7 +47,7 @@ private suspend fun DefaultWebSocketServerSession.subscribe(
     id: String,
     request: GraphQlRequest,
 ) {
-    val result = engine.execute(request.toInput(db, call.appPrincipal))
+    val result = engine.execute(request.toInput(db, call.appPrincipal(db)))
     val events: Publisher<ExecutionResult>? = result.getData()
     if (events == null) { // bad query, send the errors back
         sendJson(

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.g7.TestDb
 import com.g7.auth.Session
+import com.g7.auth.createSession
 import com.g7.db.types.CategoryPath
 import com.g7.db.types.EmailAddress
 import com.g7.graphql.graphQl
@@ -92,7 +93,11 @@ class GraphQlTest : DbTest() {
             install(Sessions) { cookie<Session>("APP_SESSION") }
             routing {
                 get("/test-login/{id}") {
-                    call.sessions.set(Session(call.parameters["id"]!!))
+                    call.sessions.set(
+                        dsl.createSession(
+                            UUID.fromString(call.parameters["id"]!!),
+                        ),
+                    )
                     call.respond(HttpStatusCode.NoContent)
                 }
             }

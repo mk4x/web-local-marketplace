@@ -4,6 +4,7 @@
 package com.g7.database.jooq;
 
 
+import com.g7.database.jooq.tables.AccountSessions;
 import com.g7.database.jooq.tables.Categories;
 import com.g7.database.jooq.tables.FlywaySchemaHistory;
 import com.g7.database.jooq.tables.ListingInteractions;
@@ -29,6 +30,8 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index ACCOUNT_SESSIONS_EXPIRY_IDX = Internal.createIndex(DSL.name("account_sessions_expiry_idx"), AccountSessions.ACCOUNT_SESSIONS, new OrderField[] { AccountSessions.ACCOUNT_SESSIONS.EXPIRES_AT }, false);
+    public static final Index ACCOUNT_SESSIONS_USER_IDX = Internal.createIndex(DSL.name("account_sessions_user_idx"), AccountSessions.ACCOUNT_SESSIONS, new OrderField[] { AccountSessions.ACCOUNT_SESSIONS.USER_ID }, false);
     public static final Index CATEGORIES_PATH_GIST_IDX = Internal.createIndex(DSL.name("categories_path_gist_idx"), Categories.CATEGORIES, new OrderField[] { Categories.CATEGORIES.PATH }, false);
     public static final Index FLYWAY_SCHEMA_HISTORY_S_IDX = Internal.createIndex(DSL.name("flyway_schema_history_s_idx"), FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY, new OrderField[] { FlywaySchemaHistory.FLYWAY_SCHEMA_HISTORY.SUCCESS }, false);
     public static final Index LISTING_INTERACTIONS_LISTING_IDX = Internal.createIndex(DSL.name("listing_interactions_listing_idx"), ListingInteractions.LISTING_INTERACTIONS, new OrderField[] { ListingInteractions.LISTING_INTERACTIONS.LISTING_ID, ListingInteractions.LISTING_INTERACTIONS.CREATED_AT.desc() }, false);

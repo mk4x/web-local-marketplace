@@ -4,6 +4,7 @@
 package com.g7.database.jooq;
 
 
+import com.g7.database.jooq.tables.AccountSessions;
 import com.g7.database.jooq.tables.Categories;
 import com.g7.database.jooq.tables.ConversationReviews;
 import com.g7.database.jooq.tables.Conversations;
@@ -54,6 +55,11 @@ import org.jooq.Result;
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * The table <code>public.account_sessions</code>.
+     */
+    public static final AccountSessions ACCOUNT_SESSIONS = AccountSessions.ACCOUNT_SESSIONS;
 
     /**
      * The table <code>public.categories</code>.

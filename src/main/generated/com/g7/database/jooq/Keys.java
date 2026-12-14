@@ -4,6 +4,7 @@
 package com.g7.database.jooq;
 
 
+import com.g7.database.jooq.tables.AccountSessions;
 import com.g7.database.jooq.tables.Categories;
 import com.g7.database.jooq.tables.ConversationReviews;
 import com.g7.database.jooq.tables.Conversations;
@@ -18,6 +19,7 @@ import com.g7.database.jooq.tables.SpatialRefSys;
 import com.g7.database.jooq.tables.UserCredentials;
 import com.g7.database.jooq.tables.UserVersions;
 import com.g7.database.jooq.tables.Users;
+import com.g7.database.jooq.tables.records.AccountSessionsRecord;
 import com.g7.database.jooq.tables.records.CategoriesRecord;
 import com.g7.database.jooq.tables.records.ConversationReviewsRecord;
 import com.g7.database.jooq.tables.records.ConversationsRecord;
@@ -52,6 +54,7 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<AccountSessionsRecord> ACCOUNT_SESSIONS_PKEY = Internal.createUniqueKey(AccountSessions.ACCOUNT_SESSIONS, DSL.name("account_sessions_pkey"), new TableField[] { AccountSessions.ACCOUNT_SESSIONS.TOKEN_HASH }, true);
     public static final UniqueKey<CategoriesRecord> CATEGORIES_PKEY = Internal.createUniqueKey(Categories.CATEGORIES, DSL.name("categories_pkey"), new TableField[] { Categories.CATEGORIES.PATH }, true);
     public static final UniqueKey<ConversationReviewsRecord> CONVERSATION_REVIEWS_PKEY = Internal.createUniqueKey(ConversationReviews.CONVERSATION_REVIEWS, DSL.name("conversation_reviews_pkey"), new TableField[] { ConversationReviews.CONVERSATION_REVIEWS.CONVERSATION_ID, ConversationReviews.CONVERSATION_REVIEWS.REVIEWER_ID }, true);
     public static final UniqueKey<ConversationsRecord> CONVERSATIONS_LISTING_ID_BUYER_ID_KEY = Internal.createUniqueKey(Conversations.CONVERSATIONS, DSL.name("conversations_listing_id_buyer_id_key"), new TableField[] { Conversations.CONVERSATIONS.LISTING_ID, Conversations.CONVERSATIONS.BUYER_ID }, true);
@@ -77,6 +80,7 @@ public class Keys {
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final ForeignKey<AccountSessionsRecord, UsersRecord> ACCOUNT_SESSIONS__ACCOUNT_SESSIONS_USER_ID_FKEY = Internal.createForeignKey(AccountSessions.ACCOUNT_SESSIONS, DSL.name("account_sessions_user_id_fkey"), new TableField[] { AccountSessions.ACCOUNT_SESSIONS.USER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<CategoriesRecord, CategoriesRecord> CATEGORIES__CATEGORIES_PARENT_FKEY = Internal.createForeignKey(Categories.CATEGORIES, DSL.name("categories_parent_fkey"), new TableField[] { Categories.CATEGORIES.PARENT }, Keys.CATEGORIES_PKEY, new TableField[] { Categories.CATEGORIES.PATH }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ConversationReviewsRecord, ConversationsRecord> CONVERSATION_REVIEWS__CONVERSATION_REVIEWS_CONVERSATION_ID_FKEY = Internal.createForeignKey(ConversationReviews.CONVERSATION_REVIEWS, DSL.name("conversation_reviews_conversation_id_fkey"), new TableField[] { ConversationReviews.CONVERSATION_REVIEWS.CONVERSATION_ID }, Keys.CONVERSATIONS_PKEY, new TableField[] { Conversations.CONVERSATIONS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ConversationReviewsRecord, UsersRecord> CONVERSATION_REVIEWS__CONVERSATION_REVIEWS_REVIEWER_ID_FKEY = Internal.createForeignKey(ConversationReviews.CONVERSATION_REVIEWS, DSL.name("conversation_reviews_reviewer_id_fkey"), new TableField[] { ConversationReviews.CONVERSATION_REVIEWS.REVIEWER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);

@@ -8,10 +8,12 @@ import com.g7.auth.Login
 import com.g7.auth.Registration
 import com.g7.auth.Session
 import com.g7.auth.appPrincipal
+import com.g7.auth.createSession
 import com.g7.auth.googleUser
 import com.g7.auth.isGoogleUser
 import com.g7.auth.loginUser
 import com.g7.auth.registerUser
+import com.g7.auth.revokeSession
 import com.g7.auth.userForGoogle
 import com.g7.db.Database
 import com.g7.demo.seedDemoData
@@ -50,6 +52,7 @@ import io.ktor.server.sessions.SessionTransportTransformerMessageAuthentication
 import io.ktor.server.sessions.Sessions
 import io.ktor.server.sessions.clear
 import io.ktor.server.sessions.cookie
+import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
 import io.ktor.server.sessions.set
 import kotlinx.coroutines.CancellationException
@@ -142,7 +145,7 @@ private fun Application.configureRouting(
         images(imageStore)
         authRoutes(db)
         get("/api/me") {
-            val id = call.appPrincipal?.userId
+            val id = call.appPrincipal(db)?.userId
             val profile = id?.let { db.findUsers(listOf(it)).singleOrNull() }
             if (profile ==
                 null
@@ -171,7 +174,7 @@ private fun Application.configureRouting(
                     )
                 } else {
                     val profile = db.userForGoogle(googleUser(token))
-                    call.sessions.set(Session(profile.id.toString()))
+                    call.sessions.set(db.createSession(profile.id))
                     call.respondRedirect("/")
                 }
             }
@@ -182,6 +185,7 @@ private fun Application.configureRouting(
 
 private fun Route.authRoutes(db: DSLContext) {
     post("/api/auth/logout") {
+        db.revokeSession(call.sessions.get<Session>())
         call.sessions.clear<Session>()
         call.respondText("", status = HttpStatusCode.NoContent)
     }
@@ -192,7 +196,7 @@ private fun Route.authRoutes(db: DSLContext) {
                 call.respondRegistrationError(it)
                 return@post
             }
-        call.sessions.set(Session(result.userId.toString()))
+        call.sessions.set(db.createSession(result.userId))
         call.respondProfile(db.findUsers(listOf(result.userId)).single(), false)
     }
     post("/api/auth/login") {
@@ -207,7 +211,7 @@ private fun Route.authRoutes(db: DSLContext) {
             )
             return@post
         }
-        call.sessions.set(Session(result.userId.toString()))
+        call.sessions.set(db.createSession(result.userId))
         call.respondProfile(db.findUsers(listOf(result.userId)).single(), false)
     }
 }
