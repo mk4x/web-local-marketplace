@@ -13,6 +13,9 @@ import com.g7.catalog.v1.GetListingsBySellerRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.g7.catalog.v1.GetListingsResponse
 import com.g7.catalog.v1.Listing
+import com.g7.catalog.v1.ListingHit
+import com.g7.catalog.v1.SearchListingsRequest
+import com.g7.catalog.v1.SearchListingsResponse
 import com.google.protobuf.Timestamp
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -31,6 +34,62 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 private const val DEFAULT_PORT = 50052
+
+private const val SEARCH_LISTINGS = """
+with p as (
+    select
+        cast(? as float8) as lon,
+        cast(? as float8) as lat,
+        cast(? as text) as q,
+        cast(? as category_path) as category,
+        cast(? as listing_kind) as kind,
+        cast(cast(? as text[]) as category_path[]) as categories,
+        cast(cast(? as text[]) as listing_kind[]) as kinds,
+        cast(? as numeric) as min_price,
+        cast(? as numeric) as max_price,
+        cast(? as text) as sort_order,
+        cast(? as integer) as radius_m,
+        cast(? as integer) as page_size,
+        cast(? as integer) as page_offset
+), origin as (
+    select
+        cast(st_setsrid(st_makepoint(lon, lat), 4326) as geography) as pt,
+        websearch_to_tsquery('simple', q) as tsq
+    from p
+)
+select
+    l.listing_id,
+    l.title,
+    cast(l.kind as text) as kind,
+    (l.price).amount as price_amount,
+    (l.price).currency as price_currency,
+    cast(l.image_urls[1] as text) as thumbnail,
+    st_distance(l.location, o.pt) as distance_m
+from current_listings l, p, origin o
+where
+    l.status = 'active'
+    and l.visible_during @> now()
+    and (o.tsq is null or l.search_vector @@ o.tsq)
+    and (p.category is null or l.category <@ p.category)
+    and (p.kind is null or l.kind = p.kind)
+    and (coalesce(cardinality(p.categories), 0) = 0
+        or exists (select 1 from unnest(p.categories) c where l.category <@ c))
+    and (coalesce(cardinality(p.kinds), 0) = 0 or l.kind = any(p.kinds))
+    and (p.min_price is null or (l.price).amount >= p.min_price)
+    and (p.max_price is null or (l.price).amount <= p.max_price)
+    and (p.radius_m is null or st_dwithin(l.location, o.pt, p.radius_m))
+order by
+    case when p.sort_order = 'price_asc'
+        then coalesce((l.price).amount, 999999999999) end asc,
+    case when p.sort_order = 'price_desc'
+        then coalesce((l.price).amount, -1) end desc,
+    case when p.sort_order = 'newest' then l.updated_at end desc,
+    case when p.sort_order = 'distance' then l.location <-> o.pt end asc,
+    ts_rank(l.search_vector, o.tsq) desc,
+    l.location <-> o.pt,
+    l.listing_id
+limit (select page_size from p) offset (select page_offset from p)
+"""
 
 private const val LISTING_COLUMNS = """
     l.listing_id,
@@ -517,6 +576,93 @@ class CatalogService(
                         }
                     }
                 }
+            response.build()
+        }
+
+    override suspend fun searchListings(
+        request: SearchListingsRequest,
+    ): SearchListingsResponse =
+        database.connection { connection ->
+            val response = SearchListingsResponse.newBuilder()
+            connection.prepareStatement(SEARCH_LISTINGS).use { statement ->
+                statement.setDouble(1, request.lon)
+                statement.setDouble(2, request.lat)
+                setOptionalString(
+                    statement,
+                    3,
+                    request.hasText() && request.text.isNotBlank(),
+                    request.text,
+                )
+                setOptionalString(
+                    statement,
+                    4,
+                    request.hasCategory(),
+                    request.category,
+                )
+                setOptionalString(statement, 5, request.hasKind(), request.kind)
+                if (request.categoriesCount > 0) {
+                    statement.setArray(
+                        6,
+                        textArray(request.categoriesList, connection),
+                    )
+                } else {
+                    statement.setNull(6, Types.ARRAY)
+                }
+                if (request.kindsCount > 0) {
+                    statement.setArray(
+                        7,
+                        textArray(request.kindsList, connection),
+                    )
+                } else {
+                    statement.setNull(7, Types.ARRAY)
+                }
+                if (request.hasMinPrice()) {
+                    statement.setBigDecimal(8, BigDecimal(request.minPrice))
+                } else {
+                    statement.setNull(8, Types.NUMERIC)
+                }
+                if (request.hasMaxPrice()) {
+                    statement.setBigDecimal(9, BigDecimal(request.maxPrice))
+                } else {
+                    statement.setNull(9, Types.NUMERIC)
+                }
+                if (request.hasSort()) {
+                    statement.setString(10, request.sort)
+                } else {
+                    statement.setString(10, "relevance")
+                }
+                if (request.hasRadiusM()) {
+                    statement.setInt(11, request.radiusM)
+                } else {
+                    statement.setNull(11, Types.INTEGER)
+                }
+                statement.setInt(12, request.limit)
+                statement.setInt(13, request.offset)
+                statement.executeQuery().use { resultSet ->
+                    while (resultSet.next()) {
+                        val hit =
+                            ListingHit
+                                .newBuilder()
+                                .setId(resultSet.getString("listing_id"))
+                                .setTitle(resultSet.getString("title"))
+                                .setKind(resultSet.getString("kind"))
+                                .setDistanceM(resultSet.getDouble("distance_m"))
+                        val price = resultSet.getBigDecimal("price_amount")
+                        if (price != null) {
+                            hit.setPrice(price.toPlainString())
+                        }
+                        val currency = resultSet.getString("price_currency")
+                        if (currency != null) {
+                            hit.setCurrency(currency)
+                        }
+                        val thumbnail = resultSet.getString("thumbnail")
+                        if (thumbnail != null) {
+                            hit.setThumbnail(thumbnail)
+                        }
+                        response.addHits(hit)
+                    }
+                }
+            }
             response.build()
         }
 
