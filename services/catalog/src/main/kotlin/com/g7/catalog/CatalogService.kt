@@ -8,6 +8,7 @@ package com.g7.catalog
 
 import com.g7.catalog.v1.CatalogServiceGrpcKt
 import com.g7.catalog.v1.CreateListingRequest
+import com.g7.catalog.v1.EditListingRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.g7.catalog.v1.GetListingsResponse
 import com.g7.catalog.v1.Listing
@@ -24,6 +25,7 @@ import java.math.BigDecimal
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.ResultSet
+import java.sql.Types
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -50,6 +52,118 @@ private const val LISTING_COLUMNS = """
     cast(l.delivery as text[]) as delivery,
     st_x(cast(l.location as geometry)) as lon,
     st_y(cast(l.location as geometry)) as lat
+"""
+
+private const val EDIT_LISTING = """
+with r as (
+    select
+        cast(? as uuid) as listing_id,
+        cast(? as uuid) as seller_id,
+        cast(? as bigint) as version,
+        cast(? as text) as change_reason,
+        cast(? as text) as title,
+        cast(? as text) as description,
+        cast(? as numeric) as price,
+        cast(? as listing_kind) as kind,
+        cast(? as category_path) as category,
+        cast(? as text[]) as image_urls,
+        cast(? as float8) as lon,
+        cast(? as float8) as lat,
+        cast(? as integer) as quantity,
+        cast(? as boolean) as price_negotiable,
+        cast(? as listing_status) as status
+    )
+), cur as (
+    select c.*
+    from listings_current c
+    join r on
+        r.listing_id = c.listing_id
+        and r.version = c.version
+        and r.seller_id = c.seller_id
+    for update of c
+), v as (
+    insert into listing_versions (
+        listing_id,
+        version,
+        prev_version,
+        created_by,
+        change_reason,
+        title,
+        description,
+        category,
+        tags,
+        attributes,
+        image_urls,
+        kind,
+        status,
+        condition,
+        price,
+        budget,
+        price_negotiable,
+        quantity,
+        delivery,
+        location,
+        pickup_address,
+        pickup_radius,
+        visible_during,
+        pickup_windows,
+        relist_every,
+        is_deleted
+    )
+    select
+        cur.listing_id,
+        cur.version + 1,
+        cur.version,
+        cur.seller_id,
+        r.change_reason,
+        coalesce(r.title, cur.title),
+        coalesce(r.description, cur.description),
+        coalesce(r.category, cur.category),
+        cur.tags,
+        cur.attributes,
+        coalesce(cast(r.image_urls as image_path_list), cur.image_urls),
+        coalesce(r.kind, cur.kind),
+        coalesce(r.status, cur.status),
+        cur.condition,
+        case
+            when coalesce(r.kind, cur.kind) in ('free', 'trade') then null
+            when r.price is null then cur.price
+            else cast(row(r.price, coalesce((cur.price).currency, 'dkk')) as price)
+        end,
+        cur.budget,
+        coalesce(r.price_negotiable, cur.price_negotiable),
+        coalesce(r.quantity, cur.quantity),
+        cur.delivery,
+        case
+            when r.lon is null or r.lat is null then cur.location
+            else cast(st_setsrid(st_makepoint(r.lon, r.lat), 4326) as geography)
+        end,
+        cur.pickup_address,
+        cur.pickup_radius,
+        cur.visible_during,
+        cur.pickup_windows,
+        cur.relist_every,
+        coalesce(r.status, cur.status) = 'removed'
+    from cur
+    join r on r.listing_id = cur.listing_id
+    returning *
+)
+update listings_current c
+set version = v.version,
+    updated_at = v.created_at,
+    title = v.title,
+    description = v.description,
+    category = v.category,
+    image_urls = v.image_urls,
+    kind = v.kind,
+    status = v.status,
+    price = v.price,
+    price_negotiable = v.price_negotiable,
+    quantity = v.quantity,
+    location = v.location,
+    is_deleted = v.is_deleted
+from v
+where c.listing_id = v.listing_id
 """
 
 private const val INSERT_LISTING = """
@@ -283,6 +397,97 @@ internal class CatalogService(
         val found =
             getListings(
                 GetListingsRequest.newBuilder().addIds(id.toString()).build(),
+            )
+        return found.getListings(0)
+    }
+
+    override suspend fun editListing(request: EditListingRequest): Listing {
+        val listingId = parseUuid(request.listingId, "listing id")
+        val sellerId = parseUuid(request.sellerId, "seller id")
+        val changed =
+            database.transaction { connection ->
+                connection.prepareStatement(EDIT_LISTING).use { statement ->
+                    statement.setObject(1, listingId)
+                    statement.setObject(2, sellerId)
+                    statement.setLong(3, request.expectedVersion)
+                    statement.setString(4, request.reason)
+                    setOptionalString(
+                        statement,
+                        5,
+                        request.hasTitle(),
+                        request.title,
+                    )
+                    setOptionalString(
+                        statement,
+                        6,
+                        request.hasDescription(),
+                        request.description,
+                    )
+                    if (request.hasPrice()) {
+                        statement.setBigDecimal(7, BigDecimal(request.price))
+                    } else {
+                        statement.setNull(7, Types.NUMERIC)
+                    }
+                    setOptionalString(
+                        statement,
+                        8,
+                        request.hasKind(),
+                        request.kind,
+                    )
+                    setOptionalString(
+                        statement,
+                        9,
+                        request.hasCategory(),
+                        request.category,
+                    )
+                    if (request.replaceImageUrls) {
+                        statement.setArray(
+                            10,
+                            textArray(request.imageUrlsList, connection),
+                        )
+                    } else {
+                        statement.setNull(10, Types.ARRAY)
+                    }
+                    if (request.hasLon()) {
+                        statement.setDouble(11, request.lon)
+                    } else {
+                        statement.setNull(11, Types.DOUBLE)
+                    }
+                    if (request.hasLat()) {
+                        statement.setDouble(12, request.lat)
+                    } else {
+                        statement.setNull(12, Types.DOUBLE)
+                    }
+                    if (request.hasQuantity()) {
+                        statement.setInt(13, request.quantity)
+                    } else {
+                        statement.setNull(13, Types.INTEGER)
+                    }
+                    if (request.hasNegotiable()) {
+                        statement.setBoolean(14, request.negotiable)
+                    } else {
+                        statement.setNull(14, Types.BOOLEAN)
+                    }
+                    setOptionalString(
+                        statement,
+                        15,
+                        request.hasStatus(),
+                        request.status,
+                    )
+                    statement.executeUpdate()
+                }
+            }
+        if (changed == 0) {
+            fail(Status.ABORTED, "Listing was changed by someone else")
+        }
+
+        val found =
+            getListings(
+                GetListingsRequest
+                    .newBuilder()
+                    .addIds(
+                        listingId.toString(),
+                    ).build(),
             )
         return found.getListings(0)
     }
