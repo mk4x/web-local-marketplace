@@ -9,7 +9,10 @@ import {
   Card,
   CardContent,
   CircularProgress,
+  Checkbox,
   FormControl,
+  FormControlLabel,
+  FormGroup,
   IconButton,
   InputLabel,
   MenuItem,
@@ -26,10 +29,13 @@ import AnimatedDrawer from '../components/AnimatedDrawer'
 import GoogleLocationPicker from '../components/GoogleLocationPicker'
 import type { MapLocation } from '../components/GoogleLocationPicker'
 import { validateImageFile } from '../utils/imageValidation'
+import TagInput from '../components/TagInput'
 
 type FieldErrors = {
   title?: string
   price?: string
+  quantity?: string
+  delivery?: string
   city?: string
   file?: string
 }
@@ -50,6 +56,11 @@ export default function CreateListingPage({
     kind: 'sale',
     price: '',
     city: 'Odense',
+    tags: [] as string[],
+    condition: '',
+    quantity: '1',
+    negotiable: false,
+    delivery: ['pickup'] as string[],
   })
   const [location, setLocation] = useState<MapLocation>({
     lng: 10.39,
@@ -165,6 +176,13 @@ export default function CreateListingPage({
     ) {
       nextErrors.price = 'Enter a positive number or zero.'
     }
+    const quantity = Number(form.quantity)
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      nextErrors.quantity = 'Quantity must be a whole number of at least 1.'
+    }
+    if (form.delivery.length === 0) {
+      nextErrors.delivery = 'Choose at least one delivery option.'
+    }
     if (!form.city.trim()) nextErrors.city = 'Choose a place on the map.'
     setFieldErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
@@ -188,13 +206,22 @@ export default function CreateListingPage({
       try {
         const imageUrls = file ? await uploadImages('listings', [file]) : []
         const id = await createListing(
-          { ...form, lon: location.lng, lat: location.lat, imageUrls },
+          {
+            ...form,
+            tags: form.tags,
+            condition: form.condition || null,
+            quantity,
+            lon: location.lng,
+            lat: location.lat,
+            imageUrls,
+          },
           sellerId,
         )
         delivered = true
         cleanup()
         setShowPublishProgress(false)
         setPublishState('idle')
+        onClose()
         navigate(`/listings/${id}`)
       } catch {
         requestInFlight = false
@@ -312,6 +339,101 @@ export default function CreateListingPage({
                     />
                   )}
                 </Stack>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={form.negotiable}
+                      onChange={(e) =>
+                        setForm({ ...form, negotiable: e.target.checked })
+                      }
+                    />
+                  }
+                  label="Price is negotiable"
+                />
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                  <FormControl fullWidth>
+                    <InputLabel>Condition</InputLabel>
+                    <Select
+                      label="Condition"
+                      value={form.condition}
+                      onChange={(e) =>
+                        setForm({ ...form, condition: e.target.value })
+                      }
+                    >
+                      <MenuItem value="new">New</MenuItem>
+                      <MenuItem value="like_new">Like new</MenuItem>
+                      <MenuItem value="good">Good</MenuItem>
+                      <MenuItem value="fair">Fair</MenuItem>
+                      <MenuItem value="poor">Poor</MenuItem>
+                    </Select>
+                  </FormControl>
+                  <TextField
+                    label="Quantity"
+                    type="number"
+                    value={form.quantity}
+                    error={Boolean(fieldErrors.quantity)}
+                    helperText={fieldErrors.quantity}
+                    onChange={(e) =>
+                      setForm({ ...form, quantity: e.target.value })
+                    }
+                    onKeyDown={(event) => {
+                      if (
+                        event.key.length === 1 &&
+                        !/\d/.test(event.key) &&
+                        !event.ctrlKey &&
+                        !event.metaKey
+                      )
+                        event.preventDefault()
+                    }}
+                    onBeforeInput={(event) => {
+                      const data = (event.nativeEvent as InputEvent).data
+                      if (data && /\D/.test(data)) event.preventDefault()
+                    }}
+                    slotProps={{ htmlInput: { min: 1, step: 1 } }}
+                    fullWidth
+                  />
+                </Stack>
+                <Box>
+                  <Typography variant="body2" color="text.secondary">
+                    Delivery options
+                  </Typography>
+                  <FormGroup row>
+                    {[
+                      ['pickup', 'Pickup'],
+                      ['local_delivery', 'Local delivery'],
+                      ['shipping', 'Shipping'],
+                    ].map(([value, label]) => (
+                      <FormControlLabel
+                        key={value}
+                        control={
+                          <Checkbox
+                            checked={form.delivery.includes(value)}
+                            onChange={(e) =>
+                              setForm({
+                                ...form,
+                                delivery: e.target.checked
+                                  ? [...form.delivery, value]
+                                  : form.delivery.filter(
+                                      (item) => item !== value,
+                                    ),
+                              })
+                            }
+                          />
+                        }
+                        label={label}
+                      />
+                    ))}
+                  </FormGroup>
+                  {fieldErrors.delivery && (
+                    <Typography variant="body2" color="error">
+                      {fieldErrors.delivery}
+                    </Typography>
+                  )}
+                </Box>
+                <TagInput
+                  value={form.tags}
+                  onChange={(tags) => setForm({ ...form, tags })}
+                />
                 <CategoryTree
                   categories={categories}
                   selectedItems={selectedCategories}

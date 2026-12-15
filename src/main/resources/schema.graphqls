@@ -110,7 +110,6 @@ input NewListingInput {
   lat: Float!
   city: String!
   price: String
-  currency: String
   description: String
   tags: [String!]
   kind: ListingKind
@@ -134,12 +133,17 @@ input ListingEditInput {
   price: String
   kind: ListingKind
   category: String
+  tags: [String!]
   imageUrls: [String!]
   lon: Float
   lat: Float
   quantity: Int
   negotiable: Boolean
+  condition: ListingCondition
+  delivery: [DeliveryOption!]
   status: ListingStatus
+  clearPrice: Boolean
+  clearCondition: Boolean
 }
 
 input SearchFilterInput {

@@ -11,6 +11,7 @@ export async function getListing(id: string) {
       listing(id: $id) {
       id sellerId sellerName version title description
       category kind status price imageUrls lon lat
+      tags condition currency negotiable quantity delivery
       seller { id displayName avatarUrl bio }
     }
   }`,
@@ -44,12 +45,18 @@ export type ListingDetail = {
   title: string
   description: string
   category: string
+  tags: string[]
   kind: string
   status: string
   price: string | null
   imageUrls: string[]
   lon: number | null
   lat: number | null
+  condition: string | null
+  currency: string | null
+  negotiable: boolean
+  quantity: number
+  delivery: string[]
   seller: {
     id: string
     displayName: string
@@ -68,12 +75,17 @@ export type ListingEdit = {
   price?: string
   kind?: string
   category?: string
+  tags?: string[]
   imageUrls?: string[]
   lon?: number
   lat?: number
   quantity?: number
   negotiable?: boolean
+  condition?: string
+  delivery?: string[]
   status?: string
+  clearPrice?: boolean
+  clearCondition?: boolean
 }
 
 export type NewListing = {
@@ -82,6 +94,11 @@ export type NewListing = {
   category: string
   kind: string
   price: string
+  tags: string[]
+  condition: string | null
+  negotiable: boolean
+  quantity: number
+  delivery: string[]
   imageUrls?: string[]
   lon: number
   lat: number
@@ -132,15 +149,17 @@ export async function searchListings(
   return data.searchListings
 }
 
-export async function getMyListings() {
+export async function getMyListings(limit = 50, offset = 0) {
   const data = await request<{ myListings: ListingDetail[] }>(
     url,
-    `query {
-      myListings {
+    `query ($limit: Int!, $offset: Int!) {
+      myListings(limit: $limit, offset: $offset) {
         id sellerId sellerName version title description
         category kind status price imageUrls lon lat
+        tags condition currency negotiable quantity delivery
       }
     }`,
+    { limit, offset },
   )
   return data.myListings
 }
@@ -214,6 +233,7 @@ export async function editListing(input: ListingEdit) {
       editListing(input: $input) {
         id sellerId sellerName version title description
         category kind status price imageUrls lon lat
+        tags condition currency negotiable quantity delivery
       }
     }`,
     { input },

@@ -18,8 +18,6 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  SpeedDial,
-  SpeedDialIcon,
   Typography,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -35,7 +33,6 @@ import {
   toHit,
 } from '../api/listings'
 import CategoryTree from '../components/CategoryTree'
-import CreateListingPage from './CreateListingPage'
 import ListingCard from '../components/ListingCard'
 import type { CurrentUser } from '../api/auth'
 
@@ -51,7 +48,6 @@ const typeOptions = [
 ]
 
 export default function BrowsePage({ search, user }: Props) {
-  const [createOpen, setCreateOpen] = useState(false)
   const [params, setParams] = useSearchParams()
   useEffect(() => {
     const root = document.documentElement
@@ -441,27 +437,6 @@ export default function BrowsePage({ search, user }: Props) {
           )}
         </Box>
       </Stack>
-      {user && (
-        <SpeedDial
-          ariaLabel="Create a listing"
-          icon={
-            <SpeedDialIcon
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            />
-          }
-          onClick={() => setCreateOpen(true)}
-          sx={{ position: 'fixed', right: 24, bottom: 24 }}
-        />
-      )}
-      <CreateListingPage
-        user={user}
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-      />
     </Box>
   )
 }

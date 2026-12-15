@@ -143,7 +143,7 @@ export default function Header({ user }: Props) {
               <MenuItem
                 onClick={() => {
                   setMenuAnchor(null)
-                  navigate('/mylistings')
+                  navigate('/my-listings')
                 }}
               >
                 My listings
