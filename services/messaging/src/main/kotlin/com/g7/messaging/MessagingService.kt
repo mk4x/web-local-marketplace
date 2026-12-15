@@ -8,16 +8,25 @@
 
 package com.g7.messaging
 
+import com.g7.chat.insertReview
+import com.g7.chat.reputationFor
+import com.g7.chat.reviewFor
+import com.g7.database.jooq.tables.pojos.ConversationReviews
 import com.g7.messaging.v1.Conversation
+import com.g7.messaging.v1.GetConversationRequest
 import com.g7.messaging.v1.GetConversationsRequest
 import com.g7.messaging.v1.GetConversationsResponse
 import com.g7.messaging.v1.GetMessagesRequest
 import com.g7.messaging.v1.GetMessagesResponse
+import com.g7.messaging.v1.GetReputationRequest
 import com.g7.messaging.v1.MarkReadRequest
 import com.g7.messaging.v1.Message
 import com.g7.messaging.v1.MessagingServiceGrpcKt
+import com.g7.messaging.v1.Reputation
+import com.g7.messaging.v1.Review
 import com.g7.messaging.v1.SendMessageRequest
 import com.g7.messaging.v1.StartConversationRequest
+import com.g7.messaging.v1.SubmitReviewRequest
 import com.google.protobuf.Timestamp
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -27,7 +36,8 @@ import io.grpc.StatusException
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.flywaydb.core.Flyway
+import org.jooq.SQLDialect
+import org.jooq.impl.DSL
 import java.sql.Connection
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -39,7 +49,6 @@ private const val MAX_PAGE_SIZE = 100
 
 fun main() {
     val database = MessagingDatabase(configuredDataSource())
-    database.migrate()
     val port = System.getenv("PORT")?.toIntOrNull() ?: DEFAULT_PORT
     val server: Server =
         NettyServerBuilder
@@ -57,7 +66,7 @@ fun main() {
     server.awaitTermination()
 }
 
-internal class MessagingService(
+class MessagingService(
     private val database: MessagingDatabase,
 ) : MessagingServiceGrpcKt.MessagingServiceCoroutineImplBase() {
     override suspend fun startConversation(
@@ -66,7 +75,20 @@ internal class MessagingService(
         database.transaction { connection ->
             val listingId = parseUuid(request.listingId, "listing id")
             val buyerId = parseUuid(request.buyerId, "buyer id")
-            val sellerId = parseUuid(request.sellerId, "seller id")
+            val sellerId = requireListingStatus(listingId, "active", connection)
+            if (request.sellerId.isNotEmpty() &&
+                sellerId.toString() != request.sellerId
+            ) {
+                fail(
+                    Status.PERMISSION_DENIED,
+                    "Listing conversation has a different seller",
+                )
+            }
+            if (sellerId ==
+                buyerId
+            ) {
+                fail(Status.INVALID_ARGUMENT, "Cannot message yourself")
+            }
             requireBody(request.body)
             connection
                 .prepareStatement(
@@ -93,8 +115,13 @@ internal class MessagingService(
                     "Listing conversation has a different seller",
                 )
             }
-            insertMessage(conversationId, buyerId, request.body, connection)
-            conversationForUser(conversationId, buyerId, connection)
+            val message =
+                insertMessage(conversationId, buyerId, request.body, connection)
+            conversationForUser(
+                conversationId,
+                buyerId,
+                connection,
+            ).toBuilder().setLastMessage(message).build()
         }
 
     override suspend fun sendMessage(request: SendMessageRequest): Message =
@@ -104,7 +131,54 @@ internal class MessagingService(
             val senderId = parseUuid(request.senderId, "sender id")
             requireBody(request.body)
             requireParticipant(conversationId, senderId, connection)
+            requireListingStatus(
+                conversationRow(conversationId, connection).listingId,
+                "active",
+                connection,
+            )
             insertMessage(conversationId, senderId, request.body, connection)
+        }
+
+    override suspend fun getConversation(
+        request: GetConversationRequest,
+    ): Conversation =
+        database.connection { connection ->
+            conversationForUser(
+                parseUuid(request.conversationId, "conversation id"),
+                parseUuid(request.userId, "user id"),
+                connection,
+            )
+        }
+
+    override suspend fun submitReview(request: SubmitReviewRequest): Review =
+        database.transaction { connection ->
+            val id = parseUuid(request.conversationId, "conversation id")
+            val userId = parseUuid(request.userId, "user id")
+            requireParticipant(id, userId, connection)
+            requireListingStatus(
+                conversationRow(id, connection).listingId,
+                "sold",
+                connection,
+            )
+            val review =
+                connection.dsl().insertReview(id, userId, request.thumbsUp)
+                    ?: fail(Status.ALREADY_EXISTS, "Already reviewed")
+            review.toProto()
+        }
+
+    override suspend fun getReputation(
+        request: GetReputationRequest,
+    ): Reputation =
+        database.connection { connection ->
+            val score =
+                connection.dsl().reputationFor(
+                    parseUuid(request.userId, "user id"),
+                )
+            Reputation
+                .newBuilder()
+                .setUp(score.up)
+                .setDown(score.down)
+                .build()
         }
 
     override suspend fun getConversations(
@@ -156,15 +230,17 @@ internal class MessagingService(
                     if (request.limit == 0) DEFAULT_PAGE_SIZE else it
                 }
             val cursor =
-                request.beforeMessageId
-                    .takeIf { request.hasBeforeMessageId() }
-                    ?.let {
-                        messageCursor(
-                            parseUuid(it, "before message id"),
-                            conversationId,
-                            connection,
-                        )
-                    }
+                if (request.hasBeforeMessageId()) {
+                    messageCursor(
+                        parseUuid(request.beforeMessageId, "before message id"),
+                        conversationId,
+                        connection,
+                    )
+                        ?: return@connection GetMessagesResponse
+                            .getDefaultInstance()
+                } else {
+                    null
+                }
             val messages =
                 if (cursor == null) {
                     connection
@@ -249,7 +325,7 @@ internal class MessagingService(
                 .prepareStatement(
                     """
                         UPDATE conversations
-                        SET $column = now()
+                        SET $column = clock_timestamp()
                         WHERE id = ?
                     """.trimIndent(),
                 ).use { statement ->
@@ -260,19 +336,9 @@ internal class MessagingService(
         }
 }
 
-internal class MessagingDatabase(
+class MessagingDatabase(
     private val dataSource: HikariDataSource,
 ) : AutoCloseable {
-    fun migrate() {
-        Flyway
-            .configure()
-            .dataSource(
-                dataSource,
-            ).locations("classpath:db/migration")
-            .load()
-            .migrate()
-    }
-
     suspend fun <T> connection(block: (Connection) -> T): T =
         withContext(Dispatchers.IO) { dataSource.connection.use(block) }
 
@@ -296,10 +362,10 @@ private fun configuredDataSource(): HikariDataSource =
     HikariDataSource(
         HikariConfig().apply {
             jdbcUrl =
-                System.getenv("MESSAGING_DB_URL")
-                    ?: "jdbc:postgresql://localhost:5433/messaging"
-            username = System.getenv("MESSAGING_DB_USER") ?: "messaging"
-            password = System.getenv("MESSAGING_DB_PASSWORD") ?: "messaging"
+                System.getenv("DB_URL")
+                    ?: "jdbc:postgresql://localhost:5432/app"
+            username = System.getenv("DB_USER") ?: "app"
+            password = System.getenv("DB_PASSWORD") ?: "app"
         },
     )
 
@@ -499,7 +565,14 @@ private fun conversationForUser(
         .apply { lastMessage?.let(::setLastMessage) }
         .apply { reads.first?.let { setOtherLastReadAt(it.toTimestamp()) } }
         .setUnreadCount(unread)
-        .build()
+        .apply {
+            connection
+                .dsl()
+                .reviewFor(
+                    id,
+                    userId,
+                )?.let { setMyReview(it.toProto()) }
+        }.build()
 }
 
 private fun participantFor(
@@ -527,21 +600,26 @@ private fun insertMessage(
     senderId: UUID,
     body: String,
     connection: Connection,
-): Message =
-    connection
+): Message {
+    connection.dsl().fetchOne(
+        "select id from conversations where id = ? for update",
+        conversationId,
+    )
+    return connection
         .prepareStatement(
             """
                 INSERT INTO messages (
                     conversation_id,
                     sender_id,
-                    body
-                ) VALUES (?, ?, ?)
+                    body,
+                    created_at
+                ) VALUES (?, ?, ?, clock_timestamp())
                 RETURNING id, created_at
             """.trimIndent(),
         ).use { statement ->
             statement.setObject(1, conversationId)
             statement.setObject(2, senderId)
-            statement.setString(3, body.trim())
+            statement.setString(3, body)
             statement.executeQuery().use { result ->
                 if (!result.next()) {
                     fail(
@@ -554,7 +632,7 @@ private fun insertMessage(
                     .setId(result.getObject("id", UUID::class.java).toString())
                     .setConversationId(conversationId.toString())
                     .setSenderId(senderId.toString())
-                    .setBody(body.trim())
+                    .setBody(body)
                     .setCreatedAt(
                         result
                             .getObject(
@@ -564,12 +642,13 @@ private fun insertMessage(
                     ).build()
             }
         }
+}
 
 private fun messageCursor(
     id: UUID,
     conversationId: UUID,
     connection: Connection,
-): MessageCursor =
+): MessageCursor? =
     connection
         .prepareStatement(
             """
@@ -581,12 +660,7 @@ private fun messageCursor(
             it.setObject(1, id)
             it.setObject(2, conversationId)
             it.executeQuery().use { result ->
-                if (!result.next()) {
-                    fail(
-                        Status.INVALID_ARGUMENT,
-                        "Before message was not found",
-                    )
-                }
+                if (!result.next()) return null
                 MessageCursor(
                     id,
                     result.getObject("created_at", OffsetDateTime::class.java),
@@ -622,7 +696,9 @@ private fun parseUuid(
     }.getOrElse { fail(Status.INVALID_ARGUMENT, "Invalid $label") }
 
 private fun requireBody(body: String) {
-    if (body.trim().isEmpty() || body.length > MAX_MESSAGE_LENGTH) {
+    if (body.isBlank() ||
+        body.codePointCount(0, body.length) > MAX_MESSAGE_LENGTH
+    ) {
         fail(
             Status.INVALID_ARGUMENT,
             "Message body must contain 1-$MAX_MESSAGE_LENGTH characters",
@@ -634,3 +710,30 @@ private fun fail(
     status: Status,
     message: String,
 ): Nothing = throw StatusException(status.withDescription(message))
+
+private fun Connection.dsl() = DSL.using(this, SQLDialect.POSTGRES)
+
+private fun requireListingStatus(
+    id: UUID,
+    status: String,
+    connection: Connection,
+): UUID {
+    val result =
+        connection.dsl().fetchOne(
+            "select seller_id, status::text from listings_current where listing_id = ? for share",
+            id,
+        ) ?: fail(Status.NOT_FOUND, "Listing was not found")
+    if (result.get(1, String::class.java) != status) {
+        fail(Status.FAILED_PRECONDITION, "Listing is not $status")
+    }
+    return result.get(0, UUID::class.java)
+}
+
+private fun ConversationReviews.toProto(): Review =
+    Review
+        .newBuilder()
+        .setConversationId(conversationId.toString())
+        .setReviewerId(reviewerId.toString())
+        .setThumbsUp(thumbsUp)
+        .setCreatedAt(createdAt.toTimestamp())
+        .build()

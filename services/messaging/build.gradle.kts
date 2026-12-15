@@ -19,6 +19,8 @@ repositories {
 
 dependencies {
     implementation(project(":services:contracts"))
+    implementation(project(":services:storage"))
+    testImplementation(testFixtures(project(":services:storage")))
     implementation("io.grpc:grpc-netty-shaded:1.86.0")
     implementation("io.grpc:grpc-kotlin-stub:1.5.0")
     implementation("org.flywaydb:flyway-core:13.14.0")
@@ -28,6 +30,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("ch.qos.logback:logback-classic:1.6.8")
     testImplementation(kotlin("test-junit5"))
+    testImplementation(project(":services:accounts"))
+    testImplementation(project(":services:catalog"))
     testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
 }
 

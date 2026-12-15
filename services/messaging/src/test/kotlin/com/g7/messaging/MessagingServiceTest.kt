@@ -1,18 +1,28 @@
 package com.g7.messaging
 
+import com.g7.TestDb
+import com.g7.database.jooq.enums.ListingStatus
+import com.g7.db.types.CategoryPath
+import com.g7.db.types.EmailAddress
+import com.g7.listing.ListingEdit
+import com.g7.listing.NewListing
+import com.g7.listing.createListings
+import com.g7.listing.editListings
 import com.g7.messaging.v1.GetConversationsRequest
 import com.g7.messaging.v1.GetMessagesRequest
+import com.g7.messaging.v1.GetReputationRequest
 import com.g7.messaging.v1.MarkReadRequest
 import com.g7.messaging.v1.Message
 import com.g7.messaging.v1.SendMessageRequest
 import com.g7.messaging.v1.StartConversationRequest
+import com.g7.messaging.v1.SubmitReviewRequest
+import com.g7.user.NewUser
+import com.g7.user.createUsers
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import io.grpc.Status
 import io.grpc.StatusException
 import kotlinx.coroutines.runBlocking
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.DockerImageName
 import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -20,31 +30,41 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-private val databaseContainer =
-    PostgreSQLContainer(
-        DockerImageName.parse("postgres:18-alpine"),
-    ).apply { start() }
-
 class MessagingServiceTest {
     private val buyer = UUID.randomUUID()
     private val seller = UUID.randomUUID()
     private val outsider = UUID.randomUUID()
+    private val listing = UUID.randomUUID()
     private lateinit var database: MessagingDatabase
     private lateinit var service: MessagingService
 
     @BeforeTest
     fun setUp() {
         database = MessagingDatabase(testDataSource())
-        database.migrate()
-        call {
-            database.connection { connection ->
-                connection.createStatement().use { statement ->
-                    statement.execute(
-                        "truncate messages, conversations cascade",
-                    )
-                }
-            }
-        }
+        TestDb.reset()
+        TestDb.dsl.createUsers(
+            listOf(
+                NewUser(EmailAddress("buyer@example.com"), "Buyer", id = buyer),
+                NewUser(
+                    EmailAddress("seller@example.com"),
+                    "Seller",
+                    id = seller,
+                ),
+            ),
+        )
+        TestDb.dsl.createListings(
+            listOf(
+                NewListing(
+                    seller,
+                    "Test bicycle",
+                    CategoryPath.parse("vehicles.bikes"),
+                    10.4,
+                    55.39,
+                    "Odense",
+                    id = listing,
+                ),
+            ),
+        )
         service = MessagingService(database)
     }
 
@@ -62,7 +82,7 @@ class MessagingServiceTest {
                 service.startConversation(
                     StartConversationRequest
                         .newBuilder()
-                        .setListingId(UUID.randomUUID().toString())
+                        .setListingId(listing.toString())
                         .setBuyerId(buyer.toString())
                         .setSellerId(seller.toString())
                         .setBody("Is this still available?")
@@ -189,7 +209,7 @@ class MessagingServiceTest {
                     service.startConversation(
                         StartConversationRequest
                             .newBuilder()
-                            .setListingId(UUID.randomUUID().toString())
+                            .setListingId(listing.toString())
                             .setBuyerId(buyer.toString())
                             .setSellerId(seller.toString())
                             .setBody(" ")
@@ -200,12 +220,65 @@ class MessagingServiceTest {
         assertEquals(Status.Code.INVALID_ARGUMENT, error.status.code)
     }
 
+    @Test
+    fun `sold listings accept one review and reject messages`() {
+        val conversation = createConversation()
+        val review =
+            SubmitReviewRequest
+                .newBuilder()
+                .setConversationId(conversation.id)
+                .setUserId(buyer.toString())
+                .setThumbsUp(true)
+                .build()
+
+        fun submit() = call { service.submitReview(review) }
+        val open = assertFailsWith<StatusException> { submit() }
+        assertEquals(Status.Code.FAILED_PRECONDITION, open.status.code)
+        TestDb.dsl.editListings(
+            listOf(
+                ListingEdit(
+                    listing,
+                    seller,
+                    1,
+                    "Sold",
+                    status = ListingStatus.sold,
+                ),
+            ),
+        )
+
+        val closed =
+            assertFailsWith<StatusException> {
+                send(
+                    conversation.id,
+                    "Still for sale?",
+                )
+            }
+        assertEquals(Status.Code.FAILED_PRECONDITION, closed.status.code)
+        val submitted = submit()
+        assertEquals(buyer.toString(), submitted.reviewerId)
+        val duplicate = assertFailsWith<StatusException> { submit() }
+        assertEquals(Status.Code.ALREADY_EXISTS, duplicate.status.code)
+
+        val score =
+            call {
+                service.getReputation(
+                    GetReputationRequest
+                        .newBuilder()
+                        .setUserId(
+                            seller.toString(),
+                        ).build(),
+                )
+            }
+        assertEquals(1, score.up)
+        assertEquals(0, score.down)
+    }
+
     private fun createConversation() =
         call {
             service.startConversation(
                 StartConversationRequest
                     .newBuilder()
-                    .setListingId(UUID.randomUUID().toString())
+                    .setListingId(listing.toString())
                     .setBuyerId(buyer.toString())
                     .setSellerId(seller.toString())
                     .setBody("hello")
@@ -231,9 +304,9 @@ class MessagingServiceTest {
     private fun testDataSource() =
         HikariDataSource(
             HikariConfig().apply {
-                jdbcUrl = databaseContainer.jdbcUrl
-                username = databaseContainer.username
-                password = databaseContainer.password
+                jdbcUrl = TestDb.container.jdbcUrl
+                username = TestDb.container.username
+                password = TestDb.container.password
             },
         )
 

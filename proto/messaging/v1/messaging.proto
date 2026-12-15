@@ -8,6 +8,9 @@ option java_multiple_files = true;
 option java_package = "com.g7.messaging.v1";
 
 service MessagingService {
+  rpc GetConversation(GetConversationRequest) returns (Conversation);
+  rpc SubmitReview(SubmitReviewRequest) returns (Review);
+  rpc GetReputation(GetReputationRequest) returns (Reputation);
   rpc StartConversation(StartConversationRequest) returns (Conversation);
   rpc SendMessage(SendMessageRequest) returns (Message);
   rpc GetConversations(GetConversationsRequest)
@@ -24,6 +27,7 @@ message Conversation {
   optional Message last_message = 5;
   google.protobuf.Timestamp other_last_read_at = 6;
   int32 unread_count = 7;
+  Review my_review = 8;
 }
 
 message Message {
@@ -32,6 +36,33 @@ message Message {
   string sender_id = 3;
   string body = 4;
   google.protobuf.Timestamp created_at = 5;
+}
+
+message GetConversationRequest {
+  string conversation_id = 1;
+  string user_id = 2;
+}
+
+message SubmitReviewRequest {
+  string conversation_id = 1;
+  string user_id = 2;
+  bool thumbs_up = 3;
+}
+
+message Review {
+  string conversation_id = 1;
+  string reviewer_id = 2;
+  bool thumbs_up = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message GetReputationRequest {
+  string user_id = 1;
+}
+
+message Reputation {
+  int32 up = 1;
+  int32 down = 2;
 }
 
 message StartConversationRequest {

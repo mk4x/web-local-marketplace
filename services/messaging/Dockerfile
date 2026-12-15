@@ -4,12 +4,7 @@ COPY gradlew .
 COPY gradle gradle
 COPY build.gradle.kts settings.gradle.kts gradle.properties ./
 COPY proto proto
-COPY services/contracts services/contracts
-COPY services/images services/images
-COPY services/accounts services/accounts
-COPY services/messaging services/messaging
-COPY services/catalog services/catalog
-COPY services/recommendations services/recommendations
+COPY services services
 RUN chmod +x gradlew
 RUN ./gradlew :services:messaging:installDist --no-daemon
 
