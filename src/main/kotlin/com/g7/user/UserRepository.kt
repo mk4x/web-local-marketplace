@@ -33,6 +33,10 @@ data class ProfileEdit(
     val removeAvatar: Boolean = false,
     val email: String? = null,
     val password: String? = null,
+    val locale: String? = null,
+    val lon: Double? = null,
+    val lat: Double? = null,
+    val clearLocation: Boolean = false,
 )
 
 data class UserProfile(
@@ -102,7 +106,11 @@ with r as (
         phone text,
         bio text,
         avatar_url text,
-        remove_avatar boolean
+        remove_avatar boolean,
+        locale text,
+        lon float8,
+        lat float8,
+        clear_location boolean
     )
 ), cur as (
     select v.*
@@ -141,8 +149,11 @@ with r as (
         case when r.remove_avatar then null
             else coalesce(r.avatar_url, cur.avatar_url)
         end,
-        cur.locale,
-        cur.home_location,
+        coalesce(r.locale, cur.locale),
+        case when r.clear_location then null
+            when r.lon is null or r.lat is null then cur.home_location
+            else cast(st_setsrid(st_makepoint(r.lon, r.lat), 4326) as geography)
+        end,
         cur.is_deleted
     from cur
     join r on r.id = cur.user_id
@@ -205,6 +216,10 @@ private fun ProfileEdit.toRow() =
         USER_VERSIONS.BIO.arg(bio),
         "avatar_url" to avatarUrl,
         "remove_avatar" to removeAvatar,
+        USER_VERSIONS.LOCALE.arg(locale),
+        "lon" to lon,
+        "lat" to lat,
+        "clear_location" to clearLocation,
     ).also {
         require(avatarUrl == null || AVATAR_PATH.matches(avatarUrl)) {
             "Invalid avatar path: $avatarUrl"

@@ -1,8 +1,7 @@
-import { useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Box } from '@mui/material'
+import { useEffect, useState } from 'react'
+import { Box, SpeedDial, SpeedDialIcon } from '@mui/material'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
-import { getCurrentUser } from './api/auth'
+import { useCurrentUser } from './hooks/useMarketplaceQueries'
 import Header from './components/Header'
 import BrowsePage from './pages/BrowsePage'
 import MyListingsPage from './pages/MyListingsPage'
@@ -11,11 +10,13 @@ import NotFoundPage from './pages/NotFoundPage'
 import ProfilePage from './pages/ProfilePage'
 import AuthPage from './pages/AuthPage'
 import MessagesPage from './pages/MessagesPage'
+import CreateListingPage from './pages/CreateListingPage'
 
 function App() {
   // lives here so header can set it and browse page can read it
   const location = useLocation()
   const search = new URLSearchParams(location.search).get('q') ?? ''
+  const [createOpen, setCreateOpen] = useState(false)
   useEffect(() => {
     const title =
       location.pathname === '/'
@@ -28,17 +29,22 @@ function App() {
               ? 'Register'
               : location.pathname.startsWith('/listings/')
                 ? 'Listing Details'
-                : location.pathname.startsWith('/messages')
-                  ? 'Messages'
-                  : location.pathname.startsWith('/mylistings')
-                    ? 'My Listings'
-                    : 'Page not found'
+                : location.pathname.startsWith('/users/')
+                  ? 'User Profile'
+                  : location.pathname.startsWith('/messages')
+                    ? 'Messages'
+                    : location.pathname.startsWith('/my-listings')
+                      ? 'My Listings'
+                      : 'Page not found'
     document.title = `${title} | Local Marketplace`
   }, [location.pathname])
-  const { data: user } = useQuery({
-    queryKey: ['current-user'],
-    queryFn: getCurrentUser,
-  })
+  const { data: user } = useCurrentUser()
+  const hasAppPage =
+    location.pathname === '/' ||
+    location.pathname === '/my-listings' ||
+    location.pathname === '/profile' ||
+    location.pathname.startsWith('/listings/') ||
+    location.pathname.startsWith('/users/')
   return (
     <>
       <Header user={user ?? null} />
@@ -48,17 +54,43 @@ function App() {
             path="/"
             element={<BrowsePage search={search} user={user ?? null} />}
           />
-          <Route path="/mylistings" element={<MyListingsPage />} />
+          <Route path="/my-listings" element={<MyListingsPage />} />
           <Route path="/listings/:id" element={<ListingPage />} />
           <Route path="/messages" element={<MessagesPage />} />
           <Route path="/messages/:id" element={<MessagesPage />} />
           <Route path="/profile" element={<ProfilePage user={user} />} />
+          <Route path="/users/:id" element={<ProfilePage user={user} />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/register" element={<AuthPage />} />
           <Route path="/auth" element={<Navigate to="/login" replace />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Box>
+      {user && hasAppPage && (
+        <>
+          <SpeedDial
+            ariaLabel="Create a listing"
+            icon={
+              <SpeedDialIcon
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 24,
+                  lineHeight: 1,
+                }}
+              />
+            }
+            onClick={() => setCreateOpen(true)}
+            sx={{ position: 'fixed', right: 24, bottom: 24 }}
+          />
+          <CreateListingPage
+            user={user}
+            open={createOpen}
+            onClose={() => setCreateOpen(false)}
+          />
+        </>
+      )}
     </>
   )
 }

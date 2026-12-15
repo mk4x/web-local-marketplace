@@ -38,7 +38,6 @@ data class NewListing(
     val lat: Double,
     val city: String,
     val price: BigDecimal? = null,
-    val currency: String = "dkk",
     val description: String = "",
     val tags: List<String> = emptyList(),
     val imageUrls: List<String> = emptyList(),
@@ -63,12 +62,17 @@ data class ListingEdit(
     val price: BigDecimal? = null,
     val kind: ListingKind? = null,
     val category: CategoryPath? = null,
+    val tags: List<String>? = null,
     val imageUrls: List<String>? = null,
     val lon: Double? = null,
     val lat: Double? = null,
     val quantity: Int? = null,
     val negotiable: Boolean? = null,
+    val condition: ListingCondition? = null,
+    val delivery: List<DeliveryOption>? = null,
     val status: ListingStatus? = null,
+    val clearPrice: Boolean = false,
+    val clearCondition: Boolean = false,
 )
 
 data class SearchFilter(
@@ -166,7 +170,6 @@ with r as (
         kind listing_kind,
         condition listing_condition,
         price numeric,
-        currency text,
         price_negotiable boolean,
         quantity integer,
         delivery delivery_option[],
@@ -215,7 +218,7 @@ with r as (
         r.condition,
         case when r.price is null
             then null
-            else cast(row(r.price, lower(r.currency)) as price)
+            else cast(row(r.price, 'dkk') as price)
         end,
         r.price_negotiable,
         r.quantity,
@@ -294,12 +297,17 @@ with r as (
         price numeric,
         kind listing_kind,
         category category_path,
+        tags text[],
         image_urls text[],
         lon float8,
         lat float8,
         quantity integer,
         price_negotiable boolean,
-        status listing_status
+        status listing_status,
+        condition listing_condition,
+        delivery delivery_option[],
+        clear_price boolean,
+        clear_condition boolean
     )
 ), cur as (
     select c.*
@@ -347,21 +355,24 @@ with r as (
         coalesce(r.title, cur.title),
         coalesce(r.description, cur.description),
         coalesce(r.category, cur.category),
-        cur.tags,
+        coalesce(r.tags, cur.tags),
         cur.attributes,
         coalesce(cast(r.image_urls as image_path_list), cur.image_urls),
         coalesce(r.kind, cur.kind),
         coalesce(r.status, cur.status),
-        cur.condition,
+        case when r.clear_condition then null
+            else coalesce(r.condition, cur.condition)
+        end,
         case
             when coalesce(r.kind, cur.kind) in ('free', 'trade') then null
+            when r.clear_price then null
             when r.price is null then cur.price
             else cast(row(r.price, coalesce((cur.price).currency, 'dkk')) as price)
         end,
         cur.budget,
         coalesce(r.price_negotiable, cur.price_negotiable),
         coalesce(r.quantity, cur.quantity),
-        cur.delivery,
+        coalesce(r.delivery, cur.delivery),
         case
             when r.lon is null or r.lat is null then cur.location
             else cast(st_setsrid(st_makepoint(r.lon, r.lat), 4326) as geography)
@@ -548,7 +559,6 @@ private fun NewListing.toRow() =
         "image_urls" to imageUrls,
         "delivery" to delivery.map { it.literal },
         "price" to price,
-        "currency" to currency,
         "lon" to lon,
         "lat" to lat,
         "city" to city,
@@ -594,12 +604,17 @@ private fun ListingEdit.toRow() =
         "price" to price,
         "kind" to kind?.literal,
         "category" to category?.toString(),
+        "tags" to tags,
         "image_urls" to imageUrls,
         "lon" to lon,
         "lat" to lat,
         "quantity" to quantity,
         "price_negotiable" to negotiable,
+        "condition" to condition?.literal,
+        "delivery" to delivery?.map { it.literal },
         "status" to status,
+        "clear_price" to clearPrice,
+        "clear_condition" to clearCondition,
     )
 
 private fun Record.toListing() =

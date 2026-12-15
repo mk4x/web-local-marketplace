@@ -23,9 +23,10 @@ import {
 } from '../api/listings'
 import { useEffect, useRef, useState } from 'react'
 import { getConversations, startConversation } from '../api/chat'
-import { getCurrentUser } from '../api/auth'
+import { useCurrentUser } from '../hooks/useMarketplaceQueries'
 import { GoogleLocationMap } from '../components/GoogleLocationPicker'
 import EditListingPage from './EditListingPage'
+import UserReference from '../components/UserReference'
 
 export default function ListingPage() {
   const { id } = useParams()
@@ -44,15 +45,15 @@ export default function ListingPage() {
     conversationId?: string
   } | null
   const fromMessages = navigationState?.from === 'messages'
+  const fromMyListings = navigationState?.from === 'my-listings'
   const backPath = fromMessages
     ? navigationState.conversationId
       ? `/messages/${navigationState.conversationId}`
       : '/messages'
-    : `/${location.search}`
-  const { data: user } = useQuery({
-    queryKey: ['current-user'],
-    queryFn: getCurrentUser,
-  })
+    : fromMyListings
+      ? '/my-listings'
+      : `/${location.search}`
+  const { data: user } = useCurrentUser()
   const ME = user?.id
   const viewedListing = useRef<string | null>(null)
   useEffect(() => {
@@ -112,7 +113,11 @@ export default function ListingPage() {
   return (
     <Box sx={{ maxWidth: 1100, mx: 'auto' }}>
       <Button onClick={() => navigate(backPath)} sx={{ mb: 2 }}>
-        {fromMessages ? 'Back to messages' : 'Back to browse'}
+        {fromMessages
+          ? 'Back to messages'
+          : fromMyListings
+            ? 'Back to my listings'
+            : 'Back to browse'}
       </Button>
       <Stack spacing={3}>
         {data.imageUrls.length > 0 ? (
@@ -212,9 +217,16 @@ export default function ListingPage() {
             <Typography sx={{ whiteSpace: 'pre-wrap' }}>
               {data.description || 'No description provided.'}
             </Typography>
-            <Typography color="text.secondary">
-              Listed by {data.sellerName}
-            </Typography>
+            <Stack spacing={0.5}>
+              <Typography color="text.secondary" variant="body2">
+                Listed by
+              </Typography>
+              <UserReference
+                id={data.sellerId}
+                displayName={data.seller?.displayName ?? data.sellerName}
+                avatarUrl={data.seller?.avatarUrl}
+              />
+            </Stack>
             {ME && data.sellerId !== ME && !chat && (
               <Stack
                 component="form"

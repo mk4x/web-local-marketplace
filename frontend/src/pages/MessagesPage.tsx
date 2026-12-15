@@ -43,8 +43,9 @@ import {
   subscribeReads,
   submitReview,
 } from '../api/chat'
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getCurrentUser } from '../api/auth'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useCurrentUser } from '../hooks/useMarketplaceQueries'
+import UserReference from '../components/UserReference'
 
 type PendingMessage = Message & {
   pending: true
@@ -72,10 +73,7 @@ export default function MessagesPage() {
     height: number
     top: number
   } | null>(null)
-  const { data: user } = useQuery({
-    queryKey: ['current-user'],
-    queryFn: getCurrentUser,
-  })
+  const { data: user } = useCurrentUser()
   const ME = user?.id ?? ''
   const current = conversations.find((c) => c.id === id)
   const displayMessages = [...messages, ...pendingMessages]
@@ -501,7 +499,7 @@ export default function MessagesPage() {
             <Stack
               direction="row"
               spacing={1}
-              sx={{ alignItems: 'center', p: 1 }}
+              sx={{ alignItems: 'center', p: 1, minWidth: 0 }}
             >
               <IconButton
                 aria-label="Back to conversations"
@@ -510,54 +508,58 @@ export default function MessagesPage() {
               >
                 <ArrowBackIcon />
               </IconButton>
-              {recipient && (
-                <Avatar
-                  src={avatarUrl(recipient.avatarUrl)}
-                  alt={recipient.displayName}
-                  sx={{ width: 56, height: 56 }}
-                />
-              )}
               <Stack sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="h6" noWrap sx={{ lineHeight: 1.2 }}>
-                  {recipient?.displayName}
-                </Typography>
-                <Box
-                  component={Link}
-                  to={`/listings/${current.listing.id}`}
-                  state={{ from: 'messages', conversationId: id }}
-                  sx={{
-                    minWidth: 0,
-                    color: 'inherit',
-                    textDecoration: 'none',
-                    display: 'inline-block',
-                    alignSelf: 'flex-start',
-                    width: 'fit-content',
-                    maxWidth: '100%',
-                    borderRadius: 1,
-                    px: 1,
-                    py: 0.5,
-                    mx: -1,
-                    my: -0.5,
-                    '&:hover': {
-                      bgcolor: 'action.hover',
-                    },
-                  }}
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: 'center', minWidth: 0 }}
                 >
-                  <Typography variant="body2" noWrap sx={{ lineHeight: 1.2 }}>
-                    {current.listing.title}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    noWrap
-                    sx={{ display: 'block', lineHeight: 1.2, mt: -0.25 }}
+                  {recipient && (
+                    <UserReference
+                      id={recipient.id}
+                      displayName={recipient.displayName}
+                      avatarUrl={recipient.avatarUrl}
+                      size={32}
+                    />
+                  )}
+                  <Box
+                    component={Link}
+                    to={`/listings/${current.listing.id}`}
+                    state={{ from: 'messages', conversationId: id }}
+                    sx={{
+                      minWidth: 0,
+                      color: 'inherit',
+                      textDecoration: 'none',
+                      display: 'inline-block',
+                      alignSelf: 'flex-start',
+                      width: 'fit-content',
+                      maxWidth: '100%',
+                      borderRadius: 1,
+                      px: 1,
+                      py: 0.5,
+                      mx: -1,
+                      my: -0.5,
+                      '&:hover': {
+                        bgcolor: 'action.hover',
+                      },
+                    }}
                   >
-                    {listingSummary(
-                      current.listing.kind,
-                      current.listing.price,
-                    )}
-                  </Typography>
-                </Box>
+                    <Typography variant="body2" noWrap sx={{ lineHeight: 1.2 }}>
+                      {current.listing.title}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      noWrap
+                      sx={{ display: 'block', lineHeight: 1.2, mt: -0.25 }}
+                    >
+                      {listingSummary(
+                        current.listing.kind,
+                        current.listing.price,
+                      )}
+                    </Typography>
+                  </Box>
+                </Stack>
                 {(() => {
                   const otherId =
                     current.buyer.id === ME

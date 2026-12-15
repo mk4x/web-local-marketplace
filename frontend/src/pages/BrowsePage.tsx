@@ -1,6 +1,5 @@
 import {
   useInfiniteQuery,
-  useQuery,
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query'
@@ -18,14 +17,11 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  SpeedDial,
-  SpeedDialIcon,
   Typography,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
-  getCategories,
   type Listing,
   matchesSearch,
   recordListingInteraction,
@@ -35,9 +31,9 @@ import {
   toHit,
 } from '../api/listings'
 import CategoryTree from '../components/CategoryTree'
-import CreateListingPage from './CreateListingPage'
 import ListingCard from '../components/ListingCard'
 import type { CurrentUser } from '../api/auth'
+import { useCategories } from '../hooks/useMarketplaceQueries'
 
 type Props = { search: string; user: CurrentUser | null }
 type FilterState = Parameters<typeof searchListings>[1]
@@ -51,7 +47,6 @@ const typeOptions = [
 ]
 
 export default function BrowsePage({ search, user }: Props) {
-  const [createOpen, setCreateOpen] = useState(false)
   const [params, setParams] = useSearchParams()
   useEffect(() => {
     const root = document.documentElement
@@ -151,10 +146,7 @@ export default function BrowsePage({ search, user }: Props) {
     observer.observe(target)
     return () => observer.disconnect()
   }, [hasNextPage, loadMore])
-  const { data: categories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: getCategories,
-  })
+  const { data: categories } = useCategories()
 
   useEffect(() => {
     if (!user) return
@@ -441,27 +433,6 @@ export default function BrowsePage({ search, user }: Props) {
           )}
         </Box>
       </Stack>
-      {user && (
-        <SpeedDial
-          ariaLabel="Create a listing"
-          icon={
-            <SpeedDialIcon
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            />
-          }
-          onClick={() => setCreateOpen(true)}
-          sx={{ position: 'fixed', right: 24, bottom: 24 }}
-        />
-      )}
-      <CreateListingPage
-        user={user}
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-      />
     </Box>
   )
 }

@@ -168,14 +168,15 @@ class ListingTest : DbTest() {
     }
 
     @Test
-    fun `one failing row rolls back the whole batch`() {
-        val broken = bike.copy(id = UUID.randomUUID(), currency = "dkk1")
-
+    fun `invalid currency rolls back the whole batch`() {
         assertFailsWith<DataAccessException> {
-            db.createListings(listOf(car, broken))
+            db.transaction { tx ->
+                tx.dsl().createListings(listOf(car))
+                tx.dsl().execute("select cast(? as currency_code)", "dkk1")
+            }
         }
 
-        assertEquals(emptyMap(), find(car, broken))
+        assertEquals(emptyMap(), find(car))
     }
 
     @Test

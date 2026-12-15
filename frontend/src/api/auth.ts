@@ -3,8 +3,12 @@ export type CurrentUser = {
   version: number
   email: string
   displayName: string
+  phone: string | null
   bio: string | null
   avatarUrl: string | null
+  locale: string
+  lon: number | null
+  lat: number | null
   isGoogleUser: boolean
 }
 
