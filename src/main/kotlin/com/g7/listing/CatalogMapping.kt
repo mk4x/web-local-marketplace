@@ -14,6 +14,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 import com.g7.catalog.v1.Listing as ListingMessage
 import com.g7.catalog.v1.ListingHit as ListingHitMessage
+import com.g7.catalog.v1.ListingRevision as ListingRevisionMessage
 
 fun ListingMessage.toListing(): Listing {
     var condition: ListingCondition? = null
@@ -195,5 +196,29 @@ fun ListingHitMessage.toListingHit(): ListingHit {
         currency = currency,
         thumbnail = thumbnail,
         distanceM = distanceM,
+    )
+}
+
+fun ListingRevisionMessage.toListingRevision(): ListingRevision {
+    var reason: String? = null
+    if (hasReason()) {
+        reason = this.reason
+    }
+    var price: BigDecimal? = null
+    if (hasPrice()) {
+        price = BigDecimal(this.price)
+    }
+    val createdAt =
+        OffsetDateTime.ofInstant(
+            Instant.ofEpochSecond(createdAt.seconds, createdAt.nanos.toLong()),
+            ZoneOffset.UTC,
+        )
+    return ListingRevision(
+        version = version,
+        createdAt = createdAt,
+        reason = reason,
+        status = ListingStatus.lookupLiteral(status),
+        title = title,
+        price = price,
     )
 }

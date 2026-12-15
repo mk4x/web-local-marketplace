@@ -12,6 +12,7 @@ import com.g7.auth.appPrincipal
 import com.g7.auth.isGoogleUser
 import com.g7.auth.updatePassword
 import com.g7.catalog.v1.CatalogServiceGrpcKt.CatalogServiceCoroutineStub
+import com.g7.catalog.v1.GetListingHistoryRequest
 import com.g7.catalog.v1.GetListingsBySellerRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.g7.category.categories
@@ -33,16 +34,17 @@ import com.g7.listing.Listing
 import com.g7.listing.ListingBus
 import com.g7.listing.ListingEdit
 import com.g7.listing.ListingHit
+import com.g7.listing.ListingRevision
 import com.g7.listing.NewListing
 import com.g7.listing.SearchFilter
 import com.g7.listing.SellerListingsFilter
-import com.g7.listing.findListings
 import com.g7.listing.listingHistory
 import com.g7.listing.searchListings
 import com.g7.listing.toCreateRequest
 import com.g7.listing.toEditRequest
 import com.g7.listing.toListing
 import com.g7.listing.toListingHit
+import com.g7.listing.toListingRevision
 import com.g7.listing.toSearchRequest
 import com.g7.recommendation.ListingInteraction
 import com.g7.recommendation.recommendedListings
@@ -273,10 +275,7 @@ private fun queries(
                 response.hitsList.map { it.toListingHit() }
             }
         }.dataFetcher("listingHistory") { env ->
-            val principal = env.principal()
-            val listing = db.findListings(listOf(env.id())).singleOrNull()
-            require(listing?.sellerId == principal.userId) { "Forbidden" }
-            db.listingHistory(env.id())
+            listingHistory(catalog, env.id(), env.principal().userId)
         }.dataFetcher("categories") { db.categories() }
         .dataFetcher("recommendedListings") { env ->
             val filter = env.input(SearchFilter::class.java, "filter").capped()
@@ -523,3 +522,33 @@ private val errors =
             DataFetcherExceptionHandlerResult.newResult(error).build(),
         )
     }
+
+private fun listingHistory(
+    catalog: CatalogServiceCoroutineStub,
+    listingId: UUID,
+    userId: UUID,
+): List<ListingRevision> {
+    val found =
+        runBlocking {
+            catalog.getListings(
+                GetListingsRequest
+                    .newBuilder()
+                    .addIds(
+                        listingId.toString(),
+                    ).build(),
+            )
+        }
+    val listing = found.listingsList.singleOrNull()
+    require(listing?.sellerId == userId.toString()) { "Forbidden" }
+    val history =
+        runBlocking {
+            catalog.getListingHistory(
+                GetListingHistoryRequest
+                    .newBuilder()
+                    .setListingId(
+                        listingId.toString(),
+                    ).build(),
+            )
+        }
+    return history.revisionsList.map { it.toListingRevision() }
+}
