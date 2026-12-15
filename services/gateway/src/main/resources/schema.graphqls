@@ -1,0 +1,245 @@
+enum ListingKind { sale free wanted trade }
+
+enum ListingStatus { draft active reserved sold expired removed }
+
+enum ListingCondition { new like_new good fair poor }
+
+enum DeliveryOption { pickup local_delivery shipping }
+
+"Prices are decimal strings such as \"1200.00\", timestamps are ISO-8601."
+type Listing {
+  id: ID!
+  sellerId: ID!
+  sellerName: String!
+  version: Int!
+  updatedAt: String!
+  title: String!
+  description: String!
+  category: String!
+  tags: [String!]!
+  imageUrls: [String!]!
+  kind: ListingKind!
+  status: ListingStatus!
+  condition: ListingCondition
+  price: String
+  currency: String
+  negotiable: Boolean!
+  quantity: Int!
+  delivery: [DeliveryOption!]!
+  lon: Float
+  lat: Float
+  seller: Seller
+}
+
+type ListingHit {
+  id: ID!
+  title: String!
+  kind: ListingKind!
+  price: String
+  currency: String
+  thumbnail: String
+  distanceM: Float!
+  listing: Listing
+}
+
+type ListingRevision {
+  version: Int!
+  createdAt: String!
+  reason: String
+  status: ListingStatus!
+  title: String!
+  price: String
+}
+
+type User {
+  id: ID!
+  version: Int!
+  email: String!
+  displayName: String!
+  phone: String
+  bio: String
+  avatarUrl: String
+  locale: String!
+  lon: Float
+  lat: Float
+}
+
+"Used so can hide the phone number, email of a real user so its not exposed by a listing"
+type Seller {
+  id: ID!
+  displayName: String!
+  avatarUrl: String
+  bio: String
+}
+
+type Category {
+  path: String!
+  label: String!
+}
+
+input NewUserInput {
+  email: String!
+  displayName: String!
+  phone: String
+  locale: String
+  lon: Float
+  lat: Float
+}
+
+input ProfileEditInput {
+  userId: ID!
+  expectedVersion: Int!
+  displayName: String
+  phone: String
+  bio: String
+  avatarUrl: String
+  removeAvatar: Boolean
+  email: String
+  password: String
+  locale: String
+  lon: Float
+  lat: Float
+  clearLocation: Boolean
+}
+
+input NewListingInput {
+  sellerId: ID!
+  title: String!
+  category: String!
+  lon: Float!
+  lat: Float!
+  city: String!
+  price: String
+  description: String
+  tags: [String!]
+  kind: ListingKind
+  condition: ListingCondition
+  negotiable: Boolean
+  quantity: Int
+  delivery: [DeliveryOption!]
+  postalCode: String
+  country: String
+  visibleDays: Int
+  imageUrls: [String!]
+}
+
+input ListingEditInput {
+  listingId: ID!
+  sellerId: ID!
+  expectedVersion: Int!
+  reason: String!
+  title: String
+  description: String
+  price: String
+  kind: ListingKind
+  category: String
+  tags: [String!]
+  imageUrls: [String!]
+  lon: Float
+  lat: Float
+  quantity: Int
+  negotiable: Boolean
+  condition: ListingCondition
+  delivery: [DeliveryOption!]
+  status: ListingStatus
+  clearPrice: Boolean
+  clearCondition: Boolean
+}
+
+input SearchFilterInput {
+  lon: Float!
+  lat: Float!
+  text: String
+  category: String
+  kind: ListingKind
+  categories: [String!]
+  kinds: [ListingKind!]
+  minPrice: String
+  maxPrice: String
+  sort: String
+  radiusM: Int
+  limit: Int
+  offset: Int
+}
+
+type Conversation {
+  id: ID!
+  listing: Listing
+  buyer: User
+  seller: User
+  lastMessage: Message
+  messages(limit: Int, before: ID): [Message!]!
+  # when the other person last opened the conv, for "Seen"
+  otherLastReadAt: String
+  unreadCount: Int!
+  myReview: Review
+}
+
+type Message {
+  id: ID!
+  senderId: ID!
+  conversationId: ID!
+  body: String!
+  createdAt: String!
+}
+
+type Review {
+    conversationId: ID!
+    reviewerId: ID!
+    thumbsUp: Boolean!
+    createdAt: String!
+}
+
+type Reputation {
+  up: Int!
+  down: Int!
+  total: Int!
+  percent: Int
+}
+
+enum InteractionType { view impression search }
+
+input ListingInteractionInput {
+  type: InteractionType!
+  listingId: ID
+  text: String
+  category: String
+  kind: ListingKind
+  minPrice: String
+  maxPrice: String
+}
+
+type Query {
+  user(id: ID!): User
+  listing(id: ID!): Listing
+  myListings(limit: Int, offset: Int): [Listing!]!
+  searchListings(
+    filter: SearchFilterInput!
+    personalized: Boolean = false
+  ): [ListingHit!]!
+  recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
+
+  listingHistory(id: ID!): [ListingRevision!]!
+  categories: [Category!]!
+  conversations(userId: ID!): [Conversation!]!
+  conversation(id: ID!): Conversation
+  reputation(userId: ID!): Reputation!
+}
+
+type Mutation {
+  editProfile(input: ProfileEditInput!): User!
+  createListing(input: NewListingInput!): Listing!
+  editListing(input: ListingEditInput!): Listing
+  startConversation(listingId: ID!, body: String!): Conversation!
+  sendMessage(conversationId: ID!, senderId: ID!, body: String!): Message!
+  markRead(conversationId: ID!): Conversation!
+  recordListingInteraction(input: ListingInteractionInput!): Boolean!
+  submitReview(conversationId: ID!, thumbsUp: Boolean!): Review!
+}
+
+type Subscription {
+  messageAdded(userId: ID!): Message!
+  conversationRead(userId: ID!): Conversation!
+  listingAdded: Listing!
+  recommendedListings(filter: SearchFilterInput!): [ListingHit!]!
+}

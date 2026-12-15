@@ -1,24 +1,44 @@
+x-database-env: &database-env
+  DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
+  DB_USER: ${POSTGRES_USER:-app}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
+
 services:
-  app:
-    build: .
-    ports:
-      - "8080:8080"
+  db-init:
+    build:
+      context: .
+      args:
+        SERVICE: database-init
     environment:
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-local-demo-disabled}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-local-demo-disabled}
-      SESSION_SECRET: ${SESSION_SECRET:-local-development-only-secret}
+      <<: *database-env
       DEMO_DATA: ${DEMO_DATA:-false}
-      PORT: 8080
-      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
-      DB_USER: ${POSTGRES_USER:-app}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
       IMAGES_DIR: /app/images
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - images:/app/images
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      APP_ENV: ${APP_ENV:-development}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-local-demo-disabled}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-local-demo-disabled}
+      SESSION_SECRET: ${SESSION_SECRET:-local-development-only-secret}
+      PORT: 8080
+    depends_on:
+      accounts:
+        condition: service_started
+      catalog:
+        condition: service_started
+      recommendations:
+        condition: service_started
+      messaging:
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/hello"]
       interval: 10s
@@ -28,7 +48,8 @@ services:
   images:
     build:
       context: .
-      dockerfile: services/images/Dockerfile
+      args:
+        SERVICE: images
     ports:
       - "8081:8081"
     environment:
@@ -45,62 +66,50 @@ services:
   accounts:
     build:
       context: .
-      dockerfile: services/accounts/Dockerfile
-    ports:
-      - "50051:50051"
+      args:
+        SERVICE: accounts
     environment:
+      <<: *database-env
       PORT: 50051
-      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
-      DB_USER: ${POSTGRES_USER:-app}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
     depends_on:
-      db:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
 
   catalog:
     build:
       context: .
-      dockerfile: services/catalog/Dockerfile
-    ports:
-      - "50052:50052"
+      args:
+        SERVICE: catalog
     environment:
+      <<: *database-env
       PORT: 50052
-      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
-      DB_USER: ${POSTGRES_USER:-app}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
     depends_on:
-      app:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
 
   recommendations:
     build:
       context: .
-      dockerfile: services/recommendations/Dockerfile
-    ports:
-      - "50054:50054"
+      args:
+        SERVICE: recommendations
     environment:
+      <<: *database-env
       PORT: 50054
-      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
-      DB_USER: ${POSTGRES_USER:-app}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
     depends_on:
-      app:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
 
   messaging:
     build:
       context: .
-      dockerfile: services/messaging/Dockerfile
-    ports:
-      - "50053:50053"
+      args:
+        SERVICE: messaging
     environment:
+      <<: *database-env
       PORT: 50053
-      MESSAGING_DB_URL: jdbc:postgresql://messaging-db:5432/${MESSAGING_POSTGRES_DB:-messaging}
-      MESSAGING_DB_USER: ${MESSAGING_POSTGRES_USER:-messaging}
-      MESSAGING_DB_PASSWORD: ${MESSAGING_POSTGRES_PASSWORD:-messaging}
     depends_on:
-      messaging-db:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
 
   frontend:
     build:
@@ -127,25 +136,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
     ports:
-      -  "${DB_PORT:-5432}:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  messaging-db:
-    image: postgres:18-alpine
-    environment:
-      POSTGRES_DB: ${MESSAGING_POSTGRES_DB:-messaging}
-      POSTGRES_USER: ${MESSAGING_POSTGRES_USER:-messaging}
-      POSTGRES_PASSWORD: ${MESSAGING_POSTGRES_PASSWORD:-messaging}
-    ports:
-      - "${MESSAGING_DB_PORT:-5433}:5432"
-    volumes:
-      - messaging-pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -155,4 +148,3 @@ services:
 volumes:
   pgdata:
   images:
-  messaging-pgdata:
