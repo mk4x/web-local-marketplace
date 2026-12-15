@@ -1,6 +1,13 @@
+@file:Suppress(
+    "LongMethod",
+    "MagicNumber",
+    "TooGenericExceptionCaught",
+)
+
 package com.g7.catalog
 
 import com.g7.catalog.v1.CatalogServiceGrpcKt
+import com.g7.catalog.v1.CreateListingRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.g7.catalog.v1.GetListingsResponse
 import com.g7.catalog.v1.Listing
@@ -15,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.sql.Connection
+import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -44,6 +52,135 @@ private const val LISTING_COLUMNS = """
     st_y(cast(l.location as geometry)) as lat
 """
 
+
+private const val INSERT_LISTING = """
+with r as (
+    select
+        cast(? as uuid) as id,
+        cast(? as uuid) as seller_id,
+        cast(? as text) as title,
+        cast(? as text) as description,
+        cast(? as category_path) as category,
+        cast(? as text[]) as tags,
+        cast(? as text[]) as image_urls,
+        cast(? as listing_kind) as kind,
+        cast(? as listing_condition) as condition,
+        cast(? as numeric) as price,
+        cast(? as text) as currency,
+        cast(? as boolean) as price_negotiable,
+        cast(? as integer) as quantity,
+        cast(cast(? as text[]) as delivery_option[]) as delivery,
+        cast(? as float8) as lon,
+        cast(? as float8) as lat,
+        cast(? as text) as city,
+        cast(? as text) as postal_code,
+        cast(? as text) as country,
+        cast(? as integer) as visible_days
+), l as (
+    insert into listings (id, seller_id)
+    select id, seller_id from r
+), v as (
+    insert into listing_versions (
+        listing_id,
+        version,
+        created_by,
+        title,
+        description,
+        category,
+        tags,
+        image_urls,
+        kind,
+        status,
+        condition,
+        price,
+        price_negotiable,
+        quantity,
+        delivery,
+        location,
+        pickup_address,
+        visible_during
+    )
+    select
+        r.id,
+        1,
+        r.seller_id,
+        r.title,
+        r.description,
+        r.category,
+        cast(r.tags as tag_list),
+        r.image_urls,
+        r.kind,
+        'active',
+        r.condition,
+        case when r.price is null
+            then null
+            else cast(row(r.price, lower(r.currency)) as price)
+        end,
+        r.price_negotiable,
+        r.quantity,
+        r.delivery,
+        cast(st_setsrid(st_makepoint(r.lon, r.lat), 4326) as geography),
+        cast(row(null, r.postal_code, r.city, r.country) as postal_address),
+        tstzrange(now(), now() + make_interval(days => r.visible_days))
+    from r
+    returning *
+)
+insert into listings_current (
+    listing_id,
+    seller_id,
+    version,
+    updated_at,
+    title,
+    description,
+    category,
+    tags,
+    attributes,
+    image_urls,
+    kind,
+    status,
+    condition,
+    price,
+    budget,
+    price_negotiable,
+    quantity,
+    delivery,
+    location,
+    pickup_address,
+    pickup_radius,
+    visible_during,
+    pickup_windows,
+    relist_every,
+    is_deleted
+)
+select
+    listing_id,
+    created_by,
+    version,
+    created_at,
+    title,
+    description,
+    category,
+    tags,
+    attributes,
+    image_urls,
+    kind,
+    status,
+    condition,
+    price,
+    budget,
+    price_negotiable,
+    quantity,
+    delivery,
+    location,
+    pickup_address,
+    pickup_radius,
+    visible_during,
+    pickup_windows,
+    relist_every,
+    is_deleted
+from v
+"""
+
 fun main() {
     val database = CatalogDatabase(configuredDataSource())
     val port =
@@ -68,6 +205,89 @@ fun main() {
 internal class CatalogService(
     private val database: CatalogDatabase,
 ) : CatalogServiceGrpcKt.CatalogServiceCoroutineImplBase() {
+    override suspend fun createListing(request: CreateListingRequest): Listing {
+        val id = UUID.randomUUID()
+        val sellerId = parseUuid(request.sellerId, "seller id")
+
+        var description = ""
+        if (request.hasDescription()) {
+            description = request.description
+        }
+        var kind = "sale"
+        if (request.hasKind()) {
+            kind = request.kind
+        }
+        var currency = "dkk"
+        if (request.hasCurrency()) {
+            currency = request.currency
+        }
+        var quantity = 1
+        if (request.hasQuantity()) {
+            quantity = request.quantity
+        }
+        var delivery: List<String> = request.deliveryList
+        if (delivery.isEmpty()) {
+            delivery = listOf("pickup")
+        }
+        var country = "dk"
+        if (request.hasCountry()) {
+            country = request.country
+        }
+        var visibleDays = 30
+        if (request.hasVisibleDays()) {
+            visibleDays = request.visibleDays
+        }
+
+        database.transaction { connection ->
+            connection.prepareStatement(INSERT_LISTING).use { statement ->
+                statement.setObject(1, id)
+                statement.setObject(2, sellerId)
+                statement.setString(3, request.title)
+                statement.setString(4, description)
+                statement.setString(5, request.category)
+                statement.setArray(6, textArray(request.tagsList, connection))
+                statement.setArray(
+                    7,
+                    textArray(request.imageUrlsList, connection),
+                )
+                statement.setString(8, kind)
+                setOptionalString(
+                    statement,
+                    9,
+                    request.hasCondition(),
+                    request.condition,
+                )
+                if (request.hasPrice()) {
+                    statement.setBigDecimal(10, BigDecimal(request.price))
+                } else {
+                    statement.setBigDecimal(10, null)
+                }
+                statement.setString(11, currency)
+                statement.setBoolean(12, request.negotiable)
+                statement.setInt(13, quantity)
+                statement.setArray(14, textArray(delivery, connection))
+                statement.setDouble(15, request.lon)
+                statement.setDouble(16, request.lat)
+                statement.setString(17, request.city)
+                setOptionalString(
+                    statement,
+                    18,
+                    request.hasPostalCode(),
+                    request.postalCode,
+                )
+                statement.setString(19, country)
+                statement.setInt(20, visibleDays)
+                statement.executeUpdate()
+            }
+        }
+
+        val found =
+            getListings(
+                GetListingsRequest.newBuilder().addIds(id.toString()).build(),
+            )
+        return found.getListings(0)
+    }
+
     override suspend fun getListings(
         request: GetListingsRequest,
     ): GetListingsResponse =
@@ -102,6 +322,19 @@ internal class CatalogDatabase(
 ) : AutoCloseable {
     suspend fun <T> connection(block: (Connection) -> T): T =
         withContext(Dispatchers.IO) { dataSource.connection.use(block) }
+
+    suspend fun <T> transaction(block: (Connection) -> T): T =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { connection ->
+                connection.autoCommit = false
+                try {
+                    block(connection).also { connection.commit() }
+                } catch (error: Throwable) {
+                    connection.rollback()
+                    throw error
+                }
+            }
+        }
 
     override fun close() = dataSource.close()
 }
@@ -162,6 +395,24 @@ private fun ResultSet.toListing(): Listing {
         listing.setLat(lat)
     }
     return listing.build()
+}
+
+private fun textArray(
+    values: List<String>,
+    connection: Connection,
+) = connection.createArrayOf("text", values.toTypedArray())
+
+private fun setOptionalString(
+    statement: PreparedStatement,
+    index: Int,
+    isSet: Boolean,
+    value: String,
+) {
+    if (isSet) {
+        statement.setString(index, value)
+    } else {
+        statement.setString(index, null)
+    }
 }
 
 private fun OffsetDateTime.toTimestamp(): Timestamp =
