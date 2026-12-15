@@ -236,8 +236,10 @@ export async function editListing(input: ListingEdit) {
 // what the socket sends when someone creates a listing
 export type NewListingEvent = {
   id: string
+  sellerName: string
   title: string
   description: string
+  tags: string[]
   category: string
   kind: string
   price: string | null
@@ -251,7 +253,7 @@ export function subscribeListings(onNew: (l: NewListingEvent) => void) {
   return socket.subscribe<{ listingAdded: NewListingEvent }>(
     {
       query: `subscription { listingAdded {
-        id title description category kind price imageUrls lon lat
+        id sellerName title description tags category kind price imageUrls lon lat
       } }`,
     },
     {
@@ -263,15 +265,22 @@ export function subscribeListings(onNew: (l: NewListingEvent) => void) {
 }
 
 // does the new listing fit the search the user is looking at?
-// same filters as the backend search, but the text check is simpler:
-// every word just has to be in the title or description
+// same filters as the backend search for listings received over the socket
 export function matchesSearch(
   l: NewListingEvent,
   text: string,
   filters: Filters,
 ) {
   const words = text.toLowerCase().split(' ')
-  const where = (l.title + ' ' + l.description).toLowerCase()
+  const where = (
+    l.title +
+    ' ' +
+    l.description +
+    ' ' +
+    l.sellerName +
+    ' ' +
+    l.tags.join(' ')
+  ).toLowerCase()
   if (!words.every((w) => where.includes(w))) return false
 
   if (filters.kinds.length > 0 && !filters.kinds.includes(l.kind)) {

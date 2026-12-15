@@ -478,6 +478,14 @@ with p as (
         cast(st_setsrid(st_makepoint(lon, lat), 4326) as geography) as pt,
         websearch_to_tsquery('simple', q) as tsq
     from p
+), searchable as (
+    select
+        l.*,
+        l.search_vector
+            || to_tsvector('simple', array_to_string(l.tags, ' '))
+            || to_tsvector('simple', u.display_name) as search_document
+    from current_listings l
+    join current_users u on u.user_id = l.seller_id
 )
 select
     l.listing_id,
@@ -487,11 +495,11 @@ select
     (l.price).currency as price_currency,
     cast(l.image_urls[1] as text) as thumbnail,
     st_distance(l.location, o.pt) as distance_m
-from current_listings l, p, origin o
+from searchable l, p, origin o
 where
     l.status = 'active'
     and l.visible_during @> now()
-    and (o.tsq is null or l.search_vector @@ o.tsq)
+    and (o.tsq is null or l.search_document @@ o.tsq)
     and (p.category is null or l.category <@ p.category)
     and (p.kind is null or l.kind = p.kind)
     and (coalesce(cardinality(p.categories), 0) = 0
@@ -507,7 +515,7 @@ order by
         then coalesce((l.price).amount, -1) end desc,
     case when p.sort_order = 'newest' then l.updated_at end desc,
     case when p.sort_order = 'distance' then l.location <-> o.pt end asc,
-    ts_rank(l.search_vector, o.tsq) desc,
+    ts_rank(l.search_document, o.tsq) desc,
     l.location <-> o.pt,
     l.listing_id
 limit (select page_size from p) offset (select page_offset from p)

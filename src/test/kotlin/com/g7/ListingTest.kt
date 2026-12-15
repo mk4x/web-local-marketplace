@@ -186,6 +186,18 @@ class ListingTest : DbTest() {
         assertEquals(listOf(bike.id), search(origin.copy(text = "bicycle")))
         assertEquals(listOf(car.id), search(origin.copy(text = "family")))
         assertEquals(emptyList(), search(origin.copy(text = "boat")))
+
+        val tagged =
+            bike.copy(
+                id = UUID.randomUUID(),
+                tags = listOf("commuter"),
+            )
+        db.createListings(listOf(tagged))
+        assertEquals(listOf(tagged.id), search(origin.copy(text = "commuter")))
+        assertEquals(
+            (market + tagged).map { it.id }.toSet(),
+            search(origin.copy(text = "Sara")).toSet(),
+        )
     }
 
     @Test
