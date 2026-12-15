@@ -12,6 +12,7 @@ import com.g7.auth.appPrincipal
 import com.g7.auth.isGoogleUser
 import com.g7.auth.updatePassword
 import com.g7.catalog.v1.CatalogServiceGrpcKt.CatalogServiceCoroutineStub
+import com.g7.catalog.v1.GetListingsBySellerRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.g7.category.categories
 import com.g7.chat.MessageBus
@@ -37,7 +38,6 @@ import com.g7.listing.SearchFilter
 import com.g7.listing.SellerListingsFilter
 import com.g7.listing.findListings
 import com.g7.listing.listingHistory
-import com.g7.listing.listingsBySeller
 import com.g7.listing.searchListings
 import com.g7.listing.toCreateRequest
 import com.g7.listing.toEditRequest
@@ -230,7 +230,7 @@ private fun wiring(
         .type(byLiteral<ListingKind>())
         .type(byLiteral<ListingStatus>())
         .type(byLiteral<ListingCondition>())
-        .type("Query") { queries(db, it) }
+        .type("Query") { queries(db, catalog, it) }
         .type("Mutation") { mutations(db, catalog, bus, it) }
         .type("Listing") { nestedSeller(it) }
         .type("Conversation") { nestedConversation(db, it) }
@@ -246,6 +246,7 @@ private inline fun <reified E> byLiteral(): TypeRuntimeWiring.Builder
 
 private fun queries(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
     type
@@ -278,13 +279,21 @@ private fun queries(
         .dataFetcher("conversation") { env ->
             db.conversationFor(env.id(), env.principal().userId)
         }.dataFetcher("myListings") { env ->
-            db.listingsBySeller(
+            val filter =
                 SellerListingsFilter(
                     sellerId = env.principal().userId,
                     limit = env.getArgument<Int>("limit") ?: 30,
                     offset = env.getArgument<Int>("offset") ?: 0,
-                ),
-            )
+                )
+            val request =
+                GetListingsBySellerRequest
+                    .newBuilder()
+                    .setSellerId(filter.sellerId.toString())
+                    .setLimit(filter.limit)
+                    .setOffset(filter.offset)
+                    .build()
+            val response = runBlocking { catalog.getListingsBySeller(request) }
+            response.listingsList.map { it.toListing() }
         }
 
 private fun mutations(
