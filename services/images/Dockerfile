@@ -7,6 +7,7 @@ COPY proto proto
 COPY services/contracts services/contracts
 COPY services/accounts services/accounts
 COPY services/messaging services/messaging
+COPY services/catalog services/catalog
 COPY services/images services/images
 RUN chmod +x gradlew
 RUN ./gradlew :services:images:shadowJar --no-daemon
