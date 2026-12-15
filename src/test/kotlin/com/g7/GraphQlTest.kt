@@ -12,6 +12,9 @@ import com.g7.db.types.EmailAddress
 import com.g7.graphql.graphQl
 import com.g7.listing.NewListing
 import com.g7.listing.createListings
+import com.g7.recommendations.RecommendationsDatabase
+import com.g7.recommendations.RecommendationsService
+import com.g7.recommendations.v1.RecommendationsServiceGrpcKt.RecommendationsServiceCoroutineStub
 import com.g7.user.NewUser
 import com.g7.user.createUsers
 import com.zaxxer.hikari.HikariConfig
@@ -108,6 +111,29 @@ private val catalog =
         InProcessChannelBuilder.forName("catalog").build(),
     )
 
+val recommendationsServer =
+    InProcessServerBuilder
+        .forName("recommendations")
+        .addService(
+            RecommendationsService(
+                RecommendationsDatabase(
+                    HikariDataSource(
+                        HikariConfig().apply {
+                            jdbcUrl = TestDb.container.jdbcUrl
+                            username = TestDb.container.username
+                            password = TestDb.container.password
+                        },
+                    ),
+                ),
+            ),
+        ).build()
+        .start()
+
+private val recommendations =
+    RecommendationsServiceCoroutineStub(
+        InProcessChannelBuilder.forName("recommendations").build(),
+    )
+
 class GraphQlTest : DbTest() {
     private val mapper = jacksonObjectMapper()
     private var sessionCookie: String? = null
@@ -126,7 +152,7 @@ class GraphQlTest : DbTest() {
                     call.respond(HttpStatusCode.NoContent)
                 }
             }
-            graphQl(dsl, catalog)
+            graphQl(dsl, catalog, recommendations)
         }
         block()
     }
