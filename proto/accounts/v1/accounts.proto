@@ -27,12 +27,14 @@ message UserProfile {
   string id = 1;
   string email = 2;
   string display_name = 3;
-  string bio = 4;
-  string avatar_url = 5;
+  optional string bio = 4;
+  optional string avatar_url = 5;
   string locale = 6;
   optional double longitude = 7;
   optional double latitude = 8;
   int64 version = 9;
+  optional string phone = 10;
+  bool is_google_user = 11;
 }
 
 message AuthenticatedAccount {
@@ -92,6 +94,11 @@ message UpdateProfileRequest {
   optional string avatar_url = 6;
   bool remove_avatar = 7;
   optional string email = 8;
+  optional string locale = 9;
+  optional double longitude = 10;
+  optional double latitude = 11;
+  bool clear_location = 12;
+  optional string password = 13;
 }
 
 message ChangePasswordRequest {

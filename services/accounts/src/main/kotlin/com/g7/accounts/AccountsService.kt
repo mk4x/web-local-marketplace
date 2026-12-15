@@ -21,6 +21,13 @@ import com.g7.accounts.v1.RevokeSessionRequest
 import com.g7.accounts.v1.UpdateProfileRequest
 import com.g7.accounts.v1.UpsertGoogleIdentityRequest
 import com.g7.accounts.v1.UserProfile
+import com.g7.db.StaleVersionException
+import com.g7.db.types.EmailAddress
+import com.g7.user.NewUser
+import com.g7.user.ProfileEdit
+import com.g7.user.createUserInTransaction
+import com.g7.user.editProfileInTransaction
+import com.g7.user.findUsers
 import com.google.protobuf.Empty
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -30,12 +37,13 @@ import io.grpc.StatusException
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jooq.SQLDialect
+import org.jooq.impl.DSL
+import org.postgresql.util.PSQLException
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.sql.Connection
-import java.sql.PreparedStatement
-import java.sql.Types
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.Base64
@@ -71,72 +79,64 @@ fun main() {
     server.awaitTermination()
 }
 
-internal class AccountsService(
+class AccountsService(
     private val database: AccountsDatabase,
 ) : AccountsServiceGrpcKt.AccountsServiceCoroutineImplBase() {
     override suspend fun register(
         request: RegisterRequest,
     ): AuthenticatedAccount =
-        database.transaction { connection ->
-            validateRegistration(request)
-            val userId = UUID.randomUUID()
-            connection
-                .prepareStatement(
-                    """
-                        insert into users (
-                            id,
-                            current_version,
-                            current_email
-                        ) values (?, 1, ?)
-                    """.trimIndent(),
-                ).use { statement ->
-                    statement.setObject(1, userId)
-                    statement.setString(2, request.email.trim())
-                    statement.executeUpdate()
+        try {
+            database.transaction { connection ->
+                try {
+                    validateRegistration(request)
+                } catch (error: IllegalArgumentException) {
+                    throw Status.INVALID_ARGUMENT
+                        .withDescription(
+                            error.message,
+                        ).withCause(error)
+                        .asException()
                 }
-            connection
-                .prepareStatement(
-                    """
-                insert into user_versions (
-                    user_id,
-                    version,
-                    email,
-                    display_name,
-                    locale,
-                    home_location
-                ) values (?, 1, ?, ?, ?,
-                    case when ? is null or ? is null
-                        then null
-                        else cast(st_setsrid(st_makepoint(?, ?), 4326) as geography)
-                    end)
-                    """.trimIndent(),
-                ).use { statement ->
-                    statement.setObject(1, userId)
-                    statement.setString(2, request.email.trim())
-                    statement.setString(
-                        3,
-                        request.displayName.ifBlank { request.username }.trim(),
+                val user =
+                    NewUser(
+                        email = EmailAddress(request.email),
+                        displayName =
+                            request.displayName
+                                .ifBlank { request.username }
+                                .trim(),
+                        locale = request.locale.ifBlank { "da-dk" },
+                        lon =
+                            request.longitude.takeIf {
+                                request.hasLongitude() &&
+                                    request.hasLatitude()
+                            },
+                        lat =
+                            request.latitude.takeIf {
+                                request.hasLongitude() &&
+                                    request.hasLatitude()
+                            },
                     )
-                    statement.setString(4, request.locale.ifBlank { "da-dk" })
-                    setLocation(statement, request)
-                    statement.executeUpdate()
-                }
-            connection
-                .prepareStatement(
-                    """
+                connection.dsl().createUserInTransaction(user)
+                connection
+                    .prepareStatement(
+                        """
                         insert into user_credentials (
                             user_id,
                             username,
                             password_hash
                         ) values (?, ?, ?)
-                    """.trimIndent(),
-                ).use { statement ->
-                    statement.setObject(1, userId)
-                    statement.setString(2, request.username.trim())
-                    statement.setString(3, hashPassword(request.password))
-                    statement.executeUpdate()
-                }
-            database.createSession(userId, connection)
+                        """.trimIndent(),
+                    ).use { statement ->
+                        statement.setObject(1, user.id)
+                        statement.setString(2, request.username.trim())
+                        statement.setString(3, hashPassword(request.password))
+                        statement.executeUpdate()
+                    }
+                database.createSession(user.id, connection)
+            }
+        } catch (error: PSQLException) {
+            registrationFailure(error)
+        } catch (error: org.jooq.exception.DataAccessException) {
+            registrationFailure(error.cause as? PSQLException ?: throw error)
         }
 
     override suspend fun authenticatePassword(
@@ -207,6 +207,11 @@ internal class AccountsService(
         request: UpsertGoogleIdentityRequest,
     ): AuthenticatedAccount =
         database.transaction { connection ->
+            connection.dsl().execute(
+                "select pg_advisory_xact_lock(hashtext(?), hashtext(?))",
+                GOOGLE_ISSUER,
+                request.subject,
+            )
             val existing =
                 connection
                     .prepareStatement(
@@ -249,147 +254,68 @@ internal class AccountsService(
 
     override suspend fun getUsers(request: GetUsersRequest): GetUsersResponse =
         database.connection { connection ->
-            val response = GetUsersResponse.newBuilder()
-            request.userIdsList.forEach {
-                response.addUsers(profile(parseUuid(it), connection))
-            }
-            response.build()
+            GetUsersResponse
+                .newBuilder()
+                .addAllUsers(
+                    profiles(request.userIdsList.map(::parseUuid), connection),
+                ).build()
         }
 
     override suspend fun updateProfile(
         request: UpdateProfileRequest,
     ): UserProfile =
         database.transaction { connection ->
-            val userId =
-                database.resolveSession(
-                    request.sessionToken,
-                    connection,
-                )
-            val currentEmail =
-                connection
-                    .prepareStatement(
-                        """
-                            SELECT email
-                            FROM user_versions
-                            WHERE user_id = ?
-                            ORDER BY version DESC
-                            LIMIT 1
-                        """.trimIndent(),
-                    ).use { statement ->
-                        statement.setObject(1, userId)
-                        statement.executeQuery().use { result ->
-                            if (!result.next()) {
-                                fail(Status.NOT_FOUND, "User was not found")
-                            }
-                            result.getString("email")
-                        }
-                    }
-            val updated =
-                connection
-                    .prepareStatement(
-                        """
-                            WITH current AS (
-                                SELECT v.*
-                                FROM users u
-                                JOIN user_versions v
-                                    ON v.user_id = u.id
-                                    AND v.version = u.current_version
-                                WHERE u.id = ?
-                                    AND u.current_version = ?
-                                FOR UPDATE OF u
-                            ),
-                            inserted AS (
-                                INSERT INTO user_versions (
-                                    user_id,
-                                    version,
-                                    prev_version,
-                                    created_by,
-                                    email,
-                                    display_name,
-                                    phone,
-                                    bio,
-                                    avatar_url,
-                                    locale,
-                                    home_location,
-                                    is_deleted
-                                )
-                                SELECT
-                                    user_id,
-                                    version + 1,
-                                    version,
-                                    user_id,
-                                    ?,
-                                    COALESCE(?, current.display_name),
-                                    COALESCE(?, current.phone),
-                                    COALESCE(?, current.bio),
-                                    CASE
-                                        WHEN ? THEN NULL
-                                        ELSE COALESCE(?, current.avatar_url)
-                                    END,
-                                    current.locale,
-                                    current.home_location,
-                                    current.is_deleted
-                                FROM current
-                                RETURNING
-                                    user_id,
-                                    version
-                            )
-                            UPDATE users u
-                            SET
-                                current_version = inserted.version,
-                                current_email = ?
-                            FROM inserted
-                            WHERE u.id = inserted.user_id
-                            RETURNING u.id
-                        """.trimIndent(),
-                    ).use { statement ->
-                        statement.setObject(1, userId)
-                        statement.setLong(2, request.expectedVersion)
-                        statement.setString(
-                            3,
-                            if (request.hasEmail()) {
-                                request.email
-                            } else {
-                                currentEmail
-                            },
-                        )
-                        setOptional(
-                            statement,
-                            4,
-                            request.hasDisplayName(),
-                            request.displayName,
-                        )
-                        setOptional(
-                            statement,
-                            5,
-                            request.hasPhone(),
-                            request.phone,
-                        )
-                        setOptional(statement, 6, request.hasBio(), request.bio)
-                        statement.setBoolean(7, request.removeAvatar)
-                        setOptional(
-                            statement,
-                            8,
-                            request.hasAvatarUrl(),
-                            request.avatarUrl,
-                        )
-                        statement.setString(
-                            9,
-                            if (request.hasEmail()) {
-                                request.email
-                            } else {
-                                currentEmail
-                            },
-                        )
-                        statement.executeQuery().use { result -> result.next() }
-                    }
-            if (!updated) {
+            val id = database.resolveSession(request.sessionToken, connection)
+            val profile = profile(id, connection)
+            if (profile.isGoogleUser &&
+                (request.hasEmail() || request.hasPassword())
+            ) {
                 fail(
-                    Status.ABORTED,
-                    "Profile was changed by another request",
+                    Status.PERMISSION_DENIED,
+                    "Google account credentials cannot be changed",
                 )
             }
-            profile(userId, connection)
+            val edit =
+                ProfileEdit(
+                    userId = id,
+                    expectedVersion = request.expectedVersion,
+                    displayName =
+                        request.displayName.takeIf {
+                            request
+                                .hasDisplayName()
+                        },
+                    phone = request.phone.takeIf { request.hasPhone() },
+                    bio = request.bio.takeIf { request.hasBio() },
+                    avatarUrl =
+                        request.avatarUrl.takeIf {
+                            request
+                                .hasAvatarUrl()
+                        },
+                    removeAvatar = request.removeAvatar,
+                    email = request.email.takeIf { request.hasEmail() },
+                    locale = request.locale.takeIf { request.hasLocale() },
+                    lon = request.longitude.takeIf { request.hasLongitude() },
+                    lat = request.latitude.takeIf { request.hasLatitude() },
+                    clearLocation = request.clearLocation,
+                )
+            try {
+                connection.dsl().editProfileInTransaction(edit)
+            } catch (error: StaleVersionException) {
+                throw Status.ABORTED
+                    .withDescription(
+                        error.message,
+                    ).withCause(error)
+                    .asException()
+            }
+            if (request.hasPassword()) {
+                requirePassword(request.password)
+                connection.dsl().execute(
+                    "update user_credentials set password_hash = ? where user_id = ?",
+                    hashPassword(request.password),
+                    id,
+                )
+            }
+            profile(id, connection)
         }
 
     override suspend fun changePassword(request: ChangePasswordRequest): Empty {
@@ -399,6 +325,12 @@ internal class AccountsService(
                     request.sessionToken,
                     connection,
                 )
+            if (profile(userId, connection).isGoogleUser) {
+                fail(
+                    Status.PERMISSION_DENIED,
+                    "Google account credentials cannot be changed",
+                )
+            }
             val valid =
                 connection
                     .prepareStatement(
@@ -406,6 +338,7 @@ internal class AccountsService(
                             select password_hash
                             from user_credentials
                             where user_id = ?
+                            for update
                         """.trimIndent(),
                     ).use { statement ->
                         statement.setObject(1, userId)
@@ -440,7 +373,7 @@ internal class AccountsService(
     }
 }
 
-internal class AccountsDatabase(
+class AccountsDatabase(
     private val dataSource: HikariDataSource,
 ) : AutoCloseable {
     suspend fun <T> connection(block: (Connection) -> T): T =
@@ -584,54 +517,50 @@ private fun createGoogleUser(
     return userId
 }
 
+private fun Connection.dsl() = DSL.using(this, SQLDialect.POSTGRES)
+
 private fun profile(
     userId: UUID,
     connection: Connection,
-): UserProfile {
-    connection
-        .prepareStatement(
-            """
-                SELECT
-                    user_id,
-                    version,
-                    email,
-                    display_name,
-                    bio,
-                    avatar_url,
-                    locale,
-                    ST_X(home_location::geometry) AS longitude,
-                    ST_Y(home_location::geometry) AS latitude
-                FROM current_users
-                WHERE user_id = ?
-            """.trimIndent(),
-        ).use { statement ->
-            statement.setObject(1, userId)
-            statement.executeQuery().use { result ->
-                if (!result.next()) fail(Status.NOT_FOUND, "User was not found")
-                return UserProfile
-                    .newBuilder()
-                    .setId(
-                        result
-                            .getObject(
-                                "user_id",
-                                UUID::class.java,
-                            ).toString(),
-                    ).setEmail(result.getString("email"))
-                    .setDisplayName(result.getString("display_name"))
-                    .setBio(result.getString("bio") ?: "")
-                    .setAvatarUrl(result.getString("avatar_url") ?: "")
-                    .setLocale(result.getString("locale"))
-                    .setVersion(result.getLong("version"))
-                    .apply {
-                        result.getDouble("longitude").let { longitude ->
-                            if (!result.wasNull()) setLongitude(longitude)
-                        }
-                        result.getDouble("latitude").let { latitude ->
-                            if (!result.wasNull()) setLatitude(latitude)
-                        }
-                    }.build()
-            }
+): UserProfile =
+    profiles(listOf(userId), connection).singleOrNull()
+        ?: fail(Status.NOT_FOUND, "User was not found")
+
+private fun profiles(
+    ids: List<UUID>,
+    connection: Connection,
+): List<UserProfile> {
+    if (ids.isEmpty()) return emptyList()
+    val dsl = connection.dsl()
+    val users = dsl.findUsers(ids)
+    return users.map { user ->
+        UserProfile
+            .newBuilder()
+            .setId(user.id.toString())
+            .setEmail(user.email.address)
+            .setDisplayName(user.displayName)
+            .setLocale(user.locale)
+            .setVersion(user.version)
+            .setIsGoogleUser(user.isGoogleUser)
+            .apply {
+                user.phone?.let(::setPhone)
+                user.bio?.let(::setBio)
+                user.avatarUrl?.let(::setAvatarUrl)
+                user.lon?.let(::setLongitude)
+                user.lat?.let(::setLatitude)
+            }.build()
+    }
+}
+
+private fun registrationFailure(error: PSQLException): Nothing {
+    if (error.sqlState != "23505") throw error
+    val message =
+        when (error.serverErrorMessage?.constraint) {
+            "users_current_email_key" -> "Email is already in use"
+            "user_credentials_username_key" -> "Username is already in use"
+            else -> "Email or username is already in use"
         }
+    fail(Status.ALREADY_EXISTS, message)
 }
 
 private fun validateRegistration(request: RegisterRequest) {
@@ -652,36 +581,6 @@ private fun requirePassword(password: String) {
     }
 }
 
-private fun setLocation(
-    statement: PreparedStatement,
-    request: RegisterRequest,
-) {
-    if (request.hasLongitude() && request.hasLatitude()) {
-        statement.setDouble(5, request.longitude)
-        statement.setDouble(6, request.latitude)
-        statement.setDouble(7, request.longitude)
-        statement.setDouble(8, request.latitude)
-    } else {
-        repeat(4) { statement.setObject(5 + it, null) }
-    }
-}
-
-private fun setOptional(
-    statement: PreparedStatement,
-    index: Int,
-    present: Boolean,
-    value: String,
-) {
-    if (present) {
-        statement.setString(
-            index,
-            value,
-        )
-    } else {
-        statement.setNull(index, Types.VARCHAR)
-    }
-}
-
 private fun parseUuid(value: String): UUID =
     runCatching {
         UUID.fromString(value)
@@ -694,7 +593,7 @@ private fun fail(
 
 private val secureRandom = SecureRandom()
 
-private fun hashPassword(password: String): String {
+fun hashPassword(password: String): String {
     val salt = ByteArray(SALT_BYTES).also(secureRandom::nextBytes)
     val hash =
         SecretKeyFactory

@@ -1,7 +1,6 @@
 plugins {
     application
     kotlin("jvm")
-    id("com.google.protobuf")
     id("org.jlleitschuh.gradle.ktlint")
     id("io.gitlab.arturbosch.detekt")
 }
@@ -20,6 +19,8 @@ repositories {
 
 dependencies {
     implementation(project(":services:contracts"))
+    implementation(project(":services:storage"))
+    testImplementation(testFixtures(project(":services:storage")))
     implementation("io.grpc:grpc-netty-shaded:1.86.0")
     implementation("io.grpc:grpc-kotlin-stub:1.5.0")
     implementation("io.grpc:grpc-protobuf:1.86.0")
@@ -34,53 +35,6 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
 }
 
-sourceSets {
-    test {
-        resources.srcDir(rootProject.file("src/main/resources"))
-    }
-}
-
 tasks.test {
     useJUnitPlatform()
-}
-
-protobuf {
-    protoc {
-        val localProtoc = providers.environmentVariable("PROTOC")
-        if (localProtoc.isPresent) {
-            path = localProtoc.get()
-        } else {
-            artifact = "com.google.protobuf:protoc:4.36.2"
-        }
-    }
-    plugins {
-        create("grpc") {
-            val localPlugin =
-                providers.environmentVariable("PROTOC_GEN_GRPC_JAVA")
-            if (localPlugin.isPresent) {
-                path = localPlugin.get()
-            } else {
-                artifact = "io.grpc:protoc-gen-grpc-java:1.86.0"
-            }
-        }
-        create("grpckt") {
-            artifact = "io.grpc:protoc-gen-grpc-kotlin:1.5.0:jdk8@jar"
-        }
-    }
-    generateProtoTasks {
-        all().configureEach {
-            plugins {
-                create("grpc")
-                create("grpckt")
-            }
-        }
-    }
-}
-
-sourceSets {
-    main {
-        proto {
-            srcDir(rootProject.file("proto"))
-        }
-    }
 }

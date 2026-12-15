@@ -203,7 +203,7 @@ class AccountsServiceTest {
     @Test
     fun `registration validates email username and password`() {
         val invalidEmail =
-            assertFailsWith<IllegalArgumentException> {
+            assertFailsWith<StatusException> {
                 call {
                     service.register(
                         registerRequest()
@@ -213,16 +213,16 @@ class AccountsServiceTest {
                     )
                 }
             }
-        assertEquals("Email is invalid", invalidEmail.message)
+        assertEquals("Email is invalid", invalidEmail.status.description)
 
-        assertFailsWith<IllegalArgumentException> {
+        assertFailsWith<StatusException> {
             call {
                 service.register(
                     registerRequest().toBuilder().setUsername("ab").build(),
                 )
             }
         }
-        assertFailsWith<IllegalArgumentException> {
+        assertFailsWith<StatusException> {
             call {
                 service.register(
                     registerRequest().toBuilder().setPassword("short").build(),
