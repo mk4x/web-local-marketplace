@@ -2,6 +2,7 @@ package com.g7.listing
 
 import com.g7.catalog.v1.CreateListingRequest
 import com.g7.catalog.v1.EditListingRequest
+import com.g7.catalog.v1.SearchListingsRequest
 import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
 import com.g7.database.jooq.enums.ListingStatus
@@ -12,6 +13,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 import com.g7.catalog.v1.Listing as ListingMessage
+import com.g7.catalog.v1.ListingHit as ListingHitMessage
 
 fun ListingMessage.toListing(): Listing {
     var condition: ListingCondition? = null
@@ -138,4 +140,60 @@ fun ListingEdit.toEditRequest(): EditListingRequest {
         request.setStatus(status.literal)
     }
     return request.build()
+}
+
+fun SearchFilter.toSearchRequest(): SearchListingsRequest {
+    val request =
+        SearchListingsRequest
+            .newBuilder()
+            .setLon(lon)
+            .setLat(lat)
+            .addAllCategories(categories.map { it.toString() })
+            .addAllKinds(kinds.map { it.literal })
+            .setSort(sort)
+            .setLimit(limit)
+            .setOffset(offset)
+    if (text != null) {
+        request.setText(text)
+    }
+    if (category != null) {
+        request.setCategory(category.toString())
+    }
+    if (kind != null) {
+        request.setKind(kind.literal)
+    }
+    if (minPrice != null) {
+        request.setMinPrice(minPrice.toPlainString())
+    }
+    if (maxPrice != null) {
+        request.setMaxPrice(maxPrice.toPlainString())
+    }
+    if (radiusM != null) {
+        request.setRadiusM(radiusM)
+    }
+    return request.build()
+}
+
+fun ListingHitMessage.toListingHit(): ListingHit {
+    var price: BigDecimal? = null
+    if (hasPrice()) {
+        price = BigDecimal(this.price)
+    }
+    var currency: String? = null
+    if (hasCurrency()) {
+        currency = this.currency
+    }
+    var thumbnail: String? = null
+    if (hasThumbnail()) {
+        thumbnail = this.thumbnail
+    }
+    return ListingHit(
+        id = UUID.fromString(id),
+        title = title,
+        kind = ListingKind.lookupLiteral(kind),
+        price = price,
+        currency = currency,
+        thumbnail = thumbnail,
+        distanceM = distanceM,
+    )
 }

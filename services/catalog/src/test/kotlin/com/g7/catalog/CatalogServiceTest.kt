@@ -3,6 +3,7 @@ package com.g7.catalog
 import com.g7.catalog.v1.CreateListingRequest
 import com.g7.catalog.v1.GetListingsBySellerRequest
 import com.g7.catalog.v1.GetListingsRequest
+import com.g7.catalog.v1.SearchListingsRequest
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import io.grpc.Status
@@ -178,6 +179,55 @@ class CatalogServiceTest {
 
         assertEquals(1, response.listingsCount)
         assertEquals("Blue sofa", response.getListings(0).title)
+    }
+
+    @Test
+    fun `search finds listings by text`() {
+        val anna = createUser("anna@example.com", "Anna")
+        call {
+            service.createListing(
+                CreateListingRequest
+                    .newBuilder()
+                    .setSellerId(anna.toString())
+                    .setTitle("Blue sofa")
+                    .setCategory("furniture")
+                    .setLon(10.39)
+                    .setLat(55.40)
+                    .setCity("Odense")
+                    .setPrice("250.00")
+                    .build(),
+            )
+        }
+        call {
+            service.createListing(
+                CreateListingRequest
+                    .newBuilder()
+                    .setSellerId(anna.toString())
+                    .setTitle("Red chair")
+                    .setCategory("furniture")
+                    .setLon(10.39)
+                    .setLat(55.40)
+                    .setCity("Odense")
+                    .build(),
+            )
+        }
+
+        val response =
+            call {
+                service.searchListings(
+                    SearchListingsRequest
+                        .newBuilder()
+                        .setLon(10.39)
+                        .setLat(55.40)
+                        .setText("sofa")
+                        .setLimit(30)
+                        .build(),
+                )
+            }
+
+        assertEquals(1, response.hitsCount)
+        assertEquals("Blue sofa", response.getHits(0).title)
+        assertEquals("250.00", response.getHits(0).price)
     }
 
     private fun createUser(

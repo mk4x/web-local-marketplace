@@ -42,6 +42,8 @@ import com.g7.listing.searchListings
 import com.g7.listing.toCreateRequest
 import com.g7.listing.toEditRequest
 import com.g7.listing.toListing
+import com.g7.listing.toListingHit
+import com.g7.listing.toSearchRequest
 import com.g7.recommendation.ListingInteraction
 import com.g7.recommendation.recommendedListings
 import com.g7.recommendation.recordInteraction
@@ -262,7 +264,13 @@ private fun queries(
             if (env.getArgument<Boolean>("personalized") == true) {
                 db.recommendedListings(env.principal().userId, capped)
             } else {
-                db.searchListings(capped)
+                val response =
+                    runBlocking {
+                        catalog.searchListings(
+                            capped.toSearchRequest(),
+                        )
+                    }
+                response.hitsList.map { it.toListingHit() }
             }
         }.dataFetcher("listingHistory") { env ->
             val principal = env.principal()

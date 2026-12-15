@@ -345,6 +345,6 @@ class GraphQlTest : DbTest() {
                 }
             }
 
-        assertEquals(2, queries)
+        assertEquals(1, queries)
     }
 }
