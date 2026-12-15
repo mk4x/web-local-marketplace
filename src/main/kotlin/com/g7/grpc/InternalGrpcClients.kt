@@ -3,7 +3,9 @@
 package com.g7.grpc
 
 import com.g7.accounts.v1.AccountsServiceGrpcKt
+import com.g7.catalog.v1.CatalogServiceGrpcKt
 import com.g7.messaging.v1.MessagingServiceGrpcKt
+import com.g7.recommendations.v1.RecommendationsServiceGrpcKt
 import io.grpc.ManagedChannel
 import io.grpc.ManagedChannelBuilder
 
@@ -21,6 +23,20 @@ data class InternalServiceEndpoints(
             "messaging",
             "MESSAGING_SERVICE_PORT",
             50053,
+        ),
+    val catalog: String =
+        address(
+            "CATALOG_SERVICE_HOST",
+            "catalog",
+            "CATALOG_SERVICE_PORT",
+            50052,
+        ),
+    val recommendations: String =
+        address(
+            "RECOMMENDATIONS_SERVICE_HOST",
+            "recommendations",
+            "RECOMMENDATIONS_SERVICE_PORT",
+            50054,
         ),
 ) {
     private companion object {
@@ -49,16 +65,27 @@ class InternalGrpcClients(
     private val channels =
         listOf(
             channel(endpoints.accounts),
+            channel(endpoints.catalog),
             channel(endpoints.messaging),
+            channel(endpoints.recommendations),
         )
 
     val accounts: AccountsServiceGrpcKt.AccountsServiceCoroutineStub =
         AccountsServiceGrpcKt.AccountsServiceCoroutineStub(
             channels[0],
         )
+
+    val catalog: CatalogServiceGrpcKt.CatalogServiceCoroutineStub =
+        CatalogServiceGrpcKt.CatalogServiceCoroutineStub(channels[1])
+
     val messaging: MessagingServiceGrpcKt.MessagingServiceCoroutineStub =
         MessagingServiceGrpcKt.MessagingServiceCoroutineStub(
             channels[2],
+        )
+    val recommendations:
+        RecommendationsServiceGrpcKt.RecommendationsServiceCoroutineStub =
+        RecommendationsServiceGrpcKt.RecommendationsServiceCoroutineStub(
+            channels[3],
         )
 
     override fun close() {

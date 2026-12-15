@@ -11,6 +11,10 @@ import com.g7.auth.AppPrincipal
 import com.g7.auth.appPrincipal
 import com.g7.auth.isGoogleUser
 import com.g7.auth.updatePassword
+import com.g7.catalog.v1.CatalogServiceGrpcKt.CatalogServiceCoroutineStub
+import com.g7.catalog.v1.GetListingHistoryRequest
+import com.g7.catalog.v1.GetListingsBySellerRequest
+import com.g7.catalog.v1.GetListingsRequest
 import com.g7.category.categories
 import com.g7.chat.MessageBus
 import com.g7.chat.conversation
@@ -35,18 +39,22 @@ import com.g7.listing.Listing
 import com.g7.listing.ListingBus
 import com.g7.listing.ListingEdit
 import com.g7.listing.ListingHit
+import com.g7.listing.ListingRevision
 import com.g7.listing.NewListing
 import com.g7.listing.SearchFilter
 import com.g7.listing.SellerListingsFilter
-import com.g7.listing.createListings
-import com.g7.listing.editListings
-import com.g7.listing.findListings
 import com.g7.listing.listingHistory
-import com.g7.listing.listingsBySeller
 import com.g7.listing.searchListings
+import com.g7.listing.toCreateRequest
+import com.g7.listing.toEditRequest
+import com.g7.listing.toListing
+import com.g7.listing.toListingHit
+import com.g7.listing.toListingRevision
+import com.g7.listing.toRecordRequest
+import com.g7.listing.toSearchRequest
 import com.g7.recommendation.ListingInteraction
-import com.g7.recommendation.recommendedListings
-import com.g7.recommendation.recordInteraction
+import com.g7.recommendations.v1.RecommendationsServiceGrpcKt.RecommendationsServiceCoroutineStub
+import com.g7.recommendations.v1.RecommendedListingsRequest
 import com.g7.user.ProfileEdit
 import com.g7.user.UserProfile
 import com.g7.user.editProfiles
@@ -81,6 +89,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.reactive.asPublisher
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.dataloader.DataLoaderFactory
 import org.dataloader.DataLoaderRegistry
@@ -119,23 +128,27 @@ internal data class GraphQlRequest(
 
 fun Application.graphQl(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus = MessageBus(),
 ) {
     val engine =
         GraphQL
-            .newGraphQL(schema(db, bus))
+            .newGraphQL(schema(db, catalog, recommendations, bus))
             .defaultDataFetcherExceptionHandler(errors)
             .build()
     install(WebSockets) { pingPeriod = 30.seconds }
     routing {
-        graphQlSocket(engine, db)
+        graphQlSocket(engine, db, catalog)
         post("/graphql") {
             val request =
                 parse(call.receiveText())
                     ?: return@post call.respond(HttpStatusCode.BadRequest)
             val result =
                 withContext(Dispatchers.IO) {
-                    engine.execute(request.toInput(db, call.appPrincipal(db)))
+                    engine.execute(
+                        request.toInput(db, catalog, call.appPrincipal(db)),
+                    )
                 }
             call.respondText(
                 mapper.writeValueAsString(result.toSpecification()),
@@ -155,6 +168,7 @@ private fun parse(body: String): GraphQlRequest? =
 
 internal fun GraphQlRequest.toInput(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
     principal: AppPrincipal?,
 ): ExecutionInput =
     ExecutionInput
@@ -162,12 +176,15 @@ internal fun GraphQlRequest.toInput(
         .query(query)
         .operationName(operationName)
         .variables(variables.orEmpty())
-        .dataLoaderRegistry(loaders(db))
+        .dataLoaderRegistry(loaders(db, catalog))
         .graphQLContext(
             principal?.let { mapOf("principal" to it) } ?: emptyMap(),
         ).build()
 
-private fun loaders(db: DSLContext): DataLoaderRegistry {
+private fun loaders(
+    db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
+): DataLoaderRegistry {
     val users =
         DataLoaderFactory.newMappedDataLoader<UUID, UserProfile> {
             val found =
@@ -178,9 +195,20 @@ private fun loaders(db: DSLContext): DataLoaderRegistry {
         }
     val listings =
         DataLoaderFactory.newMappedDataLoader<UUID, Listing> {
-            val found = db.findListings(it.toList()).associateBy { l -> l.id }
+            val request =
+                GetListingsRequest
+                    .newBuilder()
+                    .addAllIds(it.map { id -> id.toString() })
+                    .build()
+            val response = runBlocking { catalog.getListings(request) }
+            val found =
+                response.listingsList
+                    .map { l ->
+                        l.toListing()
+                    }.associateBy { l -> l.id }
             CompletableFuture.completedFuture(found)
         }
+
     return DataLoaderRegistry
         .newRegistry()
         .register(USERS, users)
@@ -190,6 +218,8 @@ private fun loaders(db: DSLContext): DataLoaderRegistry {
 
 private fun schema(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus,
 ): GraphQLSchema {
     val sdl =
@@ -198,12 +228,14 @@ private fun schema(
         ).readText()
     return SchemaGenerator().makeExecutableSchema(
         SchemaParser().parse(sdl),
-        wiring(db, bus),
+        wiring(db, catalog, recommendations, bus),
     )
 }
 
 private fun wiring(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus,
 ): RuntimeWiring =
     RuntimeWiring
@@ -211,13 +243,13 @@ private fun wiring(
         .type(byLiteral<ListingKind>())
         .type(byLiteral<ListingStatus>())
         .type(byLiteral<ListingCondition>())
-        .type("Query") { queries(db, it) }
-        .type("Mutation") { mutations(db, bus, it) }
+        .type("Query") { queries(db, catalog, recommendations, it) }
+        .type("Mutation") { mutations(db, catalog, recommendations, bus, it) }
         .type("Listing") { nestedSeller(it) }
         .type("User") { nestedUser(it) }
         .type("Conversation") { nestedConversation(db, it) }
         .type("ListingHit") { nestedListing(it) }
-        .type("Subscription") { subscriptions(db, bus, it) }
+        .type("Subscription") { subscriptions(db, recommendations, bus, it) }
         .build()
 
 private inline fun <reified E> byLiteral(): TypeRuntimeWiring.Builder
@@ -228,6 +260,8 @@ private inline fun <reified E> byLiteral(): TypeRuntimeWiring.Builder
 
 private fun queries(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
     type
@@ -239,19 +273,26 @@ private fun queries(
             val filter = env.input(SearchFilter::class.java, "filter")
             val capped = filter.capped()
             if (env.getArgument<Boolean>("personalized") == true) {
-                db.recommendedListings(env.principal().userId, capped)
+                recommendedListings(
+                    recommendations,
+                    env.principal().userId,
+                    capped,
+                )
             } else {
-                db.searchListings(capped)
+                val response =
+                    runBlocking {
+                        catalog.searchListings(
+                            capped.toSearchRequest(),
+                        )
+                    }
+                response.hitsList.map { it.toListingHit() }
             }
         }.dataFetcher("listingHistory") { env ->
-            val principal = env.principal()
-            val listing = db.findListings(listOf(env.id())).singleOrNull()
-            require(listing?.sellerId == principal.userId) { "Forbidden" }
-            db.listingHistory(env.id())
+            listingHistory(catalog, env.id(), env.principal().userId)
         }.dataFetcher("categories") { db.categories() }
         .dataFetcher("recommendedListings") { env ->
             val filter = env.input(SearchFilter::class.java, "filter").capped()
-            db.recommendedListings(env.principal().userId, filter)
+            recommendedListings(recommendations, env.principal().userId, filter)
         }.dataFetcher(
             "conversations",
         ) { env -> db.conversationsFor(env.principal().userId) }
@@ -260,18 +301,28 @@ private fun queries(
         }.dataFetcher("reputation") { env ->
             db.reputationFor(env.uuid("userId"))
         }.dataFetcher("myListings") { env ->
-            db.listingsBySeller(
+            val filter =
                 SellerListingsFilter(
                     sellerId = env.principal().userId,
                     limit = env.getArgument<Int>("limit") ?: 30,
                     offset = env.getArgument<Int>("offset") ?: 0,
-                ),
-            )
+                )
+            val request =
+                GetListingsBySellerRequest
+                    .newBuilder()
+                    .setSellerId(filter.sellerId.toString())
+                    .setLimit(filter.limit)
+                    .setOffset(filter.offset)
+                    .build()
+            val response = runBlocking { catalog.getListingsBySeller(request) }
+            response.listingsList.map { it.toListing() }
         }
 
 @Suppress("LongMethod")
 private fun mutations(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
@@ -294,12 +345,16 @@ private fun mutations(
             val principal = env.principal()
             val input = env.input(NewListing::class.java)
             require(input.sellerId == principal.userId) { "Forbidden" }
-            db.createListing(input).also { ListingBus.listings.tryEmit(it) }
+            val created =
+                runBlocking { catalog.createListing(input.toCreateRequest()) }
+            created.toListing().also { ListingBus.listings.tryEmit(it) }
         }.dataFetcher("editListing") { env ->
             val principal = env.principal()
             val input = env.input(ListingEdit::class.java)
             require(input.sellerId == principal.userId) { "Forbidden" }
-            db.editListing(input)
+            val edited =
+                runBlocking { catalog.editListing(input.toEditRequest()) }
+            edited.toListing()
         }.dataFetcher("startConversation") { env ->
             val listingId = env.uuid("listingId")
             db.requireOpenListingForListing(listingId)
@@ -331,7 +386,8 @@ private fun mutations(
                 env.getArgument("thumbsUp")!!,
             )
         }.dataFetcher("recordListingInteraction") { env ->
-            db.recordInteraction(
+            recordInteraction(
+                recommendations,
                 env
                     .input(ListingInteraction::class.java)
                     .copy(userId = env.principal().userId),
@@ -341,6 +397,7 @@ private fun mutations(
 
 private fun subscriptions(
     db: DSLContext,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
@@ -363,7 +420,7 @@ private fun subscriptions(
             val userId = env.principal().userId
             val filter = env.input(SearchFilter::class.java, "filter").capped()
             ListingBus.listings
-                .map { db.recommendedListings(userId, filter) }
+                .map { recommendedListings(recommendations, userId, filter) }
                 .asPublisher()
         }
 
@@ -475,16 +532,6 @@ private fun DSLContext.editProfile(edit: ProfileEdit): UserProfile {
     return findUsers(listOf(edit.userId)).single()
 }
 
-private fun DSLContext.createListing(listing: NewListing): Listing {
-    createListings(listOf(listing))
-    return findListings(listOf(listing.id)).single()
-}
-
-private fun DSLContext.editListing(edit: ListingEdit): Listing? {
-    editListings(listOf(edit))
-    return findListings(listOf(edit.listingId)).firstOrNull()
-}
-
 private class ClientError(
     private val text: String,
     private val where: List<Any>,
@@ -512,3 +559,59 @@ private val errors =
             DataFetcherExceptionHandlerResult.newResult(error).build(),
         )
     }
+
+private fun listingHistory(
+    catalog: CatalogServiceCoroutineStub,
+    listingId: UUID,
+    userId: UUID,
+): List<ListingRevision> {
+    val found =
+        runBlocking {
+            catalog.getListings(
+                GetListingsRequest
+                    .newBuilder()
+                    .addIds(
+                        listingId.toString(),
+                    ).build(),
+            )
+        }
+    val listing = found.listingsList.singleOrNull()
+    require(listing?.sellerId == userId.toString()) { "Forbidden" }
+    val history =
+        runBlocking {
+            catalog.getListingHistory(
+                GetListingHistoryRequest
+                    .newBuilder()
+                    .setListingId(
+                        listingId.toString(),
+                    ).build(),
+            )
+        }
+    return history.revisionsList.map { it.toListingRevision() }
+}
+
+private fun recommendedListings(
+    recommendations: RecommendationsServiceCoroutineStub,
+    userId: UUID,
+    filter: SearchFilter,
+): List<ListingHit> {
+    val request =
+        RecommendedListingsRequest
+            .newBuilder()
+            .setUserId(userId.toString())
+            .setFilter(filter.toSearchRequest())
+            .build()
+    val response = runBlocking { recommendations.recommendedListings(request) }
+    return response.hitsList.map { it.toListingHit() }
+}
+
+private fun recordInteraction(
+    recommendations: RecommendationsServiceCoroutineStub,
+    interaction: ListingInteraction,
+) {
+    runBlocking {
+        recommendations.recordInteraction(
+            interaction.toRecordRequest(),
+        )
+    }
+}

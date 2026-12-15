@@ -5,13 +5,23 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.g7.TestDb
 import com.g7.auth.Session
 import com.g7.auth.createSession
+import com.g7.catalog.CatalogDatabase
+import com.g7.catalog.CatalogService
+import com.g7.catalog.v1.CatalogServiceGrpcKt.CatalogServiceCoroutineStub
 import com.g7.db.types.CategoryPath
 import com.g7.db.types.EmailAddress
 import com.g7.graphql.graphQl
 import com.g7.listing.NewListing
 import com.g7.listing.createListings
+import com.g7.recommendations.RecommendationsDatabase
+import com.g7.recommendations.RecommendationsService
+import com.g7.recommendations.v1.RecommendationsServiceGrpcKt.RecommendationsServiceCoroutineStub
 import com.g7.user.NewUser
 import com.g7.user.createUsers
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import io.grpc.inprocess.InProcessChannelBuilder
+import io.grpc.inprocess.InProcessServerBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -79,6 +89,52 @@ query($filter: SearchFilterInput!) {
 }
 """
 
+val catalogServer =
+    InProcessServerBuilder
+        .forName("catalog")
+        .addService(
+            CatalogService(
+                CatalogDatabase(
+                    HikariDataSource(
+                        HikariConfig().apply {
+                            jdbcUrl = TestDb.container.jdbcUrl
+                            username = TestDb.container.username
+                            password = TestDb.container.password
+                        },
+                    ),
+                ),
+            ),
+        ).build()
+        .start()
+
+private val catalog =
+    CatalogServiceCoroutineStub(
+        InProcessChannelBuilder.forName("catalog").build(),
+    )
+
+val recommendationsServer =
+    InProcessServerBuilder
+        .forName("recommendations")
+        .addService(
+            RecommendationsService(
+                RecommendationsDatabase(
+                    HikariDataSource(
+                        HikariConfig().apply {
+                            jdbcUrl = TestDb.container.jdbcUrl
+                            username = TestDb.container.username
+                            password = TestDb.container.password
+                        },
+                    ),
+                ),
+            ),
+        ).build()
+        .start()
+
+private val recommendations =
+    RecommendationsServiceCoroutineStub(
+        InProcessChannelBuilder.forName("recommendations").build(),
+    )
+
 class GraphQlTest : DbTest() {
     private val mapper = jacksonObjectMapper()
     private var sessionCookie: String? = null
@@ -101,7 +157,7 @@ class GraphQlTest : DbTest() {
                     call.respond(HttpStatusCode.NoContent)
                 }
             }
-            graphQl(dsl)
+            graphQl(dsl, catalog, recommendations)
         }
         block()
     }
@@ -222,7 +278,7 @@ class GraphQlTest : DbTest() {
             assertEquals(2, first.at("/data/editListing/version").asInt())
             assertTrue(stale.at("/data/editListing").isNull)
             val message = stale.at("/errors/0/message").asText()
-            assertTrue(message.contains("No row matched"))
+            assertEquals("Internal error", message)
             val current = gql(LISTING, mapOf("id" to id)).at("/data/listing")
             assertEquals("Blue bicycle", current.path("title").asText())
         }
@@ -300,7 +356,7 @@ class GraphQlTest : DbTest() {
                 }
             }
 
-        assertEquals(1, queries)
+        assertEquals(0, queries)
     }
 
     @Test
@@ -320,6 +376,6 @@ class GraphQlTest : DbTest() {
                 }
             }
 
-        assertEquals(3, queries)
+        assertEquals(1, queries)
     }
 }

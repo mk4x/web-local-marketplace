@@ -70,6 +70,9 @@ dependencies {
     testImplementation("io.ktor:ktor-server-test-host")
     testImplementation(kotlin("test-junit5"))
     testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
+    testImplementation(project(":services:catalog"))
+    testImplementation(project(":services:recommendations"))
+    testImplementation("io.grpc:grpc-inprocess:1.86.0")
 }
 
 val generatedJooqDir = layout.projectDirectory.dir("src/main/generated")
