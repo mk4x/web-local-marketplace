@@ -8,6 +8,8 @@ COPY services/contracts services/contracts
 COPY services/images services/images
 COPY services/messaging services/messaging
 COPY services/accounts services/accounts
+COPY services/catalog services/catalog
+COPY services/recommendations services/recommendations
 RUN chmod +x gradlew
 RUN ./gradlew :services:accounts:installDist --no-daemon
 
