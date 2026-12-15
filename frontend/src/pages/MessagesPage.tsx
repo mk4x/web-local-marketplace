@@ -29,6 +29,7 @@ import {
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import ThumbUpIcon from '@mui/icons-material/ThumbUp'
 import ThumbDownIcon from '@mui/icons-material/ThumbDown'
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined'
 import {
   type Conversation,
   getConversations,
@@ -512,16 +513,17 @@ export default function MessagesPage() {
                 <Stack
                   direction="row"
                   spacing={1}
-                  sx={{ alignItems: 'center', minWidth: 0 }}
+                  sx={{
+                    alignItems: 'center',
+                    minWidth: 0,
+                    width: 'fit-content',
+                    maxWidth: '100%',
+                    px: 0.5,
+                    py: 0.25,
+                    borderRadius: 2,
+                    bgcolor: 'action.hover',
+                  }}
                 >
-                  {recipient && (
-                    <UserReference
-                      id={recipient.id}
-                      displayName={recipient.displayName}
-                      avatarUrl={recipient.avatarUrl}
-                      size={32}
-                    />
-                  )}
                   <Box
                     component={Link}
                     to={`/listings/${current.listing.id}`}
@@ -530,7 +532,9 @@ export default function MessagesPage() {
                       minWidth: 0,
                       color: 'inherit',
                       textDecoration: 'none',
-                      display: 'inline-block',
+                      display: 'grid',
+                      gridTemplateColumns: '32px minmax(0, 1fr)',
+                      columnGap: 1,
                       alignSelf: 'flex-start',
                       width: 'fit-content',
                       maxWidth: '100%',
@@ -544,7 +548,28 @@ export default function MessagesPage() {
                       },
                     }}
                   >
-                    <Typography variant="body2" noWrap sx={{ lineHeight: 1.2 }}>
+                    <Avatar
+                      variant="rounded"
+                      src={
+                        current.listing.imageUrls?.[0]
+                          ? `/images/${current.listing.imageUrls[0]}`
+                          : undefined
+                      }
+                      alt={current.listing.title}
+                      sx={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 1.5,
+                        gridRow: '1 / span 2',
+                      }}
+                    >
+                      <ImageOutlinedIcon fontSize="small" />
+                    </Avatar>
+                    <Typography
+                      variant="body2"
+                      noWrap
+                      sx={{ lineHeight: 1.2, minWidth: 0 }}
+                    >
                       {current.listing.title}
                     </Typography>
                     <Typography
@@ -559,6 +584,14 @@ export default function MessagesPage() {
                       )}
                     </Typography>
                   </Box>
+                  {recipient && (
+                    <UserReference
+                      id={recipient.id}
+                      displayName={recipient.displayName}
+                      avatarUrl={recipient.avatarUrl}
+                      size={32}
+                    />
+                  )}
                 </Stack>
                 {(() => {
                   const otherId =
