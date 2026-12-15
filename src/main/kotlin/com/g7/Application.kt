@@ -16,6 +16,7 @@ import com.g7.auth.userForGoogle
 import com.g7.db.Database
 import com.g7.demo.seedDemoData
 import com.g7.graphql.graphQl
+import com.g7.grpc.InternalGrpcClients
 import com.g7.image.FileSystemImageStore
 import com.g7.user.UserProfile
 import com.g7.user.findUsers
@@ -172,7 +173,8 @@ private fun Application.configureRouting(db: DSLContext) {
             }
         }
     }
-    graphQl(db)
+    val clients = InternalGrpcClients()
+    graphQl(db, clients.catalog, clients.recommendations)
 }
 
 private fun Route.authRoutes(db: DSLContext) {

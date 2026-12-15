@@ -57,6 +57,36 @@ services:
       db:
         condition: service_healthy
 
+  catalog:
+    build:
+      context: .
+      dockerfile: services/catalog/Dockerfile
+    ports:
+      - "50052:50052"
+    environment:
+      PORT: 50052
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
+      DB_USER: ${POSTGRES_USER:-app}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    depends_on:
+      app:
+        condition: service_healthy
+
+  recommendations:
+    build:
+      context: .
+      dockerfile: services/recommendations/Dockerfile
+    ports:
+      - "50054:50054"
+    environment:
+      PORT: 50054
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
+      DB_USER: ${POSTGRES_USER:-app}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    depends_on:
+      app:
+        condition: service_healthy
+
   messaging:
     build:
       context: .

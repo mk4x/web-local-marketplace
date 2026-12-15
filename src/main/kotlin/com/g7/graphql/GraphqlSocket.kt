@@ -1,6 +1,7 @@
 package com.g7.graphql
 
 import com.g7.auth.appPrincipal
+import com.g7.catalog.v1.CatalogServiceGrpcKt.CatalogServiceCoroutineStub
 import graphql.ExecutionResult
 import graphql.GraphQL
 import io.ktor.server.routing.Route
@@ -17,6 +18,7 @@ import org.reactivestreams.Publisher
 internal fun Route.graphQlSocket(
     engine: GraphQL,
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
 ) {
     webSocket("/graphql", protocol = "graphql-transport-ws") {
         val running = mutableMapOf<String, Job>()
@@ -33,7 +35,8 @@ internal fun Route.graphQlSocket(
                             msg["payload"],
                             GraphQlRequest::class.java,
                         )
-                    running[id] = launch { subscribe(engine, db, id, request) }
+                    running[id] =
+                        launch { subscribe(engine, db, catalog, id, request) }
                 }
                 "complete" -> running.remove(id)?.cancel()
             }
@@ -44,10 +47,11 @@ internal fun Route.graphQlSocket(
 private suspend fun DefaultWebSocketServerSession.subscribe(
     engine: GraphQL,
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
     id: String,
     request: GraphQlRequest,
 ) {
-    val result = engine.execute(request.toInput(db, call.appPrincipal))
+    val result = engine.execute(request.toInput(db, catalog, call.appPrincipal))
     val events: Publisher<ExecutionResult>? = result.getData()
     if (events == null) { // bad query, send the errors back
         sendJson(

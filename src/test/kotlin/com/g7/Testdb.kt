@@ -15,7 +15,7 @@ import org.testcontainers.utility.DockerImageName
 import kotlin.test.BeforeTest
 
 object TestDb {
-    private val container =
+    val container =
         PostgreSQLContainer(
             DockerImageName
                 .parse("postgis/postgis:16-3.7-alpine")

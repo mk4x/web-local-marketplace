@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package g7.recommendations.v1;
+
+import "catalog/v1/catalog.proto";
+
+option java_multiple_files = true;
+option java_package = "com.g7.recommendations.v1";
+
+service RecommendationsService {
+  rpc RecordInteraction(RecordInteractionRequest) returns (RecordInteractionResponse);
+  rpc RecommendedListings(RecommendedListingsRequest) returns (g7.catalog.v1.SearchListingsResponse);
+}
+
+message RecordInteractionRequest {
+  string user_id = 1;
+  string type = 2;
+  optional string listing_id = 3;
+  optional string text = 4;
+  optional string category = 5;
+  optional string kind = 6;
+  optional string min_price = 7;
+  optional string max_price = 8;
+}
+
+message RecordInteractionResponse {}
+
+message RecommendedListingsRequest {
+  string user_id = 1;
+  g7.catalog.v1.SearchListingsRequest filter = 2;
+}
