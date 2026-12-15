@@ -22,8 +22,8 @@ dependencies {
     implementation("io.ktor:ktor-server-netty")
     implementation("io.ktor:ktor-server-content-negotiation")
     implementation("io.ktor:ktor-serialization-jackson")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.0")
-    implementation("ch.qos.logback:logback-classic:1.5.37")
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.1")
+    implementation("ch.qos.logback:logback-classic:1.6.8")
 }
 
 detekt {

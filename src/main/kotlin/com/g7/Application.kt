@@ -18,6 +18,7 @@ import com.g7.auth.userForGoogle
 import com.g7.db.Database
 import com.g7.demo.seedDemoData
 import com.g7.graphql.graphQl
+import com.g7.image.FileSystemImageStore
 import com.g7.user.UserProfile
 import com.g7.user.findUsers
 import io.ktor.client.HttpClient
@@ -58,6 +59,7 @@ import kotlinx.coroutines.ensureActive
 import org.flywaydb.core.Flyway
 import org.jooq.DSLContext
 import org.postgresql.util.PSQLException
+import java.nio.file.Path
 
 private const val DEFAULT_PORT = 8080
 private val json =
@@ -74,13 +76,16 @@ private data class AuthResponse(
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: DEFAULT_PORT
     val database = Database()
+    val imageFolder = System.getenv("IMAGES_DIR") ?: "images"
+    val imageStore =
+        FileSystemImageStore(Path.of(imageFolder).toAbsolutePath().normalize())
     Flyway
         .configure()
         .dataSource(database.dataSource)
         .load()
         .migrate()
     if (System.getenv("DEMO_DATA").equals("true", ignoreCase = true)) {
-        seedDemoData(database.dsl, store)
+        seedDemoData(database.dsl, imageStore)
     }
     embeddedServer(Netty, port = port, host = "0.0.0.0") {
         install(ContentNegotiation) { jackson() }

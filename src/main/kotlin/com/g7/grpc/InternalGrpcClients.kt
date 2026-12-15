@@ -1,0 +1,72 @@
+@file:Suppress("MagicNumber")
+
+package com.g7.grpc
+
+import com.g7.accounts.v1.AccountsServiceGrpcKt
+import io.grpc.ManagedChannel
+import io.grpc.ManagedChannelBuilder
+
+data class InternalServiceEndpoints(
+    val accounts: String =
+        address(
+            "ACCOUNTS_SERVICE_HOST",
+            "accounts",
+            "ACCOUNTS_SERVICE_PORT",
+            50051,
+        ),
+) {
+    private companion object {
+        fun address(
+            hostName: String,
+            defaultHost: String,
+            portName: String,
+            defaultPort: Int,
+        ): String =
+            "${
+                System.getenv(
+                    hostName,
+                ) ?: defaultHost
+            }:${port(portName, defaultPort)}"
+
+        fun port(
+            name: String,
+            default: Int,
+        ): Int = System.getenv(name)?.toIntOrNull() ?: default
+    }
+}
+
+class InternalGrpcClients(
+    endpoints: InternalServiceEndpoints = InternalServiceEndpoints(),
+) : AutoCloseable {
+    private val channels =
+        listOf(
+            channel(endpoints.accounts),
+        )
+
+    val accounts: AccountsServiceGrpcKt.AccountsServiceCoroutineStub =
+        AccountsServiceGrpcKt.AccountsServiceCoroutineStub(
+            channels[0],
+        )
+
+    override fun close() {
+        channels.forEach(ManagedChannel::shutdown)
+    }
+
+    private companion object {
+        fun channel(address: String): ManagedChannel {
+            val separator = address.lastIndexOf(':')
+            require(
+                separator > 0,
+            ) { "Internal gRPC endpoint must be host:port: $address" }
+            return ManagedChannelBuilder
+                .forAddress(
+                    address.substring(0, separator),
+                    address
+                        .substring(
+                            separator + 1,
+                        ).toInt(),
+                ).usePlaintext()
+                .build()
+        }
+    }
+}
