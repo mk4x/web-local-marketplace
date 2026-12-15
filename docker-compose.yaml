@@ -13,9 +13,12 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
       DB_USER: ${POSTGRES_USER:-app}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      IMAGES_DIR: /app/images
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - images:/app/images
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/hello"]
       interval: 10s
@@ -39,6 +42,20 @@ services:
     volumes:
       - images:/app/images
 
+  accounts:
+    build:
+      context: .
+      dockerfile: services/accounts/Dockerfile
+    ports:
+      - "50051:50051"
+    environment:
+      PORT: 50051
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
+      DB_USER: ${POSTGRES_USER:-app}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    depends_on:
+      db:
+        condition: service_healthy
   frontend:
     build:
       context: ./frontend

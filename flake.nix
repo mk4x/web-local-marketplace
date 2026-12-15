@@ -15,6 +15,7 @@
           packages = [
             pkgs.jdk21
             pkgs.gradle
+            pkgs.protobuf
             pkgs.jq
             pkgs.nodejs
             pkgs.oxfmt
@@ -27,6 +28,8 @@
           POSTGRES_DB = "app";
           POSTGRES_USER = "app";
           POSTGRES_PASSWORD = "app";
+
+          PROTOC = "${pkgs.protobuf}/bin/protoc";
         };
       }
     );
