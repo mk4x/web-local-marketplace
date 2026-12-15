@@ -1,5 +1,6 @@
 package com.g7.catalog
 
+import com.g7.catalog.v1.CreateListingRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -36,6 +37,13 @@ class CatalogServiceTest {
             .locations("classpath:db/migration")
             .load()
             .migrate()
+
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("truncate users, listings cascade")
+            }
+        }
+
         database = CatalogDatabase(dataSource)
         service = CatalogService(database)
     }
@@ -78,6 +86,80 @@ class CatalogServiceTest {
 
         assertEquals(Status.Code.INVALID_ARGUMENT, error.status.code)
         assertEquals("Invalid listing id", error.status.description)
+    }
+
+    @Test
+    fun `created listing can be fetched by id`() {
+        val sellerId = createUser("anna@example.com", "Anna")
+
+        val created =
+            call {
+                service.createListing(
+                    CreateListingRequest
+                        .newBuilder()
+                        .setSellerId(sellerId.toString())
+                        .setTitle("Blue sofa")
+                        .setCategory("furniture")
+                        .setLon(10.39)
+                        .setLat(55.40)
+                        .setCity("Odense")
+                        .setPrice("250.00")
+                        .addTags("sofa")
+                        .build(),
+                )
+            }
+        val response =
+            call {
+                service.getListings(
+                    GetListingsRequest
+                        .newBuilder()
+                        .addIds(created.id)
+                        .build(),
+                )
+            }
+        val listing = response.getListings(0)
+
+        assertEquals(1, response.listingsCount)
+        assertEquals("Blue sofa", listing.title)
+        assertEquals("Anna", listing.sellerName)
+        assertEquals(sellerId.toString(), listing.sellerId)
+        assertEquals("furniture", listing.category)
+        assertEquals("sale", listing.kind)
+        assertEquals("active", listing.status)
+        assertEquals("250.00", listing.price)
+        assertEquals("dkk", listing.currency)
+        assertEquals(1, listing.quantity)
+        assertEquals(listOf("sofa"), listing.tagsList)
+        assertEquals(listOf("pickup"), listing.deliveryList)
+    }
+
+    private fun createUser(
+        email: String,
+        name: String,
+    ): UUID {
+        val id = UUID.randomUUID()
+        call {
+            database.transaction { connection ->
+                connection
+                    .prepareStatement(
+                        "insert into users (id, current_version, current_email) values (?, 1, ?)",
+                    ).use { statement ->
+                        statement.setObject(1, id)
+                        statement.setString(2, email)
+                        statement.executeUpdate()
+                    }
+                connection
+                    .prepareStatement(
+                        "insert into user_versions (user_id, version, email, display_name) values (?, 1, ?, ?)",
+                    ).use { statement ->
+                        statement.setObject(1, id)
+                        statement.setString(2, email)
+                        statement.setString(3, name)
+                        statement.executeUpdate()
+                    }
+            }
+        }
+        return id
     }
 
     private fun testDataSource() =
