@@ -9,11 +9,14 @@ package com.g7.catalog
 import com.g7.catalog.v1.CatalogServiceGrpcKt
 import com.g7.catalog.v1.CreateListingRequest
 import com.g7.catalog.v1.EditListingRequest
+import com.g7.catalog.v1.GetListingHistoryRequest
+import com.g7.catalog.v1.GetListingHistoryResponse
 import com.g7.catalog.v1.GetListingsBySellerRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.g7.catalog.v1.GetListingsResponse
 import com.g7.catalog.v1.Listing
 import com.g7.catalog.v1.ListingHit
+import com.g7.catalog.v1.ListingRevision
 import com.g7.catalog.v1.SearchListingsRequest
 import com.g7.catalog.v1.SearchListingsResponse
 import com.google.protobuf.Timestamp
@@ -663,6 +666,53 @@ class CatalogService(
                     }
                 }
             }
+            response.build()
+        }
+
+    override suspend fun getListingHistory(
+        request: GetListingHistoryRequest,
+    ): GetListingHistoryResponse =
+        database.connection { connection ->
+            val listingId = parseUuid(request.listingId, "listing id")
+            val response = GetListingHistoryResponse.newBuilder()
+            connection
+                .prepareStatement(
+                    """
+                    SELECT version, created_at, change_reason,
+                           cast(status as text) as status, title,
+                           (price).amount as price_amount
+                    FROM listing_versions
+                    WHERE listing_id = ?
+                    ORDER BY version DESC
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setObject(1, listingId)
+                    statement.executeQuery().use { resultSet ->
+                        while (resultSet.next()) {
+                            val revision =
+                                ListingRevision
+                                    .newBuilder()
+                                    .setVersion(resultSet.getLong("version"))
+                                    .setCreatedAt(
+                                        resultSet
+                                            .getObject(
+                                                "created_at",
+                                                OffsetDateTime::class.java,
+                                            ).toTimestamp(),
+                                    ).setStatus(resultSet.getString("status"))
+                                    .setTitle(resultSet.getString("title"))
+                            val reason = resultSet.getString("change_reason")
+                            if (reason != null) {
+                                revision.setReason(reason)
+                            }
+                            val price = resultSet.getBigDecimal("price_amount")
+                            if (price != null) {
+                                revision.setPrice(price.toPlainString())
+                            }
+                            response.addRevisions(revision)
+                        }
+                    }
+                }
             response.build()
         }
 
