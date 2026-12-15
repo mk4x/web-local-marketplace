@@ -516,7 +516,7 @@ export default function ProfilePage({
             )}
           />
           <TextField
-            label="Local phone number"
+            label="Phone number"
             value={phoneLocal}
             fullWidth
             error={Boolean(fieldErrors.phone)}
