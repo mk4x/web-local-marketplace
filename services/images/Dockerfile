@@ -9,6 +9,7 @@ COPY services/accounts services/accounts
 COPY services/messaging services/messaging
 COPY services/catalog services/catalog
 COPY services/images services/images
+COPY services/recommendations services/recommendations
 RUN chmod +x gradlew
 RUN ./gradlew :services:images:shadowJar --no-daemon
 FROM eclipse-temurin:25-jre-alpine
