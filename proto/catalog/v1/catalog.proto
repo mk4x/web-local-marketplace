@@ -3,11 +3,13 @@ syntax = "proto3";
 package g7.catalog.v1;
 
 import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
 
 option java_multiple_files = true;
 option java_package = "com.g7.catalog.v1";
 
 service CatalogService {
+  rpc GetCategories(google.protobuf.Empty) returns (GetCategoriesResponse);
   rpc CreateListing(CreateListingRequest) returns (Listing);
   rpc EditListing(EditListingRequest) returns (Listing);
   rpc GetListings(GetListingsRequest) returns (GetListingsResponse);
@@ -16,6 +18,15 @@ service CatalogService {
   rpc SearchListings(SearchListingsRequest) returns (SearchListingsResponse);
   rpc GetListingHistory(GetListingHistoryRequest)
       returns (GetListingHistoryResponse);
+}
+
+message Category {
+  string path = 1;
+  string label = 2;
+}
+
+message GetCategoriesResponse {
+  repeated Category categories = 1;
 }
 
 message Listing {
@@ -80,6 +91,7 @@ message CreateListingRequest {
   optional string postal_code = 17;
   optional string country = 18;
   optional int32 visible_days = 19;
+  bool replace_delivery = 20;
 }
 
 message EditListingRequest {
@@ -99,6 +111,13 @@ message EditListingRequest {
   optional int32 quantity = 14;
   optional bool negotiable = 15;
   optional string status = 16;
+  repeated string tags = 17;
+  bool replace_tags = 18;
+  optional string condition = 19;
+  repeated string delivery = 20;
+  bool replace_delivery = 21;
+  bool clear_price = 22;
+  bool clear_condition = 23;
 }
 
 message GetListingsRequest {

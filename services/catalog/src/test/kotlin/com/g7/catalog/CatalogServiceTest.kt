@@ -4,6 +4,9 @@ import com.g7.catalog.v1.CreateListingRequest
 import com.g7.catalog.v1.GetListingsBySellerRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.g7.catalog.v1.SearchListingsRequest
+import com.g7.db.types.EmailAddress
+import com.g7.user.NewUser
+import com.g7.user.createUsers
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import io.grpc.Status
@@ -233,31 +236,14 @@ class CatalogServiceTest {
     private fun createUser(
         email: String,
         name: String,
-    ): UUID {
-        val id = UUID.randomUUID()
+    ): UUID =
         call {
-            database.transaction { connection ->
-                connection
-                    .prepareStatement(
-                        "insert into users (id, current_version, current_email) values (?, 1, ?)",
-                    ).use { statement ->
-                        statement.setObject(1, id)
-                        statement.setString(2, email)
-                        statement.executeUpdate()
-                    }
-                connection
-                    .prepareStatement(
-                        "insert into user_versions (user_id, version, email, display_name) values (?, 1, ?, ?)",
-                    ).use { statement ->
-                        statement.setObject(1, id)
-                        statement.setString(2, email)
-                        statement.setString(3, name)
-                        statement.executeUpdate()
-                    }
+            database.query {
+                val user = NewUser(EmailAddress(email), name)
+                createUsers(listOf(user))
+                user.id
             }
         }
-        return id
-    }
 
     private fun testDataSource() =
         HikariDataSource(
