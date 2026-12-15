@@ -41,18 +41,24 @@ export default function TagInput({ value, onChange }: TagInputProps) {
             size="small"
             {...getItemProps({ index })}
             key={`${tag}-${index}`}
+            sx={{
+              fontSize: '1rem',
+              height: 32,
+              '& .MuiChip-label': { px: 1 },
+            }}
           />
         ))
       }
       renderInput={(params) => <TextField {...params} label="Tags" />}
       sx={{
         '& .MuiAutocomplete-inputRoot': {
-          alignItems: 'flex-start',
+          alignItems: 'center',
           maxHeight: 128,
           overflowY: 'auto',
           py: 0.75,
         },
         '& .MuiAutocomplete-input': {
+          fontSize: '1rem',
           minWidth: '120px !important',
         },
       }}

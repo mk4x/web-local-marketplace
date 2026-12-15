@@ -6,11 +6,13 @@ export default function UserReference({
   displayName,
   avatarUrl,
   size = 40,
+  avatarVariant = 'circular',
 }: {
   id: string
   displayName: string
   avatarUrl?: string | null
   size?: number
+  avatarVariant?: 'circular' | 'rounded'
 }) {
   const src = avatarUrl
     ? avatarUrl.startsWith('http')
@@ -37,7 +39,16 @@ export default function UserReference({
         '&:hover': { bgcolor: 'action.hover' },
       }}
     >
-      <Avatar src={src} alt={displayName} sx={{ width: size, height: size }} />
+      <Avatar
+        variant={avatarVariant}
+        src={src}
+        alt={displayName}
+        sx={{
+          width: size,
+          height: size,
+          ...(avatarVariant === 'rounded' && { borderRadius: 1.5 }),
+        }}
+      />
       <Typography variant={size <= 32 ? 'body2' : 'body1'} noWrap>
         {displayName}
       </Typography>

@@ -255,84 +255,92 @@ export default function CreateListingPage({
                   minRows={5}
                   fullWidth
                 />
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                  <FormControl fullWidth>
-                    <InputLabel>Type</InputLabel>
-                    <Select
-                      label="Type"
-                      value={form.kind}
-                      onChange={(e) => {
-                        const kind = e.target.value
-                        setForm({
-                          ...form,
-                          kind,
-                          price:
-                            kind === 'free' || kind === 'trade'
-                              ? ''
-                              : form.price,
-                        })
-                      }}
-                    >
-                      <MenuItem value="sale">For sale</MenuItem>
-                      <MenuItem value="wanted">Wanted</MenuItem>
-                      <MenuItem value="trade">Trade</MenuItem>
-                      <MenuItem value="free">Free</MenuItem>
-                    </Select>
-                  </FormControl>
-                  {form.kind !== 'free' && form.kind !== 'trade' && (
-                    <TextField
-                      label={form.kind === 'wanted' ? 'Maximum price' : 'Price'}
-                      type="text"
-                      value={form.price}
-                      required={form.kind === 'wanted'}
-                      error={Boolean(fieldErrors.price)}
-                      helperText={
-                        fieldErrors.price ??
-                        (form.kind === 'sale'
-                          ? 'Leave blank for price on request.'
-                          : undefined)
-                      }
-                      onChange={(e) => {
-                        const value = e.target.value
-                        if (/^\d*$/.test(value)) {
-                          setForm({ ...form, price: value })
-                          setFieldErrors((old) => ({
-                            ...old,
-                            price: undefined,
-                          }))
+                <Stack spacing={0.5}>
+                  <FormControlLabel
+                    sx={{ m: 0 }}
+                    control={
+                      <Checkbox
+                        checked={form.negotiable}
+                        onChange={(e) =>
+                          setForm({ ...form, negotiable: e.target.checked })
                         }
-                      }}
-                      onKeyDown={(event) => {
-                        if (
-                          event.key.length === 1 &&
-                          !/\d/.test(event.key) &&
-                          !event.ctrlKey &&
-                          !event.metaKey
-                        )
-                          event.preventDefault()
-                      }}
-                      onBeforeInput={(event) => {
-                        const data = (event.nativeEvent as InputEvent).data
-                        if (data && /\D/.test(data)) event.preventDefault()
-                      }}
-                      slotProps={{
-                        htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' },
-                      }}
-                      fullWidth
-                    />
-                  )}
+                      />
+                    }
+                    label="Price is negotiable"
+                  />
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                    <FormControl fullWidth>
+                      <InputLabel>Type</InputLabel>
+                      <Select
+                        label="Type"
+                        value={form.kind}
+                        onChange={(e) => {
+                          const kind = e.target.value
+                          setForm({
+                            ...form,
+                            kind,
+                            price:
+                              kind === 'free' || kind === 'trade'
+                                ? ''
+                                : form.price,
+                          })
+                        }}
+                      >
+                        <MenuItem value="sale">For sale</MenuItem>
+                        <MenuItem value="wanted">Wanted</MenuItem>
+                        <MenuItem value="trade">Trade</MenuItem>
+                        <MenuItem value="free">Free</MenuItem>
+                      </Select>
+                    </FormControl>
+                    {form.kind !== 'free' && form.kind !== 'trade' && (
+                      <TextField
+                        label={
+                          form.kind === 'wanted' ? 'Maximum price' : 'Price'
+                        }
+                        type="text"
+                        value={form.price}
+                        required={form.kind === 'wanted'}
+                        error={Boolean(fieldErrors.price)}
+                        helperText={
+                          fieldErrors.price ??
+                          (form.kind === 'sale'
+                            ? 'Leave blank for price on request.'
+                            : undefined)
+                        }
+                        onChange={(e) => {
+                          const value = e.target.value
+                          if (/^\d*$/.test(value)) {
+                            setForm({ ...form, price: value })
+                            setFieldErrors((old) => ({
+                              ...old,
+                              price: undefined,
+                            }))
+                          }
+                        }}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key.length === 1 &&
+                            !/\d/.test(event.key) &&
+                            !event.ctrlKey &&
+                            !event.metaKey
+                          )
+                            event.preventDefault()
+                        }}
+                        onBeforeInput={(event) => {
+                          const data = (event.nativeEvent as InputEvent).data
+                          if (data && /\D/.test(data)) event.preventDefault()
+                        }}
+                        slotProps={{
+                          htmlInput: {
+                            inputMode: 'numeric',
+                            pattern: '[0-9]*',
+                          },
+                        }}
+                        fullWidth
+                      />
+                    )}
+                  </Stack>
                 </Stack>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={form.negotiable}
-                      onChange={(e) =>
-                        setForm({ ...form, negotiable: e.target.checked })
-                      }
-                    />
-                  }
-                  label="Price is negotiable"
-                />
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                   <FormControl fullWidth>
                     <InputLabel>Condition</InputLabel>
@@ -354,6 +362,16 @@ export default function CreateListingPage({
                     label="Quantity"
                     type="number"
                     value={form.quantity}
+                    sx={{
+                      '& input[type=number]': {
+                        MozAppearance: 'textfield',
+                        '&::-webkit-outer-spin-button, &::-webkit-inner-spin-button':
+                          {
+                            WebkitAppearance: 'none',
+                            margin: 0,
+                          },
+                      },
+                    }}
                     error={Boolean(fieldErrors.quantity)}
                     helperText={fieldErrors.quantity}
                     onChange={(e) =>
