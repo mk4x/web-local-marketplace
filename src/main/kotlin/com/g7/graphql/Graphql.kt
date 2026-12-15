@@ -12,6 +12,7 @@ import com.g7.auth.appPrincipal
 import com.g7.auth.isGoogleUser
 import com.g7.auth.updatePassword
 import com.g7.catalog.v1.CatalogServiceGrpcKt.CatalogServiceCoroutineStub
+import com.g7.catalog.v1.GetListingsRequest
 import com.g7.category.categories
 import com.g7.chat.MessageBus
 import com.g7.chat.conversation
@@ -127,14 +128,16 @@ fun Application.graphQl(
             .build()
     install(WebSockets) { pingPeriod = 30.seconds }
     routing {
-        graphQlSocket(engine, db)
+        graphQlSocket(engine, db, catalog)
         post("/graphql") {
             val request =
                 parse(call.receiveText())
                     ?: return@post call.respond(HttpStatusCode.BadRequest)
             val result =
                 withContext(Dispatchers.IO) {
-                    engine.execute(request.toInput(db, call.appPrincipal))
+                    engine.execute(
+                        request.toInput(db, catalog, call.appPrincipal),
+                    )
                 }
             call.respondText(
                 mapper.writeValueAsString(result.toSpecification()),
@@ -154,6 +157,7 @@ private fun parse(body: String): GraphQlRequest? =
 
 internal fun GraphQlRequest.toInput(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
     principal: AppPrincipal?,
 ): ExecutionInput =
     ExecutionInput
@@ -161,12 +165,15 @@ internal fun GraphQlRequest.toInput(
         .query(query)
         .operationName(operationName)
         .variables(variables.orEmpty())
-        .dataLoaderRegistry(loaders(db))
+        .dataLoaderRegistry(loaders(db, catalog))
         .graphQLContext(
             principal?.let { mapOf("principal" to it) } ?: emptyMap(),
         ).build()
 
-private fun loaders(db: DSLContext): DataLoaderRegistry {
+private fun loaders(
+    db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
+): DataLoaderRegistry {
     val users =
         DataLoaderFactory.newMappedDataLoader<UUID, UserProfile> {
             val found =
@@ -177,9 +184,20 @@ private fun loaders(db: DSLContext): DataLoaderRegistry {
         }
     val listings =
         DataLoaderFactory.newMappedDataLoader<UUID, Listing> {
-            val found = db.findListings(it.toList()).associateBy { l -> l.id }
+            val request =
+                GetListingsRequest
+                    .newBuilder()
+                    .addAllIds(it.map { id -> id.toString() })
+                    .build()
+            val response = runBlocking { catalog.getListings(request) }
+            val found =
+                response.listingsList
+                    .map { l ->
+                        l.toListing()
+                    }.associateBy { l -> l.id }
             CompletableFuture.completedFuture(found)
         }
+
     return DataLoaderRegistry
         .newRegistry()
         .register(USERS, users)
