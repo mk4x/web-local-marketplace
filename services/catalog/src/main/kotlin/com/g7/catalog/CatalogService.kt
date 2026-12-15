@@ -315,7 +315,7 @@ fun main() {
     server.awaitTermination()
 }
 
-internal class CatalogService(
+class CatalogService(
     private val database: CatalogDatabase,
 ) : CatalogServiceGrpcKt.CatalogServiceCoroutineImplBase() {
     override suspend fun createListing(request: CreateListingRequest): Listing {
@@ -521,7 +521,7 @@ internal class CatalogService(
         }
 }
 
-internal class CatalogDatabase(
+class CatalogDatabase(
     private val dataSource: HikariDataSource,
 ) : AutoCloseable {
     suspend fun <T> connection(block: (Connection) -> T): T =

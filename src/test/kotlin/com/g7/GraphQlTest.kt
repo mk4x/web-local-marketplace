@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.g7.TestDb
 import com.g7.auth.Session
+import com.g7.catalog.CatalogDatabase
+import com.g7.catalog.CatalogService
+import com.g7.catalog.v1.CatalogServiceGrpcKt.CatalogServiceCoroutineStub
 import com.g7.db.types.CategoryPath
 import com.g7.db.types.EmailAddress
 import com.g7.graphql.graphQl
@@ -11,6 +14,10 @@ import com.g7.listing.NewListing
 import com.g7.listing.createListings
 import com.g7.user.NewUser
 import com.g7.user.createUsers
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import io.grpc.inprocess.InProcessChannelBuilder
+import io.grpc.inprocess.InProcessServerBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -78,6 +85,29 @@ query($filter: SearchFilterInput!) {
 }
 """
 
+val catalogServer =
+    InProcessServerBuilder
+        .forName("catalog")
+        .addService(
+            CatalogService(
+                CatalogDatabase(
+                    HikariDataSource(
+                        HikariConfig().apply {
+                            jdbcUrl = TestDb.container.jdbcUrl
+                            username = TestDb.container.username
+                            password = TestDb.container.password
+                        },
+                    ),
+                ),
+            ),
+        ).build()
+        .start()
+
+private val catalog =
+    CatalogServiceCoroutineStub(
+        InProcessChannelBuilder.forName("catalog").build(),
+    )
+
 class GraphQlTest : DbTest() {
     private val mapper = jacksonObjectMapper()
     private var sessionCookie: String? = null
@@ -96,7 +126,7 @@ class GraphQlTest : DbTest() {
                     call.respond(HttpStatusCode.NoContent)
                 }
             }
-            graphQl(dsl)
+            graphQl(dsl, catalog)
         }
         block()
     }
