@@ -72,7 +72,6 @@ with r as (
         cast(? as integer) as quantity,
         cast(? as boolean) as price_negotiable,
         cast(? as listing_status) as status
-    )
 ), cur as (
     select c.*
     from listings_current c

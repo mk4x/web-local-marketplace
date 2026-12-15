@@ -1,6 +1,7 @@
 package com.g7.listing
 
 import com.g7.catalog.v1.CreateListingRequest
+import com.g7.catalog.v1.EditListingRequest
 import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
 import com.g7.database.jooq.enums.ListingStatus
@@ -90,6 +91,51 @@ fun NewListing.toCreateRequest(): CreateListingRequest {
     }
     if (postalCode != null) {
         request.setPostalCode(postalCode)
+    }
+    return request.build()
+}
+
+fun ListingEdit.toEditRequest(): EditListingRequest {
+    val request =
+        EditListingRequest
+            .newBuilder()
+            .setListingId(listingId.toString())
+            .setSellerId(sellerId.toString())
+            .setExpectedVersion(expectedVersion)
+            .setReason(reason)
+    if (title != null) {
+        request.setTitle(title)
+    }
+    if (description != null) {
+        request.setDescription(description)
+    }
+    if (price != null) {
+        request.setPrice(price.toPlainString())
+    }
+    if (kind != null) {
+        request.setKind(kind.literal)
+    }
+    if (category != null) {
+        request.setCategory(category.toString())
+    }
+    if (imageUrls != null) {
+        request.addAllImageUrls(imageUrls)
+        request.setReplaceImageUrls(true)
+    }
+    if (lon != null) {
+        request.setLon(lon)
+    }
+    if (lat != null) {
+        request.setLat(lat)
+    }
+    if (quantity != null) {
+        request.setQuantity(quantity)
+    }
+    if (negotiable != null) {
+        request.setNegotiable(negotiable)
+    }
+    if (status != null) {
+        request.setStatus(status.literal)
     }
     return request.build()
 }
