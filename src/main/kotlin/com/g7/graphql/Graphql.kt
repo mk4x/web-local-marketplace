@@ -11,6 +11,7 @@ import com.g7.auth.AppPrincipal
 import com.g7.auth.appPrincipal
 import com.g7.auth.isGoogleUser
 import com.g7.auth.updatePassword
+import com.g7.catalog.v1.CatalogServiceGrpcKt.CatalogServiceCoroutineStub
 import com.g7.category.categories
 import com.g7.chat.MessageBus
 import com.g7.chat.conversation
@@ -33,12 +34,13 @@ import com.g7.listing.ListingHit
 import com.g7.listing.NewListing
 import com.g7.listing.SearchFilter
 import com.g7.listing.SellerListingsFilter
-import com.g7.listing.createListings
 import com.g7.listing.editListings
 import com.g7.listing.findListings
 import com.g7.listing.listingHistory
 import com.g7.listing.listingsBySeller
 import com.g7.listing.searchListings
+import com.g7.listing.toCreateRequest
+import com.g7.listing.toListing
 import com.g7.recommendation.ListingInteraction
 import com.g7.recommendation.recommendedListings
 import com.g7.recommendation.recordInteraction
@@ -76,6 +78,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.reactive.asPublisher
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.dataloader.DataLoaderFactory
 import org.dataloader.DataLoaderRegistry
@@ -114,11 +117,12 @@ internal data class GraphQlRequest(
 
 fun Application.graphQl(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
     bus: MessageBus = MessageBus(),
 ) {
     val engine =
         GraphQL
-            .newGraphQL(schema(db, bus))
+            .newGraphQL(schema(db, catalog, bus))
             .defaultDataFetcherExceptionHandler(errors)
             .build()
     install(WebSockets) { pingPeriod = 30.seconds }
@@ -185,6 +189,7 @@ private fun loaders(db: DSLContext): DataLoaderRegistry {
 
 private fun schema(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
     bus: MessageBus,
 ): GraphQLSchema {
     val sdl =
@@ -193,12 +198,13 @@ private fun schema(
         ).readText()
     return SchemaGenerator().makeExecutableSchema(
         SchemaParser().parse(sdl),
-        wiring(db, bus),
+        wiring(db, catalog, bus),
     )
 }
 
 private fun wiring(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
     bus: MessageBus,
 ): RuntimeWiring =
     RuntimeWiring
@@ -207,7 +213,7 @@ private fun wiring(
         .type(byLiteral<ListingStatus>())
         .type(byLiteral<ListingCondition>())
         .type("Query") { queries(db, it) }
-        .type("Mutation") { mutations(db, bus, it) }
+        .type("Mutation") { mutations(db, catalog, bus, it) }
         .type("Listing") { nestedSeller(it) }
         .type("Conversation") { nestedConversation(db, it) }
         .type("ListingHit") { nestedListing(it) }
@@ -265,6 +271,7 @@ private fun queries(
 
 private fun mutations(
     db: DSLContext,
+    catalog: CatalogServiceCoroutineStub,
     bus: MessageBus,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
@@ -287,7 +294,9 @@ private fun mutations(
             val principal = env.principal()
             val input = env.input(NewListing::class.java)
             require(input.sellerId == principal.userId) { "Forbidden" }
-            db.createListing(input).also { ListingBus.listings.tryEmit(it) }
+            val created =
+                runBlocking { catalog.createListing(input.toCreateRequest()) }
+            created.toListing().also { ListingBus.listings.tryEmit(it) }
         }.dataFetcher("editListing") { env ->
             val principal = env.principal()
             val input = env.input(ListingEdit::class.java)
@@ -448,11 +457,6 @@ private fun SellerListingsFilter.capped() =
 private fun DSLContext.editProfile(edit: ProfileEdit): UserProfile {
     editProfiles(listOf(edit))
     return findUsers(listOf(edit.userId)).single()
-}
-
-private fun DSLContext.createListing(listing: NewListing): Listing {
-    createListings(listOf(listing))
-    return findListings(listOf(listing.id)).single()
 }
 
 private fun DSLContext.editListing(edit: ListingEdit): Listing? {
