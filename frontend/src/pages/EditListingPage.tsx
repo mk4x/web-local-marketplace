@@ -378,6 +378,16 @@ export default function EditListingPage({
                       label="Quantity"
                       type="number"
                       value={form.quantity}
+                      sx={{
+                        '& input[type=number]': {
+                          MozAppearance: 'textfield',
+                          '&::-webkit-outer-spin-button, &::-webkit-inner-spin-button':
+                            {
+                              WebkitAppearance: 'none',
+                              margin: 0,
+                            },
+                        },
+                      }}
                       error={Boolean(fieldErrors.quantity)}
                       helperText={fieldErrors.quantity}
                       onChange={(e) =>
