@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  Alert,
   Box,
   Breadcrumbs,
   Card,
@@ -119,6 +120,20 @@ export default function ListingPage() {
             ? 'Back to my listings'
             : 'Back to browse'}
       </Button>
+      {data.status !== 'active' && (
+        <Alert
+          severity={
+            data.status === 'reserved'
+              ? 'warning'
+              : data.status === 'sold'
+                ? 'error'
+                : 'info'
+          }
+          sx={{ mb: 3, textTransform: 'capitalize' }}
+        >
+          This listing is {data.status}.
+        </Alert>
+      )}
       <Stack spacing={3}>
         {data.imageUrls.length > 0 ? (
           <ImageList
