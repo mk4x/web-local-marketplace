@@ -7,6 +7,8 @@ import com.g7.database.jooq.enums.ListingCondition
 import com.g7.database.jooq.enums.ListingKind
 import com.g7.database.jooq.enums.ListingStatus
 import com.g7.db.types.CategoryPath
+import com.g7.recommendation.ListingInteraction
+import com.g7.recommendations.v1.RecordInteractionRequest
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -221,4 +223,31 @@ fun ListingRevisionMessage.toListingRevision(): ListingRevision {
         title = title,
         price = price,
     )
+}
+
+fun ListingInteraction.toRecordRequest(): RecordInteractionRequest {
+    val request =
+        RecordInteractionRequest
+            .newBuilder()
+            .setUserId(userId.toString())
+            .setType(type.literal)
+    if (listingId != null) {
+        request.setListingId(listingId.toString())
+    }
+    if (text != null) {
+        request.setText(text)
+    }
+    if (category != null) {
+        request.setCategory(category.toString())
+    }
+    if (kind != null) {
+        request.setKind(kind.literal)
+    }
+    if (minPrice != null) {
+        request.setMinPrice(minPrice.toPlainString())
+    }
+    if (maxPrice != null) {
+        request.setMaxPrice(maxPrice.toPlainString())
+    }
+    return request.build()
 }
