@@ -1,0 +1,95 @@
+package com.g7.listing
+
+import com.g7.catalog.v1.CreateListingRequest
+import com.g7.database.jooq.enums.ListingCondition
+import com.g7.database.jooq.enums.ListingKind
+import com.g7.database.jooq.enums.ListingStatus
+import com.g7.db.types.CategoryPath
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.util.UUID
+import com.g7.catalog.v1.Listing as ListingMessage
+
+fun ListingMessage.toListing(): Listing {
+    var condition: ListingCondition? = null
+    if (hasCondition()) {
+        condition = ListingCondition.lookupLiteral(this.condition)
+    }
+    var price: BigDecimal? = null
+    if (hasPrice()) {
+        price = BigDecimal(this.price)
+    }
+    var currency: String? = null
+    if (hasCurrency()) {
+        currency = this.currency
+    }
+    var lon: Double? = null
+    if (hasLon()) {
+        lon = this.lon
+    }
+    var lat: Double? = null
+    if (hasLat()) {
+        lat = this.lat
+    }
+    val updatedAt =
+        OffsetDateTime.ofInstant(
+            Instant.ofEpochSecond(updatedAt.seconds, updatedAt.nanos.toLong()),
+            ZoneOffset.UTC,
+        )
+    return Listing(
+        id = UUID.fromString(id),
+        sellerId = UUID.fromString(sellerId),
+        sellerName = sellerName,
+        version = version,
+        updatedAt = updatedAt,
+        title = title,
+        description = description,
+        category = CategoryPath.parse(category),
+        tags = tagsList,
+        imageUrls = imageUrlsList,
+        kind = ListingKind.lookupLiteral(kind),
+        status = ListingStatus.lookupLiteral(status),
+        condition = condition,
+        price = price,
+        currency = currency,
+        negotiable = negotiable,
+        quantity = quantity,
+        delivery = deliveryList,
+        lon = lon,
+        lat = lat,
+    )
+}
+
+fun NewListing.toCreateRequest(): CreateListingRequest {
+    val request =
+        CreateListingRequest
+            .newBuilder()
+            .setSellerId(sellerId.toString())
+            .setTitle(title)
+            .setCategory(category.toString())
+            .setLon(lon)
+            .setLat(lat)
+            .setCity(city)
+            .setCurrency(currency)
+            .setDescription(description)
+            .addAllTags(tags)
+            .addAllImageUrls(imageUrls)
+            .setKind(kind.literal)
+            .setNegotiable(negotiable)
+            .setQuantity(quantity)
+            .addAllDelivery(delivery.map { it.literal })
+            .setCountry(country)
+            .setVisibleDays(visibleDays)
+    if (price != null) {
+        request.setPrice(price.toPlainString())
+    }
+    if (condition != null) {
+        request.setCondition(condition.literal)
+    }
+    if (postalCode != null) {
+        request.setPostalCode(postalCode)
+    }
+    return request.build()
+}
