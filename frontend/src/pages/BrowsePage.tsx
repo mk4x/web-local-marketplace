@@ -1,6 +1,5 @@
 import {
   useInfiniteQuery,
-  useQuery,
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query'
@@ -23,7 +22,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
-  getCategories,
   type Listing,
   matchesSearch,
   recordListingInteraction,
@@ -35,6 +33,7 @@ import {
 import CategoryTree from '../components/CategoryTree'
 import ListingCard from '../components/ListingCard'
 import type { CurrentUser } from '../api/auth'
+import { useCategories } from '../hooks/useMarketplaceQueries'
 
 type Props = { search: string; user: CurrentUser | null }
 type FilterState = Parameters<typeof searchListings>[1]
@@ -147,10 +146,7 @@ export default function BrowsePage({ search, user }: Props) {
     observer.observe(target)
     return () => observer.disconnect()
   }, [hasNextPage, loadMore])
-  const { data: categories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: getCategories,
-  })
+  const { data: categories } = useCategories()
 
   useEffect(() => {
     if (!user) return

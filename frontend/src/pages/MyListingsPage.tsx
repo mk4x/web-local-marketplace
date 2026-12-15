@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { Box, Button, Stack, Skeleton, Typography } from '@mui/material'
 import {
   FormControl,
@@ -15,8 +11,8 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@mui/material'
-import { getCurrentUser } from '../api/auth'
-import { getCategories, getMyListings } from '../api/listings'
+import { getMyListings } from '../api/listings'
+import { useCategories, useCurrentUser } from '../hooks/useMarketplaceQueries'
 import CategoryTree from '../components/CategoryTree'
 import EditListingPage from './EditListingPage'
 import ListingCard from '../components/ListingCard'
@@ -42,15 +38,9 @@ export default function MyListingsPage() {
     sort: 'newest',
   })
 
-  const { data: user } = useQuery({
-    queryKey: ['current-user'],
-    queryFn: getCurrentUser,
-  })
+  const { data: user } = useCurrentUser()
   const ME = user?.id
-  const { data: categories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: getCategories,
-  })
+  const { data: categories } = useCategories()
 
   const {
     data: pages,

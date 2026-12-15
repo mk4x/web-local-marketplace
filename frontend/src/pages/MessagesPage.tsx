@@ -43,8 +43,8 @@ import {
   subscribeReads,
   submitReview,
 } from '../api/chat'
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getCurrentUser } from '../api/auth'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useCurrentUser } from '../hooks/useMarketplaceQueries'
 import UserReference from '../components/UserReference'
 
 type PendingMessage = Message & {
@@ -73,10 +73,7 @@ export default function MessagesPage() {
     height: number
     top: number
   } | null>(null)
-  const { data: user } = useQuery({
-    queryKey: ['current-user'],
-    queryFn: getCurrentUser,
-  })
+  const { data: user } = useCurrentUser()
   const ME = user?.id ?? ''
   const current = conversations.find((c) => c.id === id)
   const displayMessages = [...messages, ...pendingMessages]

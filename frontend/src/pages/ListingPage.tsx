@@ -23,7 +23,7 @@ import {
 } from '../api/listings'
 import { useEffect, useRef, useState } from 'react'
 import { getConversations, startConversation } from '../api/chat'
-import { getCurrentUser } from '../api/auth'
+import { useCurrentUser } from '../hooks/useMarketplaceQueries'
 import { GoogleLocationMap } from '../components/GoogleLocationPicker'
 import EditListingPage from './EditListingPage'
 import UserReference from '../components/UserReference'
@@ -53,10 +53,7 @@ export default function ListingPage() {
     : fromMyListings
       ? '/my-listings'
       : `/${location.search}`
-  const { data: user } = useQuery({
-    queryKey: ['current-user'],
-    queryFn: getCurrentUser,
-  })
+  const { data: user } = useCurrentUser()
   const ME = user?.id
   const viewedListing = useRef<string | null>(null)
   useEffect(() => {

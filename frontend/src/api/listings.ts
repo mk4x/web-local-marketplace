@@ -1,19 +1,18 @@
-import { request } from 'graphql-request'
 import { socket } from './chat'
+import { graphqlClient } from './graphql'
 
-// gql-request needs a full url, a relative one throws
-const url = window.location.origin + '/graphql'
+const LISTING_FIELDS = `
+  id sellerId sellerName version title description
+  category kind status price imageUrls lon lat
+  tags condition currency negotiable quantity delivery
+`
 
 export async function getListing(id: string) {
-  const data = await request<{ listing: ListingDetail | null }>(
-    url,
+  const data = await graphqlClient.request<{ listing: ListingDetail | null }>(
     `query ($id: ID!) {
-      listing(id: $id) {
-      id sellerId sellerName version title description
-      category kind status price imageUrls lon lat
-      tags condition currency negotiable quantity delivery
-      seller { id displayName avatarUrl bio }
-    }
+      listing(id: $id) { ${LISTING_FIELDS}
+        seller { id displayName avatarUrl bio }
+      }
   }`,
     { id },
   )
@@ -21,9 +20,9 @@ export async function getListing(id: string) {
 }
 
 export async function getCategories() {
-  const data = await request<{
+  const data = await graphqlClient.request<{
     categories: { path: string; label: string }[]
-  }>(url, `{ categories { path label } }`)
+  }>(`{ categories { path label } }`)
   return data.categories
 }
 
@@ -123,8 +122,7 @@ export async function searchListings(
   limit = SEARCH_PAGE,
   personalized = false,
 ) {
-  const data = await request<{ searchListings: Listing[] }>(
-    url,
+  const data = await graphqlClient.request<{ searchListings: Listing[] }>(
     `query ($filter: SearchFilterInput!, $personalized: Boolean!) {
       searchListings(filter: $filter, personalized: $personalized) {
         id title kind price distanceM thumbnail
@@ -150,13 +148,10 @@ export async function searchListings(
 }
 
 export async function getMyListings(limit = 50, offset = 0) {
-  const data = await request<{ myListings: ListingDetail[] }>(
-    url,
+  const data = await graphqlClient.request<{ myListings: ListingDetail[] }>(
     `query ($limit: Int!, $offset: Int!) {
       myListings(limit: $limit, offset: $offset) {
-        id sellerId sellerName version title description
-        category kind status price imageUrls lon lat
-        tags condition currency negotiable quantity delivery
+        ${LISTING_FIELDS}
       }
     }`,
     { limit, offset },
@@ -177,8 +172,7 @@ export type ListingInteraction = {
 export async function recordListingInteraction(
   interaction: ListingInteraction,
 ) {
-  await request(
-    url,
+  await graphqlClient.request(
     `mutation ($input: ListingInteractionInput!) {
       recordListingInteraction(input: $input)
     }`,
@@ -187,8 +181,7 @@ export async function recordListingInteraction(
 }
 
 export async function createListing(input: NewListing, sellerId: string) {
-  const data = await request<{ createListing: { id: string } }>(
-    url,
+  const data = await graphqlClient.request<{ createListing: { id: string } }>(
     `mutation ($input: NewListingInput!) {
       createListing(input: $input) { id }
     }`,
@@ -227,13 +220,12 @@ export async function uploadImages(
 }
 
 export async function editListing(input: ListingEdit) {
-  const data = await request<{ editListing: ListingDetail | null }>(
-    url,
+  const data = await graphqlClient.request<{
+    editListing: ListingDetail | null
+  }>(
     `mutation ($input: ListingEditInput!) {
       editListing(input: $input) {
-        id sellerId sellerName version title description
-        category kind status price imageUrls lon lat
-        tags condition currency negotiable quantity delivery
+        ${LISTING_FIELDS}
       }
     }`,
     { input },

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Box, SpeedDial, SpeedDialIcon } from '@mui/material'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
-import { getCurrentUser } from './api/auth'
+import { useCurrentUser } from './hooks/useMarketplaceQueries'
 import Header from './components/Header'
 import BrowsePage from './pages/BrowsePage'
 import MyListingsPage from './pages/MyListingsPage'
@@ -39,10 +38,7 @@ function App() {
                       : 'Page not found'
     document.title = `${title} | Local Marketplace`
   }, [location.pathname])
-  const { data: user } = useQuery({
-    queryKey: ['current-user'],
-    queryFn: getCurrentUser,
-  })
+  const { data: user } = useCurrentUser()
   const hasAppPage =
     location.pathname === '/' ||
     location.pathname === '/my-listings' ||

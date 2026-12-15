@@ -23,18 +23,15 @@ import {
 } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
 import type { CurrentUser } from '../api/auth'
-import {
-  editListing,
-  getCategories,
-  getListing,
-  uploadImages,
-} from '../api/listings'
+import { editListing, getListing, uploadImages } from '../api/listings'
 import CategoryTree from '../components/CategoryTree'
 import AnimatedDrawer from '../components/AnimatedDrawer'
 import GoogleLocationPicker from '../components/GoogleLocationPicker'
 import type { MapLocation } from '../components/GoogleLocationPicker'
 import { validateImageFile } from '../utils/imageValidation'
+import { validateListingFields } from '../utils/listingValidation'
 import TagInput from '../components/TagInput'
+import { useCategories } from '../hooks/useMarketplaceQueries'
 
 export default function EditListingPage({
   user,
@@ -83,10 +80,7 @@ export default function EditListingPage({
     file?: string
   }>({})
 
-  const { data: categories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: getCategories,
-  })
+  const { data: categories } = useCategories()
   const { data: listing, isPending } = useQuery({
     queryKey: ['listing', listingId],
     queryFn: () => getListing(listingId!),
@@ -189,28 +183,11 @@ export default function EditListingPage({
     }
     event.preventDefault()
     setError('')
-    const nextErrors: typeof fieldErrors = {}
-    if (form.title.trim().length < 3) {
-      nextErrors.title = 'Title must be at least 3 characters.'
-    }
-    if (form.kind === 'wanted' && !form.price.trim()) {
-      nextErrors.price = 'Maximum price is required for wanted listings.'
-    } else if (
-      form.price &&
-      (!Number.isFinite(Number(form.price)) || Number(form.price) < 0)
-    ) {
-      nextErrors.price = 'Enter a positive number or zero.'
-    }
+    const nextErrors: typeof fieldErrors = validateListingFields(form, 3)
     const quantity = Number(form.quantity)
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      nextErrors.quantity = 'Quantity must be a whole number of at least 1.'
-    }
     if (!form.category.trim()) nextErrors.category = 'Choose a category.'
     if (!Number.isFinite(location.lat) || !Number.isFinite(location.lng)) {
       nextErrors.location = 'Choose a valid location on the map.'
-    }
-    if (form.delivery.length === 0) {
-      nextErrors.delivery = 'Choose at least one delivery option.'
     }
     setFieldErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return

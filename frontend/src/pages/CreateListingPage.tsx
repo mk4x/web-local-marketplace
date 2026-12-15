@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
 import {
   Alert,
   Box,
@@ -23,12 +22,14 @@ import {
 } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
 import type { CurrentUser } from '../api/auth'
-import { createListing, getCategories, uploadImages } from '../api/listings'
+import { createListing, uploadImages } from '../api/listings'
+import { useCategories } from '../hooks/useMarketplaceQueries'
 import CategoryTree from '../components/CategoryTree'
 import AnimatedDrawer from '../components/AnimatedDrawer'
 import GoogleLocationPicker from '../components/GoogleLocationPicker'
 import type { MapLocation } from '../components/GoogleLocationPicker'
 import { validateImageFile } from '../utils/imageValidation'
+import { validateListingFields } from '../utils/listingValidation'
 import TagInput from '../components/TagInput'
 
 type FieldErrors = {
@@ -76,10 +77,7 @@ export default function CreateListingPage({
   const [isDragging, setIsDragging] = useState(false)
   const [locationMessage, setLocationMessage] = useState('')
   const navigate = useNavigate()
-  const { data: categories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: getCategories,
-  })
+  const { data: categories } = useCategories()
 
   useEffect(() => {
     if (!navigator.geolocation) {
@@ -166,23 +164,8 @@ export default function CreateListingPage({
       return
     }
     event.preventDefault()
-    const nextErrors: FieldErrors = {}
-    if (!form.title.trim()) nextErrors.title = 'Title is required.'
-    if (form.kind === 'wanted' && !form.price.trim()) {
-      nextErrors.price = 'Maximum price is required for wanted listings.'
-    } else if (
-      form.price &&
-      (!Number.isFinite(Number(form.price)) || Number(form.price) < 0)
-    ) {
-      nextErrors.price = 'Enter a positive number or zero.'
-    }
+    const nextErrors: FieldErrors = validateListingFields(form)
     const quantity = Number(form.quantity)
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      nextErrors.quantity = 'Quantity must be a whole number of at least 1.'
-    }
-    if (form.delivery.length === 0) {
-      nextErrors.delivery = 'Choose at least one delivery option.'
-    }
     if (!form.city.trim()) nextErrors.city = 'Choose a place on the map.'
     setFieldErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
