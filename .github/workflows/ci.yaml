@@ -32,6 +32,7 @@ jobs:
           ktlintCheck
           :services:contracts:ktlintCheck
           :services:accounts:ktlintCheck
+          :services:messaging:ktlintCheck
 
   frontend-lint:
     name: Lint (frontend)
@@ -76,6 +77,7 @@ jobs:
           detekt
           :services:contracts:detekt
           :services:accounts:detekt
+          :services:messaging:detekt
 
   test:
     name: Unit tests
@@ -117,6 +119,7 @@ jobs:
           test
           :services:contracts:build
           :services:accounts:build
+          :services:messaging:build
 
       - name: Upload test reports
         if: always()

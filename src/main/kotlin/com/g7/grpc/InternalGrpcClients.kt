@@ -3,6 +3,7 @@
 package com.g7.grpc
 
 import com.g7.accounts.v1.AccountsServiceGrpcKt
+import com.g7.messaging.v1.MessagingServiceGrpcKt
 import io.grpc.ManagedChannel
 import io.grpc.ManagedChannelBuilder
 
@@ -13,6 +14,13 @@ data class InternalServiceEndpoints(
             "accounts",
             "ACCOUNTS_SERVICE_PORT",
             50051,
+        ),
+    val messaging: String =
+        address(
+            "MESSAGING_SERVICE_HOST",
+            "messaging",
+            "MESSAGING_SERVICE_PORT",
+            50053,
         ),
 ) {
     private companion object {
@@ -41,11 +49,16 @@ class InternalGrpcClients(
     private val channels =
         listOf(
             channel(endpoints.accounts),
+            channel(endpoints.messaging),
         )
 
     val accounts: AccountsServiceGrpcKt.AccountsServiceCoroutineStub =
         AccountsServiceGrpcKt.AccountsServiceCoroutineStub(
             channels[0],
+        )
+    val messaging: MessagingServiceGrpcKt.MessagingServiceCoroutineStub =
+        MessagingServiceGrpcKt.MessagingServiceCoroutineStub(
+            channels[2],
         )
 
     override fun close() {
