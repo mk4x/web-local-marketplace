@@ -45,10 +45,11 @@ import com.g7.listing.toEditRequest
 import com.g7.listing.toListing
 import com.g7.listing.toListingHit
 import com.g7.listing.toListingRevision
+import com.g7.listing.toRecordRequest
 import com.g7.listing.toSearchRequest
 import com.g7.recommendation.ListingInteraction
-import com.g7.recommendation.recommendedListings
-import com.g7.recommendation.recordInteraction
+import com.g7.recommendations.v1.RecommendationsServiceGrpcKt.RecommendationsServiceCoroutineStub
+import com.g7.recommendations.v1.RecommendedListingsRequest
 import com.g7.user.ProfileEdit
 import com.g7.user.UserProfile
 import com.g7.user.editProfiles
@@ -123,11 +124,12 @@ internal data class GraphQlRequest(
 fun Application.graphQl(
     db: DSLContext,
     catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus = MessageBus(),
 ) {
     val engine =
         GraphQL
-            .newGraphQL(schema(db, catalog, bus))
+            .newGraphQL(schema(db, catalog, recommendations, bus))
             .defaultDataFetcherExceptionHandler(errors)
             .build()
     install(WebSockets) { pingPeriod = 30.seconds }
@@ -212,6 +214,7 @@ private fun loaders(
 private fun schema(
     db: DSLContext,
     catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus,
 ): GraphQLSchema {
     val sdl =
@@ -220,13 +223,14 @@ private fun schema(
         ).readText()
     return SchemaGenerator().makeExecutableSchema(
         SchemaParser().parse(sdl),
-        wiring(db, catalog, bus),
+        wiring(db, catalog, recommendations, bus),
     )
 }
 
 private fun wiring(
     db: DSLContext,
     catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus,
 ): RuntimeWiring =
     RuntimeWiring
@@ -234,12 +238,12 @@ private fun wiring(
         .type(byLiteral<ListingKind>())
         .type(byLiteral<ListingStatus>())
         .type(byLiteral<ListingCondition>())
-        .type("Query") { queries(db, catalog, it) }
-        .type("Mutation") { mutations(db, catalog, bus, it) }
+        .type("Query") { queries(db, catalog, recommendations, it) }
+        .type("Mutation") { mutations(db, catalog, recommendations, bus, it) }
         .type("Listing") { nestedSeller(it) }
         .type("Conversation") { nestedConversation(db, it) }
         .type("ListingHit") { nestedListing(it) }
-        .type("Subscription") { subscriptions(db, bus, it) }
+        .type("Subscription") { subscriptions(db, recommendations, bus, it) }
         .build()
 
 private inline fun <reified E> byLiteral(): TypeRuntimeWiring.Builder
@@ -251,6 +255,7 @@ private inline fun <reified E> byLiteral(): TypeRuntimeWiring.Builder
 private fun queries(
     db: DSLContext,
     catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
     type
@@ -264,7 +269,11 @@ private fun queries(
             val filter = env.input(SearchFilter::class.java, "filter")
             val capped = filter.capped()
             if (env.getArgument<Boolean>("personalized") == true) {
-                db.recommendedListings(env.principal().userId, capped)
+                recommendedListings(
+                    recommendations,
+                    env.principal().userId,
+                    capped,
+                )
             } else {
                 val response =
                     runBlocking {
@@ -279,7 +288,7 @@ private fun queries(
         }.dataFetcher("categories") { db.categories() }
         .dataFetcher("recommendedListings") { env ->
             val filter = env.input(SearchFilter::class.java, "filter").capped()
-            db.recommendedListings(env.principal().userId, filter)
+            recommendedListings(recommendations, env.principal().userId, filter)
         }.dataFetcher(
             "conversations",
         ) { env -> db.conversationsFor(env.principal().userId) }
@@ -306,6 +315,7 @@ private fun queries(
 private fun mutations(
     db: DSLContext,
     catalog: CatalogServiceCoroutineStub,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
@@ -360,7 +370,8 @@ private fun mutations(
             requireNotNull(conv) { "Forbidden" }
             db.markRead(conv, userId).also { bus.publishRead(it) }
         }.dataFetcher("recordListingInteraction") { env ->
-            db.recordInteraction(
+            recordInteraction(
+                recommendations,
                 env
                     .input(ListingInteraction::class.java)
                     .copy(userId = env.principal().userId),
@@ -370,6 +381,7 @@ private fun mutations(
 
 private fun subscriptions(
     db: DSLContext,
+    recommendations: RecommendationsServiceCoroutineStub,
     bus: MessageBus,
     type: TypeRuntimeWiring.Builder,
 ): TypeRuntimeWiring.Builder =
@@ -392,7 +404,7 @@ private fun subscriptions(
             val userId = env.principal().userId
             val filter = env.input(SearchFilter::class.java, "filter").capped()
             ListingBus.listings
-                .map { db.recommendedListings(userId, filter) }
+                .map { recommendedListings(recommendations, userId, filter) }
                 .asPublisher()
         }
 
@@ -551,4 +563,30 @@ private fun listingHistory(
             )
         }
     return history.revisionsList.map { it.toListingRevision() }
+}
+
+private fun recommendedListings(
+    recommendations: RecommendationsServiceCoroutineStub,
+    userId: UUID,
+    filter: SearchFilter,
+): List<ListingHit> {
+    val request =
+        RecommendedListingsRequest
+            .newBuilder()
+            .setUserId(userId.toString())
+            .setFilter(filter.toSearchRequest())
+            .build()
+    val response = runBlocking { recommendations.recommendedListings(request) }
+    return response.hitsList.map { it.toListingHit() }
+}
+
+private fun recordInteraction(
+    recommendations: RecommendationsServiceCoroutineStub,
+    interaction: ListingInteraction,
+) {
+    runBlocking {
+        recommendations.recordInteraction(
+            interaction.toRecordRequest(),
+        )
+    }
 }

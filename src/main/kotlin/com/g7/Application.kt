@@ -173,7 +173,8 @@ private fun Application.configureRouting(db: DSLContext) {
             }
         }
     }
-    graphQl(db, InternalGrpcClients().catalog)
+    val clients = InternalGrpcClients()
+    graphQl(db, clients.catalog, clients.recommendations)
 }
 
 private fun Route.authRoutes(db: DSLContext) {
