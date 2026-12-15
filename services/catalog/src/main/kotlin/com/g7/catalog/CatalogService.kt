@@ -52,7 +52,6 @@ private const val LISTING_COLUMNS = """
     st_y(cast(l.location as geometry)) as lat
 """
 
-
 private const val INSERT_LISTING = """
 with r as (
     select
