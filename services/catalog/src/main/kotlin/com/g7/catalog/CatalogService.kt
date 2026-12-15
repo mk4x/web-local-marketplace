@@ -9,6 +9,7 @@ package com.g7.catalog
 import com.g7.catalog.v1.CatalogServiceGrpcKt
 import com.g7.catalog.v1.CreateListingRequest
 import com.g7.catalog.v1.EditListingRequest
+import com.g7.catalog.v1.GetListingsBySellerRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.g7.catalog.v1.GetListingsResponse
 import com.g7.catalog.v1.Listing
@@ -510,6 +511,36 @@ class CatalogService(
                         1,
                         connection.createArrayOf("uuid", ids.toTypedArray()),
                     )
+                    statement.executeQuery().use { resultSet ->
+                        while (resultSet.next()) {
+                            response.addListings(resultSet.toListing())
+                        }
+                    }
+                }
+            response.build()
+        }
+
+    override suspend fun getListingsBySeller(
+        request: GetListingsBySellerRequest,
+    ): GetListingsResponse =
+        database.connection { connection ->
+            val sellerId = parseUuid(request.sellerId, "seller id")
+            val response = GetListingsResponse.newBuilder()
+            connection
+                .prepareStatement(
+                    """
+                    SELECT $LISTING_COLUMNS
+                    FROM listings_current l
+                    JOIN current_users u ON u.user_id = l.seller_id
+                    WHERE l.seller_id = ?
+                      AND NOT l.is_deleted
+                    ORDER BY l.updated_at DESC
+                    LIMIT ? OFFSET ?
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setObject(1, sellerId)
+                    statement.setInt(2, request.limit)
+                    statement.setInt(3, request.offset)
                     statement.executeQuery().use { resultSet ->
                         while (resultSet.next()) {
                             response.addListings(resultSet.toListing())

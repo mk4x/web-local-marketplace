@@ -1,6 +1,7 @@
 package com.g7.catalog
 
 import com.g7.catalog.v1.CreateListingRequest
+import com.g7.catalog.v1.GetListingsBySellerRequest
 import com.g7.catalog.v1.GetListingsRequest
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -131,6 +132,52 @@ class CatalogServiceTest {
         assertEquals(1, listing.quantity)
         assertEquals(listOf("sofa"), listing.tagsList)
         assertEquals(listOf("pickup"), listing.deliveryList)
+    }
+
+    @Test
+    fun `listings by seller only gives that sellers listings`() {
+        val anna = createUser("anna@example.com", "Anna")
+        val bo = createUser("bo@example.com", "Bo")
+        call {
+            service.createListing(
+                CreateListingRequest
+                    .newBuilder()
+                    .setSellerId(anna.toString())
+                    .setTitle("Blue sofa")
+                    .setCategory("furniture")
+                    .setLon(10.39)
+                    .setLat(55.40)
+                    .setCity("Odense")
+                    .build(),
+            )
+        }
+        call {
+            service.createListing(
+                CreateListingRequest
+                    .newBuilder()
+                    .setSellerId(bo.toString())
+                    .setTitle("Red chair")
+                    .setCategory("furniture")
+                    .setLon(10.39)
+                    .setLat(55.40)
+                    .setCity("Odense")
+                    .build(),
+            )
+        }
+
+        val response =
+            call {
+                service.getListingsBySeller(
+                    GetListingsBySellerRequest
+                        .newBuilder()
+                        .setSellerId(anna.toString())
+                        .setLimit(30)
+                        .build(),
+                )
+            }
+
+        assertEquals(1, response.listingsCount)
+        assertEquals("Blue sofa", response.getListings(0).title)
     }
 
     private fun createUser(
