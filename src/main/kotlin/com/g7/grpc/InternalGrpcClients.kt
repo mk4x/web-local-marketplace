@@ -3,6 +3,7 @@
 package com.g7.grpc
 
 import com.g7.accounts.v1.AccountsServiceGrpcKt
+import com.g7.catalog.v1.CatalogServiceGrpcKt
 import com.g7.messaging.v1.MessagingServiceGrpcKt
 import io.grpc.ManagedChannel
 import io.grpc.ManagedChannelBuilder
@@ -21,6 +22,13 @@ data class InternalServiceEndpoints(
             "messaging",
             "MESSAGING_SERVICE_PORT",
             50053,
+        ),
+    val catalog: String =
+        address(
+            "CATALOG_SERVICE_HOST",
+            "catalog",
+            "CATALOG_SERVICE_PORT",
+            50052,
         ),
 ) {
     private companion object {
@@ -49,6 +57,7 @@ class InternalGrpcClients(
     private val channels =
         listOf(
             channel(endpoints.accounts),
+            channel(endpoints.catalog),
             channel(endpoints.messaging),
         )
 
@@ -56,6 +65,10 @@ class InternalGrpcClients(
         AccountsServiceGrpcKt.AccountsServiceCoroutineStub(
             channels[0],
         )
+
+    val catalog: CatalogServiceGrpcKt.CatalogServiceCoroutineStub =
+        CatalogServiceGrpcKt.CatalogServiceCoroutineStub(channels[1])
+
     val messaging: MessagingServiceGrpcKt.MessagingServiceCoroutineStub =
         MessagingServiceGrpcKt.MessagingServiceCoroutineStub(
             channels[2],
