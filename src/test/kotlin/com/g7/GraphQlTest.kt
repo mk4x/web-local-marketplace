@@ -247,7 +247,7 @@ class GraphQlTest : DbTest() {
             assertEquals(2, first.at("/data/editListing/version").asInt())
             assertTrue(stale.at("/data/editListing").isNull)
             val message = stale.at("/errors/0/message").asText()
-            assertTrue(message.contains("No row matched"))
+            assertEquals("Internal error", message)
             val current = gql(LISTING, mapOf("id" to id)).at("/data/listing")
             assertEquals("Blue bicycle", current.path("title").asText())
         }

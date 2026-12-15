@@ -35,12 +35,12 @@ import com.g7.listing.ListingHit
 import com.g7.listing.NewListing
 import com.g7.listing.SearchFilter
 import com.g7.listing.SellerListingsFilter
-import com.g7.listing.editListings
 import com.g7.listing.findListings
 import com.g7.listing.listingHistory
 import com.g7.listing.listingsBySeller
 import com.g7.listing.searchListings
 import com.g7.listing.toCreateRequest
+import com.g7.listing.toEditRequest
 import com.g7.listing.toListing
 import com.g7.recommendation.ListingInteraction
 import com.g7.recommendation.recommendedListings
@@ -319,7 +319,9 @@ private fun mutations(
             val principal = env.principal()
             val input = env.input(ListingEdit::class.java)
             require(input.sellerId == principal.userId) { "Forbidden" }
-            db.editListing(input)
+            val edited =
+                runBlocking { catalog.editListing(input.toEditRequest()) }
+            edited.toListing()
         }.dataFetcher("startConversation") { env ->
             val id =
                 db.startConversation(
@@ -475,11 +477,6 @@ private fun SellerListingsFilter.capped() =
 private fun DSLContext.editProfile(edit: ProfileEdit): UserProfile {
     editProfiles(listOf(edit))
     return findUsers(listOf(edit.userId)).single()
-}
-
-private fun DSLContext.editListing(edit: ListingEdit): Listing? {
-    editListings(listOf(edit))
-    return findListings(listOf(edit.listingId)).firstOrNull()
 }
 
 private class ClientError(
