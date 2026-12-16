@@ -4,3 +4,13 @@ plugins {
 }
 
 rootProject.name = "ktor-sample"
+
+include("services:images")
+include("services:contracts")
+include("services:accounts")
+include("services:messaging")
+include("services:catalog")
+include("services:recommendations")
+include("services:storage")
+include("services:gateway")
+include("services:database-init")

@@ -1,0 +1,163 @@
+syntax = "proto3";
+
+package g7.catalog.v1;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+
+option java_multiple_files = true;
+option java_package = "com.g7.catalog.v1";
+
+service CatalogService {
+  rpc GetCategories(google.protobuf.Empty) returns (GetCategoriesResponse);
+  rpc CreateListing(CreateListingRequest) returns (Listing);
+  rpc EditListing(EditListingRequest) returns (Listing);
+  rpc GetListings(GetListingsRequest) returns (GetListingsResponse);
+  rpc GetListingsBySeller(GetListingsBySellerRequest)
+      returns (GetListingsResponse);
+  rpc SearchListings(SearchListingsRequest) returns (SearchListingsResponse);
+  rpc GetListingHistory(GetListingHistoryRequest)
+      returns (GetListingHistoryResponse);
+}
+
+message Category {
+  string path = 1;
+  string label = 2;
+}
+
+message GetCategoriesResponse {
+  repeated Category categories = 1;
+}
+
+message Listing {
+  string id = 1;
+  string seller_id = 2;
+  string seller_name = 3;
+  int64 version = 4;
+  google.protobuf.Timestamp updated_at = 5;
+  string title = 6;
+  string description = 7;
+  string category = 8;
+  repeated string tags = 9;
+  repeated string image_urls = 10;
+  string kind = 11;
+  string status = 12;
+  optional string condition = 13;
+  optional string price = 14;
+  optional string currency = 15;
+  bool negotiable = 16;
+  int32 quantity = 17;
+  repeated string delivery = 18;
+  optional double lon = 19;
+  optional double lat = 20;
+}
+
+message ListingHit {
+  string id = 1;
+  string title = 2;
+  string kind = 3;
+  optional string price = 4;
+  optional string currency = 5;
+  optional string thumbnail = 6;
+  double distance_m = 7;
+}
+
+message ListingRevision {
+  int64 version = 1;
+  google.protobuf.Timestamp created_at = 2;
+  optional string reason = 3;
+  string status = 4;
+  string title = 5;
+  optional string price = 6;
+}
+
+message CreateListingRequest {
+  string seller_id = 1;
+  string title = 2;
+  string category = 3;
+  double lon = 4;
+  double lat = 5;
+  string city = 6;
+  optional string price = 7;
+  optional string currency = 8;
+  optional string description = 9;
+  repeated string tags = 10;
+  repeated string image_urls = 11;
+  optional string kind = 12;
+  optional string condition = 13;
+  bool negotiable = 14;
+  optional int32 quantity = 15;
+  repeated string delivery = 16;
+  optional string postal_code = 17;
+  optional string country = 18;
+  optional int32 visible_days = 19;
+  bool replace_delivery = 20;
+}
+
+message EditListingRequest {
+  string listing_id = 1;
+  string seller_id = 2;
+  int64 expected_version = 3;
+  string reason = 4;
+  optional string title = 5;
+  optional string description = 6;
+  optional string price = 7;
+  optional string kind = 8;
+  optional string category = 9;
+  repeated string image_urls = 10;
+  bool replace_image_urls = 11;
+  optional double lon = 12;
+  optional double lat = 13;
+  optional int32 quantity = 14;
+  optional bool negotiable = 15;
+  optional string status = 16;
+  repeated string tags = 17;
+  bool replace_tags = 18;
+  optional string condition = 19;
+  repeated string delivery = 20;
+  bool replace_delivery = 21;
+  bool clear_price = 22;
+  bool clear_condition = 23;
+}
+
+message GetListingsRequest {
+  repeated string ids = 1;
+}
+
+message GetListingsBySellerRequest {
+  string seller_id = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message GetListingsResponse {
+  repeated Listing listings = 1;
+}
+
+message SearchListingsRequest {
+  double lon = 1;
+  double lat = 2;
+  optional string text = 3;
+  optional string category = 4;
+  optional string kind = 5;
+  repeated string categories = 6;
+  repeated string kinds = 7;
+  optional string min_price = 8;
+  optional string max_price = 9;
+  optional string sort = 10;
+  optional int32 radius_m = 11;
+  int32 limit = 12;
+  int32 offset = 13;
+}
+
+message SearchListingsResponse {
+  repeated ListingHit hits = 1;
+}
+
+message GetListingHistoryRequest {
+  string listing_id = 1;
+}
+
+message GetListingHistoryResponse {
+  repeated ListingRevision revisions = 1;
+}

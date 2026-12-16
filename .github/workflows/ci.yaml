@@ -70,28 +70,8 @@ jobs:
         run: ./gradlew detekt
 
   test:
-    name: Unit tests
+    name: Service and GraphQL tests
     runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgis/postgis:16-3.5
-        env:
-          POSTGRES_DB: app
-          POSTGRES_USER: app
-          POSTGRES_PASSWORD: app
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U app -d app"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      DB_URL: jdbc:postgresql://localhost:5432/app
-      DB_USER: app
-      DB_PASSWORD: app
 
     steps:
       - uses: actions/checkout@v7
@@ -104,12 +84,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Run tests
-        run: ./gradlew test
+        run: ./gradlew build
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: build/reports/
+          path: services/*/build/reports/tests/
           if-no-files-found: ignore

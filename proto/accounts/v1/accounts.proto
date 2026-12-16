@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+package g7.accounts.v1;
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "com.g7.accounts.v1";
+
+service AccountsService {
+  rpc Register(RegisterRequest) returns (AuthenticatedAccount);
+  rpc AuthenticatePassword(AuthenticatePasswordRequest)
+      returns (AuthenticatedAccount);
+  rpc ResolveSession(ResolveSessionRequest) returns (AuthenticatedAccount);
+  rpc RevokeSession(RevokeSessionRequest) returns (google.protobuf.Empty);
+  rpc UpsertGoogleIdentity(UpsertGoogleIdentityRequest)
+      returns (AuthenticatedAccount);
+
+  rpc GetUser(GetUserRequest) returns (UserProfile);
+  rpc GetUsers(GetUsersRequest) returns (GetUsersResponse);
+  rpc UpdateProfile(UpdateProfileRequest) returns (UserProfile);
+  rpc ChangePassword(ChangePasswordRequest) returns (google.protobuf.Empty);
+}
+
+message UserProfile {
+  string id = 1;
+  string email = 2;
+  string display_name = 3;
+  optional string bio = 4;
+  optional string avatar_url = 5;
+  string locale = 6;
+  optional double longitude = 7;
+  optional double latitude = 8;
+  int64 version = 9;
+  optional string phone = 10;
+  bool is_google_user = 11;
+}
+
+message AuthenticatedAccount {
+  string session_token = 1;
+  UserProfile user = 2;
+}
+
+message RegisterRequest {
+  string email = 1;
+  string username = 2;
+  string password = 3;
+  string display_name = 4;
+  string locale = 5;
+  optional double longitude = 6;
+  optional double latitude = 7;
+}
+
+message AuthenticatePasswordRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message ResolveSessionRequest {
+  string session_token = 1;
+}
+
+message RevokeSessionRequest {
+  string session_token = 1;
+}
+
+message UpsertGoogleIdentityRequest {
+  string subject = 1;
+  string email = 2;
+  string display_name = 3;
+  string avatar_url = 4;
+  string locale = 5;
+}
+
+message GetUserRequest {
+  string user_id = 1;
+}
+
+message GetUsersRequest {
+  repeated string user_ids = 1;
+}
+
+message GetUsersResponse {
+  repeated UserProfile users = 1;
+}
+
+message UpdateProfileRequest {
+  string session_token = 1;
+  int64 expected_version = 2;
+  optional string display_name = 3;
+  optional string phone = 4;
+  optional string bio = 5;
+  optional string avatar_url = 6;
+  bool remove_avatar = 7;
+  optional string email = 8;
+  optional string locale = 9;
+  optional double longitude = 10;
+  optional double latitude = 11;
+  bool clear_location = 12;
+  optional string password = 13;
+}
+
+message ChangePasswordRequest {
+  string session_token = 1;
+  string current_password = 2;
+  string new_password = 3;
+}

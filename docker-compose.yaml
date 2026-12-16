@@ -1,28 +1,115 @@
+x-database-env: &database-env
+  DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
+  DB_USER: ${POSTGRES_USER:-app}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
+
 services:
+  db-init:
+    build:
+      context: .
+      args:
+        SERVICE: database-init
+    environment:
+      <<: *database-env
+      DEMO_DATA: ${DEMO_DATA:-false}
+      IMAGES_DIR: /app/images
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - images:/app/images
+
   app:
     build: .
     ports:
       - "8080:8080"
     environment:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      APP_ENV: ${APP_ENV:-development}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-local-demo-disabled}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-local-demo-disabled}
       SESSION_SECRET: ${SESSION_SECRET:-local-development-only-secret}
-      DEMO_DATA: ${DEMO_DATA:-false}
       PORT: 8080
-      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-app}
-      DB_USER: ${POSTGRES_USER:-app}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
     depends_on:
-      db:
-        condition: service_healthy
+      accounts:
+        condition: service_started
+      catalog:
+        condition: service_started
+      recommendations:
+        condition: service_started
+      messaging:
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/hello"]
       interval: 10s
       timeout: 3s
       retries: 5
+
+  images:
+    build:
+      context: .
+      args:
+        SERVICE: images
+    ports:
+      - "8081:8081"
+    environment:
+      PORT: 8081
+      IMAGES_DIR: /app/images
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     volumes:
       - images:/app/images
+
+  accounts:
+    build:
+      context: .
+      args:
+        SERVICE: accounts
+    environment:
+      <<: *database-env
+      PORT: 50051
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  catalog:
+    build:
+      context: .
+      args:
+        SERVICE: catalog
+    environment:
+      <<: *database-env
+      PORT: 50052
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  recommendations:
+    build:
+      context: .
+      args:
+        SERVICE: recommendations
+    environment:
+      <<: *database-env
+      PORT: 50054
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  messaging:
+    build:
+      context: .
+      args:
+        SERVICE: messaging
+    environment:
+      <<: *database-env
+      PORT: 50053
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
 
   frontend:
     build:
@@ -33,6 +120,8 @@ services:
       - "3000:80"
     depends_on:
       app:
+        condition: service_healthy
+      images:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
@@ -47,7 +136,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
     ports:
-      -  "${DB_PORT:-5432}:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:

@@ -19,25 +19,33 @@ publish what they are looking for and an optional maximum price.
 - Email/password and Google authentication, profile editing.
 
 ## Architecture
-The backend is a Kotlin/Ktor application exposing a GraphQL API and WebSocket
-subscriptions. PostgreSQL with PostGIS stores users, listings, conversations,
-reviews, locations, and interaction data. Flyway manages database migrations and
-jOOQ provides generated database access code.
+The Kotlin/Ktor gateway serves HTTP GraphQL at `/graphql`, WebSocket
+subscriptions on the same path, and the existing authentication routes. It
+calls accounts, catalog, messaging, and recommendations over internal gRPC.
+The frontend proxies image requests to the images service.
+
+The services use a PostgreSQL/PostGIS database. The `db-init` job applies the
+existing Flyway migrations before the services start. Keep the existing `pgdata`
+and `images` volumes and session secret when upgrading a deployment. Messaging
+reads the existing marketplace conversations, messages, and reviews from
+PostGIS.
 
 The frontend is a React and TypeScript application built with Vite and Material
 UI. TanStack Query handles server state, while GraphQL queries and WebSocket
 subscriptions provide data fetching and live updates.
 
 ## Run with Docker Compose
-Docker Compose starts the backend, frontend, and PostGIS database:
+Docker Compose starts the gateway, domain services, frontend, and
+PostGIS database.
 
 ```bash
 docker compose up --build
 ```
 
-Then open:
-- Frontend: <http://localhost:3000>
-- Backend health endpoint: <http://localhost:8080/api/hello>
+The stack exposes the following endpoints.
+- Frontend at <http://localhost:3000>
+- Frontend GraphQL proxy at <http://localhost:3000/graphql>
+- Gateway health endpoint at <http://localhost:8080/api/hello>
 
 Copy `.env.example` to `.env` to configure the application. Google Maps and
 Google authentication require the corresponding API credentials; the compose
@@ -48,7 +56,7 @@ defaults keep those integrations disabled for local development.
 > session exports those values.
 
 ## Populate the Platform
-In Docker Compose with `DEMO_DATA=true`. On startup, the application populates
+With `DEMO_DATA=true`, the `db-init` job populates
 the platform with example users, listings, conversations, recommendations, and
 listing images.
 
