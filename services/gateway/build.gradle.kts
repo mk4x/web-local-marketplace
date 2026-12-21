@@ -28,7 +28,7 @@ dependencies {
     implementation("io.ktor:ktor-serialization-jackson")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactive:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
-    implementation("ch.qos.logback:logback-classic:1.6.8")
+    implementation("ch.qos.logback:logback-classic:1.6.10")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.1")
     implementation("com.graphql-java:graphql-java:26.2")
 

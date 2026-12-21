@@ -3,7 +3,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("org.flywaydb:flyway-database-postgresql:13.14.0")
+        classpath("org.flywaydb:flyway-database-postgresql:13.15.0")
     }
 }
 
@@ -13,7 +13,7 @@ plugins {
     kotlin("plugin.serialization") version "2.5.0" apply false
     id("org.jlleitschuh.gradle.ktlint") version "15.0.1" apply false
     id("io.gitlab.arturbosch.detekt") version "1.23.8" apply false
-    id("io.ktor.plugin") version "3.6.2" apply false
+    id("io.ktor.plugin") version "3.6.3" apply false
     id("org.jooq.jooq-codegen-gradle") version "3.21.10" apply false
-    id("org.flywaydb.flyway") version "13.14.0" apply false
+    id("org.flywaydb.flyway") version "13.15.0" apply false
 }

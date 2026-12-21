@@ -15,7 +15,7 @@ repositories {
 }
 
 dependencies {
-    api("com.google.protobuf:protobuf-kotlin:4.36.2")
+    api("com.google.protobuf:protobuf-kotlin:4.37.0")
     api("io.grpc:grpc-kotlin-stub:1.5.0")
     api("io.grpc:grpc-protobuf:1.86.0")
     api("io.grpc:grpc-stub:1.86.0")
@@ -27,7 +27,7 @@ protobuf {
         if (localProtoc.isPresent) {
             path = localProtoc.get()
         } else {
-            artifact = "com.google.protobuf:protoc:4.36.2"
+            artifact = "com.google.protobuf:protoc:4.37.0"
         }
     }
     plugins {
